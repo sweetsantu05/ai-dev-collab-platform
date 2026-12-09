@@ -1,0 +1,2 @@
+# Resume development
+On feature/devcollab-initial-platform, inspect git status -sb, git log --oneline --decorate -12, AGENTS.md, DEVELOPMENT_PROGRESS.md, FEATURE_MATRIX.md and KNOWN_ISSUES.md. Compare the latest local checkpoint with git ls-remote origin refs/heads/feature/devcollab-initial-platform. Resume the earliest unfinished acceptance gate in SPEC.md section 55 and preserve existing changes.

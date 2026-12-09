@@ -1,0 +1,2 @@
+# Decisions
+Use one FastAPI application so membership checks and durable writes share a transaction. Separate the worker process for long-running provider calls. Keep the React browser client on the same origin as the API in deployment to simplify cookie and WebSocket policies. Use PostgreSQL as deployment storage. SQLite can exercise portable SQL locally, but locking and migration behavior require independent PostgreSQL tests.

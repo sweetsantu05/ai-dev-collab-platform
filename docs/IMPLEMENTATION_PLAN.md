@@ -1,0 +1,2 @@
+# Delivery plan
+Follow SPEC.md §55. Gate each vertical workflow on persistence, tenant isolation, validation and the corresponding UI. Integrate the identity schema and migrations before running dependent suites. Verify jobs before enabling worker-backed code reviews. Verify browser workflows before marking the release ready. Use feature/devcollab-initial-platform for incremental commits. Optional external credentials must never block the local demonstration.

@@ -12,6 +12,9 @@ interface Props {
   token: string;
 }
 interface Document {
+  project_id: string | null;
+  author_name: string | null;
+  updated_at: string;
   id: string;
   title: string;
   body: string;
@@ -311,6 +314,15 @@ function Knowledge({ path, token }: Props) {
     [selected, setSelected] = useState<Document | null>(null),
     [preview, setPreview] = useState("");
   const key = [path, token, "knowledge"];
+  const projects = useQuery({
+    queryKey: [path, token, "knowledge-projects"],
+    queryFn: () =>
+      request<{ id: string; name: string }[]>(
+        path.replace(/\/intel$/, "/projects"),
+        {},
+        token,
+      ),
+  });
   const documents = useQuery({
     queryKey: key,
     queryFn: () => request<Document[]>(path + "/knowledge", {}, token),
@@ -335,6 +347,7 @@ function Knowledge({ path, token }: Props) {
       archive?: boolean;
     }) => {
       const body = {
+        project_id: field(data, "project_id") || null,
         title: field(data, "title"),
         body: String(data.get("body") ?? ""),
         tags: field(data, "tags")
@@ -357,7 +370,10 @@ function Knowledge({ path, token }: Props) {
       setSelected(null);
       setPreview("");
       setParams({ view: "knowledge" });
-      await cache.invalidateQueries({ queryKey: key });
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: key }),
+        cache.invalidateQueries({ queryKey: [path, token, "document-history"] }),
+      ]);
     },
   });
   if (docId && document.isPending) return <Loading />;
@@ -367,6 +383,7 @@ function Knowledge({ path, token }: Props) {
     <div className="panel">
       <h3>Knowledge documents</h3>
       <button
+        disabled={save.isPending}
         onClick={() => {
           setSelected(null);
           setPreview("");
@@ -384,6 +401,7 @@ function Knowledge({ path, token }: Props) {
           {documents.data.map((doc) => (
             <li key={doc.id}>
               <button
+                disabled={save.isPending}
                 onClick={() => {
                   setSelected(doc);
                   setPreview(doc.body);
@@ -391,7 +409,8 @@ function Knowledge({ path, token }: Props) {
               >
                 {doc.title}
               </button>{" "}
-              · version {doc.version}
+              · version {doc.version} · {doc.author_name ?? "Unknown author"} ·{" "}
+              {new Date(doc.updated_at).toLocaleString()}
             </li>
           ))}
         </ul>
@@ -399,7 +418,7 @@ function Knowledge({ path, token }: Props) {
         <p>No knowledge documents yet.</p>
       )}
       <Form
-        key={selected?.id ?? "new"}
+        key={selected ? selected.id + ":" + selected.version : "new"}
         submit={selected ? "Save document" : "Create document"}
         onSave={async (data) => {
           await save.mutateAsync({ data });
@@ -423,6 +442,26 @@ function Knowledge({ path, token }: Props) {
           />
         </label>
         <label>
+          Associated project
+          <select name="project_id" defaultValue={selected?.project_id ?? ""}>
+            <option value="">Workspace document</option>
+            {selected?.project_id &&
+              !projects.data?.some((p) => p.id === selected.project_id) && (
+                <option value={selected.project_id}>
+                  Current linked project
+                </option>
+              )}
+            {projects.data?.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {projects.error && (
+          <ErrorNotice error={projects.error} retry={projects.refetch} />
+        )}
+        <label>
           Markdown content
           <textarea
             name="body"
@@ -441,6 +480,7 @@ function Knowledge({ path, token }: Props) {
           onClick={() => {
             if (window.confirm("Archive this document?")) {
               const data = new FormData();
+              data.set("project_id", selected.project_id ?? "");
               data.set("title", selected.title);
               data.set("body", selected.body);
               data.set("tags", selected.tags.join(","));
@@ -451,7 +491,106 @@ function Knowledge({ path, token }: Props) {
           Archive document
         </button>
       )}
+      {selected && (
+        <DocumentHistory
+          key={selected.id + selected.version}
+          path={path}
+          token={token}
+          documentId={selected.id}
+        />
+      )}
       {save.error && <ErrorNotice error={save.error} />}
     </div>
+  );
+}
+
+interface Revision {
+  version: number;
+  title: string;
+  body?: string;
+  tags?: string[];
+  editor_name: string;
+  recorded_at: string;
+  archived: boolean;
+}
+function DocumentHistory({
+  path,
+  token,
+  documentId,
+}: Props & { documentId: string }) {
+  const [offset, setOffset] = useState(0),
+    [version, setVersion] = useState(0);
+  const history = useQuery({
+    queryKey: [path, token, "document-history", documentId, offset],
+    queryFn: () =>
+      request<Revision[]>(
+        path + "/knowledge/" + documentId + "/history?offset=" + offset,
+        {},
+        token,
+      ),
+  });
+  const revision = useQuery({
+    queryKey: [path, token, "document-revision", documentId, version],
+    enabled: version > 0,
+    queryFn: () =>
+      request<Revision>(
+        path + "/knowledge/" + documentId + "/history/" + version,
+        {},
+        token,
+      ),
+  });
+  return (
+    <section aria-label="Document version history">
+      <h4>Version history</h4>
+      <p>
+        Read-only snapshots. Historical versions do not participate in current
+        retrieval.
+      </p>
+      {history.isPending ? (
+        <Loading />
+      ) : history.error ? (
+        <ErrorNotice error={history.error} retry={history.refetch} />
+      ) : (
+        <ul>
+          {history.data.map((row) => (
+            <li key={row.version}>
+              <button onClick={() => setVersion(row.version)}>
+                Inspect version {row.version}
+              </button>
+              {" · " +
+                row.editor_name +
+                " · " +
+                new Date(row.recorded_at).toLocaleString() +
+                (row.archived ? " · archived" : "")}
+            </li>
+          ))}
+        </ul>
+      )}
+      <button
+        disabled={offset === 0 || history.isFetching}
+        onClick={() => setOffset(Math.max(0, offset - 30))}
+      >
+        Newer versions
+      </button>
+      <button
+        disabled={(history.data?.length ?? 0) < 30 || history.isFetching}
+        onClick={() => setOffset(offset + 30)}
+      >
+        Older versions
+      </button>
+      {version > 0 &&
+        (revision.isPending ? (
+          <Loading />
+        ) : revision.error ? (
+          <ErrorNotice error={revision.error} retry={revision.refetch} />
+        ) : (
+          <article aria-label={"Document version " + version}>
+            <h5>
+              {revision.data.title} · version {version}
+            </h5>
+            <SafeMarkdown body={revision.data.body ?? ""} />
+          </article>
+        ))}
+    </section>
   );
 }

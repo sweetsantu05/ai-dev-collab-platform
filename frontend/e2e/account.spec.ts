@@ -37,6 +37,10 @@ test("profile edit, password change, session revoke and recovery navigation", as
     page.getByRole("button", { name: "Sign in", exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Forgot password?" }).click();
+  // Both routes have an Email field. Wait for the destination before filling it;
+  // otherwise a fast browser can fill the outgoing login form during navigation.
+  await expect(page.getByRole("heading", { name: "Recover your account", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/forgot-password$/);
   await page.getByLabel("Email", { exact: true }).fill(email);
   const constraints=await page.locator('form').evaluate(form=>Array.from(form.querySelectorAll('input')).map(input=>({
     name:input.name,type:input.type,valid:input.validity.valid,

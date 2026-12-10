@@ -4,7 +4,7 @@ Use branch `feature/devcollab-initial-platform`. Preserve commits and uncommitte
 
 ## Current checkpoint
 
-d276c2a is pushed after board 0a83c6b and security 6a8ae4c. History is preserved. Backend 65 tests, Ruff/mypy and frontend production build pass. Five frontend tests passed at the board checkpoint. Eight all-enabled Docker browser workflows passed before pagination; current targeted planning/pagination/recovery/collaboration browser checks pass. Actual PostgreSQL issue allocation/CAS/rollback/tenant and move races, broker/worker, vectors, tools, Redis outage, scheduler and logical restore smokes pass. No paid AI calls.
+efe32df is pushed after documentation a311739, security/recovery d276c2a, board 0a83c6b and security 6a8ae4c. History is preserved. Backend 69 tests, Ruff/mypy and frontend production build pass. Five frontend tests passed at the board checkpoint. All nine Docker browser workflows pass at migration100, including knowledge revisions/project links and full private-mail recovery. Actual PostgreSQL issue allocation/CAS/rollback/tenant and move races, broker/worker, vectors, tools, Redis outage, scheduler and logical restore smokes pass. No paid AI calls.
 
 Remote expanded Actions 48523829004 passed native/clean-stack/service checks and eight browser workflows; account recovery success UI failed. Artifact/log downloads received managed network403. New d276c2a run adds direct recovery response assertions and full private-mail reset/sign-in/reuse coverage, plus guarded backup rehearsal. Inspect its status/check annotations; do not mark CI green from local success.
 
@@ -25,11 +25,13 @@ Architecture/API/security/test/deployment/learning/interview docs and README are
 
 ## Next work
 
-1. Inspect d276c2a Actions and account annotations. Resolve the browser recovery failure and obtain a fully green expanded run; preserve gates. Document actual status.
-2. Continue useful independent P1 work: knowledge project association/author metadata/version history; assistant retry idempotency/streaming; large asynchronous indexing and GitHub OAuth remain substantial gaps. Read only relevant SPEC sections (25/22/23/19) and current code.
+1. CI efe32df exposed a navigation race: Email fill hit the outgoing login form before recovery mounted. Destination heading/URL assertions now precede fill. Push and inspect the next Actions run; resolve any remaining failure and obtain a fully green expanded run; preserve gates. Document actual status.
+2. Continue useful independent P1 work: knowledge history/project association/author metadata now implemented and verified locally with migration100; next assistant retry idempotency/streaming; large asynchronous indexing and GitHub OAuth remain substantial gaps. Read only relevant SPEC sections (25/22/23/19) and current code.
 3. Complete remaining P0 acceptance edges (ownership/session races, current worker OS-kill/reconnect failure checks) and full regression at major checkpoints. Never weaken permissions/throttles to pass tests.
 4. Keep matrix/progress/results accurate, update this file after commits and push verified checkpoints. A focused learning/interview handbook now exists; do not regenerate it. A final audit/report/draft PR remains work, not release certification.
 
 ## Operational caveats
 
 Prometheus authenticated scrape is up, config/alert validation and Grafana database/dashboard provisioning pass. Datasource requests get upstream 403 through managed networking here; do not bypass proxy restrictions. `scripts/verify_monitoring.py` intentionally fails until the datasource works. Python/npm production audits report no known vulnerabilities at this checkpoint; Bandit has one reviewed LOW false positive for token_type=bearer. No paid/external AI calls made. No original volumes may be deleted. Never print `.env`, tokens, mail contents or provider responses.
+
+Current knowledge checkpoint adds migration100_knowledge_revisions. Native API8010 is migrated/restarted; acceptance stack18080 has migrated PostgreSQL/current images. Original devcollab stack is preserved and may still be at090; rebuild/migrate before using new endpoints there. History is read-only, archive retains it and RAG reads current nonarchived content only. Legacy upgrade preserves only the current stored version.

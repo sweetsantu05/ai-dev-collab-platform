@@ -95,6 +95,10 @@ Protected routes accept a short-lived bearer token and validate a live SQL sessi
 |GET|`/health/live`|Live |
 |GET|`/health/ready`|Ready |
 
+## Knowledge revision endpoints
+
+GET `/api/v1/workspaces/{workspace_id}/intel/knowledge/{doc_id}/history?offset=0` lists at most30 revision metadata records, newest first. GET the same path with `/{version}` for one read-only snapshot. Both recheck active workspace membership and document ancestry, including archived document history. Knowledge create/edit accepts nullable project_id; a linked project must belong to the same workspace and permit writes. The update version and revision snapshot publish atomically.
+
 ## Request and failure contracts
 
 Use the OpenAPI request/response models for exact fields and bounds. Updates to issues, reviews and documents use versions; reload/review a 409 rather than automatically overwriting. Issue moves accept version/status and at most one before_id/after_id; absent anchors append to the stored lane. List limits/offsets are bounded; filters apply before paging. Client-generated message nonces and tool preview identities handle retry boundaries.

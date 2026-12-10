@@ -77,3 +77,18 @@ with ThreadPoolExecutor(max_workers=2) as pool:
     statuses = sorted(pool.map(move_same_version, range(2)))
 assert statuses == [200, 409], statuses
 print("PASS: PostgreSQL relative board movement rejects concurrent stale intent")
+
+# A losing knowledge edit must not create a revision, even under real SQL concurrency.
+docs=base+"/intel/knowledge"
+document=checked(request("POST",docs,token,json={
+    "title":"Transaction runbook","body":"Initial procedure","project_id":project["id"]}),201)
+def edit_document(index):
+    return request("PUT",docs+"/"+document["id"],token,json={
+        "version":1,"title":"Transaction runbook","body":f"Procedure {index}",
+        "project_id":project["id"]}).status_code
+with ThreadPoolExecutor(max_workers=2) as pool:
+    statuses=sorted(pool.map(edit_document,range(2)))
+assert statuses==[200,409],statuses
+history=checked(request("GET",docs+"/"+document["id"]+"/history",token),200)
+assert [row["version"] for row in history]==[2,1]
+print("PASS: PostgreSQL knowledge update and immutable revision publish atomically under concurrent edits")

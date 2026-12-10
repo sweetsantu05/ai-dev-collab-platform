@@ -101,3 +101,12 @@ Navigation regression correction: the combined native suite initially had 6 pass
 - Demo walkthrough uses fresh synthetic registration, real persisted workflows and labeled providers; there is no public shared-password demo account or fabricated production deployment. Documentation links/source references are checked before committing.
 
 - Follow-up Actions 48537184915 again passed eight browser workflows and failed account recovery because no POST response arrived. Added safe form-validity metadata before click; local full recovery passes (6s). Matching Chrome159 download is denied here with managed403; installed Chromium156 remains available. No network policy was bypassed.
+
+
+### Knowledge revisions and project association (2026-12-10)
+- Added migration100, nullable validated project association, batched author metadata and immutable revision records. Current document updates and new snapshots share one transaction/CAS; stale edits do not create history. Legacy upgrade retains only its actually stored current version. History is tenant-authorized, read-only and paginated, including archived documents. Only current nonarchived content participates in retrieval.
+- Added frontend project selector, author/update metadata and safe Markdown revision inspector. A browser regression found a stale history cache/selection race; invalidation and disabled selection during save fix it. Native history/project/assistant browser flow passes (4.9s).
+- Executed: 69 backend tests pass, Ruff/mypy pass, five frontend tests and production build pass. Empty migration roundtrip and populated legacy snapshot upgrade pass. Actual PostgreSQL migration and concurrency smoke pass: two same-version knowledge edits yield 200/409 and exactly versions2/1. Docker combined browser regression is running; no result claimed yet.
+
+- Final Docker regression at migration100: all nine browser workflows passed (29.7s), including captured-mail recovery, pagination and historical document content. Logical restore rehearsal also passed on the upgraded stack.
+- CI efe32df diagnostic exposed an empty required email field after navigation: the test could target the outgoing login Email before the recovery route mounted. Added explicit destination heading/URL postconditions before filling, keeping validity/status assertions. This is deterministic navigation synchronization, not an arbitrary delay or disabled gate.

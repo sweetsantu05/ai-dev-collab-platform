@@ -18,7 +18,7 @@ from .ai_provider import ProviderError, provider
 from .auth import User, current_user, require_member
 from .collab import record_activity
 from .db import SessionLocal, get_db
-from .intel_models import Conversation, Knowledge, Review, now
+from .intel_models import Conversation, Knowledge, KnowledgeRevision, Review, now
 from .retrieval import SECRET, index_snapshot, remove_snapshot, retrieve
 
 __all__ = [
@@ -83,6 +83,7 @@ class FindingIn(Input):
 
 
 class DocIn(Input):
+    project_id: UUID | None = None
     title: Title
     body: Content
     tags: list[Tag] = Field(default_factory=list, max_length=12)
@@ -460,7 +461,7 @@ def mark_finding(
     return {"version": row.version, "findings": row.findings}
 
 
-def guarded_update(db, model, row, version, values):
+def guarded_update(db, model, row, version, values, *, commit=True):
     res = db.execute(
         update(model)
         .where(
@@ -472,12 +473,13 @@ def guarded_update(db, model, row, version, values):
     )
     if not cast(CursorResult, res).rowcount:
         raise HTTPException(409, "Changed by another request. Reload and retry.")
-    db.commit()
+    if commit:
+        db.commit()
     db.refresh(row)
 
 
-def doc_view(row):
-    return {
+def doc_view(row, author=None):
+    result = {
         key: getattr(row, key)
         for key in (
             "id",
@@ -488,8 +490,38 @@ def doc_view(row):
             "version",
             "updated_at",
             "archived",
+            "project_id",
         )
     }
+    result["author_name"] = author
+    return result
+
+
+def record_revision(db, row, editor):
+    # Snapshot publication belongs to the same transaction as the conditional edit.
+    db.add(
+        KnowledgeRevision(
+            document_id=row.id,
+            version=row.version,
+            editor_id=editor.id,
+            editor_name=editor.name,
+            title=row.title,
+            body=row.body,
+            tags=list(row.tags),
+            archived=row.archived,
+            project_id=row.project_id,
+        )
+    )
+
+
+def document_fields(db, workspace_id, user, body):
+    fields = body.model_dump(exclude={"version"})
+    if body.project_id is not None:
+        from .work import project_access
+
+        project_access(db, workspace_id, str(body.project_id), user, True)
+        fields["project_id"] = str(body.project_id)
+    return fields
 
 
 @router.get("/knowledge")
@@ -502,9 +534,10 @@ def knowledge(
 ):
     require_member(workspace_id, db, user)
     return [
-        doc_view(row)
-        for row in db.scalars(
-            select(Knowledge)
+        doc_view(row, author)
+        for row, author in db.execute(
+            select(Knowledge, User.name)
+            .join(User, Knowledge.user_id == User.id)
             .where(
                 Knowledge.workspace_id == workspace_id, Knowledge.archived == archived
             )
@@ -518,16 +551,24 @@ def knowledge(
 @router.post("/knowledge", status_code=201)
 def new_doc(workspace_id: str, body: DocIn, db: DB, user: Actor):
     require_member(workspace_id, db, user, write=True)
-    row = Knowledge(workspace_id=workspace_id, user_id=user.id, **body.model_dump())
+    row = Knowledge(
+        workspace_id=workspace_id,
+        user_id=user.id,
+        **document_fields(db, workspace_id, user, body),
+    )
     db.add(row)
+    db.flush()
+    record_revision(db, row, user)
     db.commit()
-    return doc_view(row)
+    return doc_view(row, user.name)
 
 
 @router.get("/knowledge/{doc_id}")
 def document_detail(workspace_id: str, doc_id: str, db: DB, user: Actor):
     require_member(workspace_id, db, user)
-    return doc_view(scoped(db, Knowledge, workspace_id, doc_id))
+    row = scoped(db, Knowledge, workspace_id, doc_id)
+    author = db.get(User, row.user_id)
+    return doc_view(row, author.name if author else None)
 
 
 @router.put("/knowledge/{doc_id}")
@@ -535,9 +576,63 @@ def edit_doc(workspace_id: str, doc_id: str, body: DocEdit, db: DB, user: Actor)
     require_member(workspace_id, db, user, write=True)
     row = scoped(db, Knowledge, workspace_id, doc_id)
     guarded_update(
-        db, Knowledge, row, body.version, body.model_dump(exclude={"version"})
+        db,
+        Knowledge,
+        row,
+        body.version,
+        document_fields(db, workspace_id, user, body),
+        commit=False,
     )
-    return doc_view(row)
+    record_revision(db, row, user)
+    db.commit()
+    author = db.get(User, row.user_id)
+    return doc_view(row, author.name if author else None)
+
+
+@router.get("/knowledge/{doc_id}/history")
+def document_history(
+    workspace_id: str, doc_id: str, db: DB, user: Actor, offset: int = Query(0, ge=0)
+):
+    require_member(workspace_id, db, user)
+    scoped(db, Knowledge, workspace_id, doc_id)
+    return [
+        {
+            "version": row.version,
+            "title": row.title,
+            "editor_name": row.editor_name,
+            "recorded_at": row.recorded_at,
+            "archived": row.archived,
+            "project_id": row.project_id,
+        }
+        for row in db.scalars(
+            select(KnowledgeRevision)
+            .where(KnowledgeRevision.document_id == doc_id)
+            .order_by(KnowledgeRevision.version.desc())
+            .offset(offset)
+            .limit(30)
+        )
+    ]
+
+
+@router.get("/knowledge/{doc_id}/history/{version}")
+def document_revision(
+    workspace_id: str, doc_id: str, version: int, db: DB, user: Actor
+):
+    require_member(workspace_id, db, user)
+    scoped(db, Knowledge, workspace_id, doc_id)
+    row = db.get(KnowledgeRevision, (doc_id, version))
+    if row is None:
+        raise HTTPException(404, "Document revision unavailable")
+    return {
+        "version": row.version,
+        "title": row.title,
+        "body": row.body,
+        "tags": row.tags,
+        "archived": row.archived,
+        "project_id": row.project_id,
+        "editor_name": row.editor_name,
+        "recorded_at": row.recorded_at,
+    }
 
 
 @router.get("/search")

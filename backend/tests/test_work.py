@@ -97,3 +97,77 @@ def test_sprint_completion_returns_incomplete_issues_to_backlog(
     assert final["status"] == "backlog"
     assert final["sprint_id"] is None
     assert final["version"] == issue["version"] + 1
+
+
+def test_reorder_filters_archive_and_readonly_project(client, alice, workspace_id):
+    h = alice["headers"]
+    root = f"/api/v1/workspaces/{workspace_id}/projects"
+    project = client.post(
+        root, headers=h, json={"name": "Planning", "key": "PLAN"}
+    ).json()
+    path = root + "/" + project["id"]
+    first = client.post(
+        path + "/issues",
+        headers=h,
+        json={"title": "First", "labels": ["release"], "type": "bug"},
+    ).json()
+    second = client.post(path + "/issues", headers=h, json={"title": "Second"}).json()
+    assert (
+        client.patch(
+            path + "/issues/" + second["id"],
+            headers=h,
+            json={"version": second["version"], "position": first["position"] - 1024},
+        ).status_code
+        == 200
+    )
+    assert [i["title"] for i in client.get(path + "/issues", headers=h).json()] == [
+        "Second",
+        "First",
+    ]
+    assert [
+        i["title"]
+        for i in client.get(
+            path + "/issues", headers=h, params={"label": "release", "type": "bug"}
+        ).json()
+    ] == ["First"]
+    assert (
+        client.patch(
+            path,
+            headers=h,
+            json={"start_date": "2026-12-10", "target_date": "2026-12-01"},
+        ).status_code
+        == 422
+    )
+    assert client.get(path, headers=h).json()["start_date"] is None
+    assert (
+        client.patch(
+            path, headers=h, json={"name": "Renamed", "description": "Revised"}
+        ).status_code
+        == 200
+    )
+    assert (
+        client.patch(
+            path + "/issues/" + first["id"],
+            headers=h,
+            json={"version": first["version"], "archived": True},
+        ).status_code
+        == 200
+    )
+    assert client.get(path + "/issues/" + first["id"], headers=h).status_code == 404
+    assert len(client.get(path + "/issues", headers=h).json()) == 1
+    assert client.patch(path, headers=h, json={"status": "archived"}).status_code == 200
+    assert (
+        client.post(
+            path + "/issues", headers=h, json={"title": "Forbidden"}
+        ).status_code
+        == 409
+    )
+    assert (
+        client.patch(
+            path + "/issues/" + second["id"],
+            headers=h,
+            json={"version": 2, "title": "Forbidden"},
+        ).status_code
+        == 409
+    )
+    assert client.get(path, headers=h).json()["name"] == "Renamed"

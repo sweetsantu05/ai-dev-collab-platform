@@ -523,6 +523,12 @@ def new_doc(workspace_id: str, body: DocIn, db: DB, user: Actor):
     return doc_view(row)
 
 
+@router.get("/knowledge/{doc_id}")
+def document_detail(workspace_id: str, doc_id: str, db: DB, user: Actor):
+    require_member(workspace_id, db, user)
+    return doc_view(scoped(db, Knowledge, workspace_id, doc_id))
+
+
 @router.put("/knowledge/{doc_id}")
 def edit_doc(workspace_id: str, doc_id: str, body: DocEdit, db: DB, user: Actor):
     require_member(workspace_id, db, user, write=True)

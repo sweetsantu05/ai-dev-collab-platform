@@ -342,40 +342,87 @@ def search(
     q: str = Query(min_length=2, max_length=100),
 ):
     require_member(workspace_id, db, user)
+    from .github_routes import Connection
+    from .intel_models import Conversation, Knowledge, Review
+
     queries = {
-        "projects": select(Project.id, Project.name).where(
-            Project.workspace_id == workspace_id,
-            Project.name.icontains(q, autoescape=True),
+        "projects": (
+            select(Project.id, Project.name, Project.id).where(
+                Project.workspace_id == workspace_id,
+                Project.name.icontains(q, autoescape=True),
+            ),
+            lambda id_, parent: f"/projects/{id_}",
         ),
-        "issues": select(Issue.id, Issue.title)
-        .join(Project)
-        .where(
-            Project.workspace_id == workspace_id,
-            Issue.archived.is_(False),
-            Issue.title.icontains(q, autoescape=True)
-            | Issue.identifier.icontains(q, autoescape=True),
+        "issues": (
+            select(Issue.id, Issue.title, Issue.project_id)
+            .join(Project)
+            .where(
+                Project.workspace_id == workspace_id,
+                Issue.archived.is_(False),
+                Issue.title.icontains(q, autoescape=True)
+                | Issue.identifier.icontains(q, autoescape=True),
+            ),
+            lambda id_, parent: f"/projects/{parent}?issue={id_}",
         ),
-        "members": select(User.id, User.name)
-        .join(Membership)
-        .where(
-            Membership.workspace_id == workspace_id,
-            User.name.icontains(q, autoescape=True),
+        "members": (
+            select(User.id, User.name, User.id)
+            .join(Membership)
+            .where(
+                Membership.workspace_id == workspace_id,
+                User.name.icontains(q, autoescape=True),
+            ),
+            lambda id_, parent: "/team",
         ),
-        "messages": select(Message.id, Message.body)
-        .join(Channel)
-        .where(
-            Channel.workspace_id == workspace_id,
-            Message.body.icontains(q, autoescape=True),
+        "messages": (
+            select(Message.id, Message.body, Message.channel_id)
+            .join(Channel)
+            .where(
+                Channel.workspace_id == workspace_id,
+                Message.body.icontains(q, autoescape=True),
+            ),
+            lambda id_, parent: f"/collaboration?channel={parent}",
+        ),
+        "knowledge": (
+            select(Knowledge.id, Knowledge.title, Knowledge.id).where(
+                Knowledge.workspace_id == workspace_id,
+                Knowledge.archived.is_(False),
+                Knowledge.title.icontains(q, autoescape=True)
+                | Knowledge.body.icontains(q, autoescape=True),
+            ),
+            lambda id_, parent: f"/intelligence?view=knowledge&document={id_}",
+        ),
+        "conversations": (
+            select(Conversation.id, Conversation.title, Conversation.id).where(
+                Conversation.workspace_id == workspace_id,
+                Conversation.user_id == user.id,
+                Conversation.title.icontains(q, autoescape=True),
+            ),
+            lambda id_, parent: f"/intelligence?conversation={id_}",
+        ),
+        "reviews": (
+            select(Review.id, Review.language, Review.id).where(
+                Review.workspace_id == workspace_id,
+                Review.language.icontains(q, autoescape=True)
+                | Review.status.icontains(q, autoescape=True),
+            ),
+            lambda id_, parent: f"/intelligence?review={id_}",
+        ),
+        "repositories": (
+            select(Connection.id, Connection.slug, Connection.id).where(
+                Connection.workspace_id == workspace_id,
+                Connection.slug.icontains(q, autoescape=True),
+            ),
+            lambda id_, parent: f"/repositories?repository={id_}",
         ),
     }
     return {
         kind: [
-            {"id": str(id_), "label": label[:180]}
-            for id_, label in db.execute(
+            {"id": str(id_), "label": label[:180], "href": href(str(id_), str(parent))}
+            for id_, label, parent in db.execute(
                 query.order_by(query.selected_columns[0]).limit(10)
             )
         ]
-        for kind, query in queries.items()
+        for kind, (query, href) in queries.items()
     }
 
 

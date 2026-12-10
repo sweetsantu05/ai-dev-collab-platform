@@ -532,3 +532,14 @@ def disconnect(
     db.delete(row)
     db.commit()
     return Response(status_code=204)
+
+
+@router.get("/{cid}")
+def repository_detail(
+    workspace_id: str,
+    cid: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(current_user)],
+):
+    require_member(workspace_id, db, user)
+    return present(connection(db, workspace_id, cid))

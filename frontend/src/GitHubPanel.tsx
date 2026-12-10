@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { request, json } from "./api";
+import { useSearchParams } from "react-router-dom";
 
 interface Repo {
   id: string;
@@ -32,6 +33,8 @@ export function GitHubPanel({
   workspaceId: string;
   accessToken: string;
 }) {
+  const [params] = useSearchParams();
+  const selectedRepo = params.get("repository");
   const base = "/workspaces/" + workspaceId + "/github";
   const cache = useQueryClient();
   const key = ["github", workspaceId, accessToken];
@@ -73,6 +76,12 @@ export function GitHubPanel({
   const repos = useQuery({
     queryKey: key,
     queryFn: ({ signal }) => request<Repo[]>(base, { signal }, accessToken),
+  });
+  const repository = useQuery({
+    queryKey: [...key, selectedRepo],
+    enabled: !!selectedRepo,
+    queryFn: ({ signal }) =>
+      request<Repo>(base + "/" + selectedRepo, { signal }, accessToken),
   });
   const change = useMutation({
     mutationFn: ({ path, options }: { path: string; options: RequestInit }) =>
@@ -188,7 +197,16 @@ export function GitHubPanel({
         </p>
       )}
       {repos.data?.length === 0 && <p>No repositories connected.</p>}
-      {repos.data?.map((repo) => (
+      {selectedRepo && repository.isPending && (
+        <p role="status">Loading repository…</p>
+      )}
+      {repository.error && <p role="alert">{repository.error.message}</p>}
+      {(selectedRepo
+        ? repository.data
+          ? [repository.data]
+          : []
+        : repos.data
+      )?.map((repo) => (
         <article key={repo.id}>
           <h2>{repo.slug}</h2>
           <p>
@@ -247,7 +265,10 @@ export function GitHubPanel({
             disabled={change.isPending}
             onClick={() => {
               if (window.confirm("Disconnect " + repo.slug + "?"))
-                change.mutate({ path: "/" + repo.id, options: json("DELETE") });
+                change.mutate({
+                  path: "/" + repo.id,
+                  options: json("DELETE"),
+                });
             }}
           >
             Disconnect

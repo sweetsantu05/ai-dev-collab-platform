@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ToolsPanel } from "./ToolsPanel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Markdown from "react-markdown";
@@ -60,7 +61,13 @@ export function SafeMarkdown({ body }: { body: string }) {
 }
 
 export function KnowledgeAssistant({ path, token }: Props) {
-  const [tab, setTab] = useState<"assistant" | "knowledge">("assistant");
+  const [params, setParams] = useSearchParams();
+  const [tab, setTab] = useState<"assistant" | "knowledge">(
+    params.get("view") === "knowledge" ? "knowledge" : "assistant",
+  );
+  useEffect(() => {
+    setTab(params.get("view") === "knowledge" ? "knowledge" : "assistant");
+  }, [params]);
   const provider = useQuery({
     queryKey: [path, token, "capabilities"],
     queryFn: () =>
@@ -93,13 +100,23 @@ export function KnowledgeAssistant({ path, token }: Props) {
       <nav className="tabs" aria-label="Knowledge views">
         <button
           aria-pressed={tab === "assistant"}
-          onClick={() => setTab("assistant")}
+          onClick={() => {
+            if (tab !== "assistant") {
+              setTab("assistant");
+              setParams({});
+            }
+          }}
         >
           Developer assistant
         </button>
         <button
           aria-pressed={tab === "knowledge"}
-          onClick={() => setTab("knowledge")}
+          onClick={() => {
+            if (tab !== "knowledge") {
+              setTab("knowledge");
+              setParams({ view: "knowledge" });
+            }
+          }}
         >
           Knowledge documents
         </button>
@@ -122,8 +139,12 @@ function Assistant({
   token,
   vectorAvailable = false,
 }: Props & { vectorAvailable?: boolean }) {
+  const [params, setParams] = useSearchParams();
   const cache = useQueryClient(),
-    [selected, setSelected] = useState("");
+    [selected, setSelected] = useState(params.get("conversation") ?? "");
+  useEffect(() => {
+    setSelected(params.get("conversation") ?? "");
+  }, [params]);
   const key = [path, token, "conversations"];
   const history = useQuery({
     queryKey: key,
@@ -155,6 +176,7 @@ function Assistant({
     onSuccess: async (result) => {
       cache.setQueryData([...key, result.id], result);
       setSelected(result.id);
+      setParams({ conversation: result.id });
       await cache.invalidateQueries({ queryKey: key, exact: true });
     },
   });
@@ -164,13 +186,21 @@ function Assistant({
     onSuccess: async () => {
       cache.removeQueries({ queryKey: [...key, selected] });
       setSelected("");
+      setParams({});
       await cache.invalidateQueries({ queryKey: key, exact: true });
     },
   });
   return (
     <div className="panel">
       <h3>Conversations</h3>
-      <button onClick={() => setSelected("")}>New conversation</button>
+      <button
+        onClick={() => {
+          setSelected("");
+          setParams({});
+        }}
+      >
+        New conversation
+      </button>
       {history.isPending ? (
         <Loading />
       ) : history.error ? (
@@ -180,7 +210,10 @@ function Assistant({
           {history.data.map((item) => (
             <li key={item.id}>
               <button
-                onClick={() => setSelected(item.id)}
+                onClick={() => {
+                  setSelected(item.id);
+                  setParams({ conversation: item.id });
+                }}
                 aria-pressed={selected === item.id}
               >
                 {item.title}
@@ -272,6 +305,8 @@ function Assistant({
 }
 
 function Knowledge({ path, token }: Props) {
+  const [params, setParams] = useSearchParams();
+  const docId = params.get("document");
   const cache = useQueryClient(),
     [selected, setSelected] = useState<Document | null>(null),
     [preview, setPreview] = useState("");
@@ -280,6 +315,17 @@ function Knowledge({ path, token }: Props) {
     queryKey: key,
     queryFn: () => request<Document[]>(path + "/knowledge", {}, token),
   });
+  const document = useQuery({
+    queryKey: [...key, docId],
+    enabled: !!docId,
+    queryFn: () => request<Document>(path + "/knowledge/" + docId, {}, token),
+  });
+  useEffect(() => {
+    if (document.data) {
+      setSelected(document.data);
+      setPreview(document.data.body);
+    }
+  }, [document.data]);
   const save = useMutation({
     mutationFn: ({
       data,
@@ -310,9 +356,13 @@ function Knowledge({ path, token }: Props) {
     onSuccess: async () => {
       setSelected(null);
       setPreview("");
+      setParams({ view: "knowledge" });
       await cache.invalidateQueries({ queryKey: key });
     },
   });
+  if (docId && document.isPending) return <Loading />;
+  if (document.error)
+    return <ErrorNotice error={document.error} retry={document.refetch} />;
   return (
     <div className="panel">
       <h3>Knowledge documents</h3>
@@ -320,6 +370,7 @@ function Knowledge({ path, token }: Props) {
         onClick={() => {
           setSelected(null);
           setPreview("");
+          setParams({ view: "knowledge" });
         }}
       >
         New document

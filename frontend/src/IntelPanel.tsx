@@ -1,5 +1,10 @@
 import { useState, lazy, Suspense } from "react";
-const KnowledgeAssistant = lazy(() => import("./KnowledgeAssistant").then(module => ({default:module.KnowledgeAssistant})));
+import { useSearchParams } from "react-router-dom";
+const KnowledgeAssistant = lazy(() =>
+  import("./KnowledgeAssistant").then((module) => ({
+    default: module.KnowledgeAssistant,
+  })),
+);
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { request, json } from "./api";
 export function IntelPanel({
@@ -9,6 +14,8 @@ export function IntelPanel({
   workspaceId: string;
   accessToken: string;
 }) {
+  const [params] = useSearchParams();
+  const selectedReview = params.get("review");
   const path = "/workspaces/" + workspaceId + "/intel",
     cache = useQueryClient();
   const [code, setCode] = useState("");
@@ -36,9 +43,11 @@ export function IntelPanel({
     onSuccess: () => cache.invalidateQueries({ queryKey: [path, "reviews"] }),
   });
   return (
-    <section>
-      <Suspense fallback={<p role="status">Loading knowledge tools…</p>}><KnowledgeAssistant path={path} token={accessToken} /></Suspense>
-      <h1>AI code reviews</h1>
+    <section><h1>AI studio</h1>
+      <Suspense fallback={<p role="status">Loading knowledge tools…</p>}>
+        <KnowledgeAssistant path={path} token={accessToken} />
+      </Suspense>
+      <h2>AI code reviews</h2>
       <p>
         Demo provider produces deterministic observations. Submitted code is
         never executed.
@@ -62,14 +71,25 @@ export function IntelPanel({
       </form>
       {submit.error && <p role="alert">{submit.error.message}</p>}
       {reviews.error && <p role="alert">{reviews.error.message}</p>}
-      {reviews.data?.map((r) => (
-        <article key={r.id}>
-          <p>
-            {r.provider} · {r.status}
-          </p>
-          <Review path={path + "/reviews/" + r.id} token={accessToken} />
-        </article>
-      ))}
+      {selectedReview && (
+        <section>
+          <h2>Selected review</h2>
+          <Review
+            path={path + "/reviews/" + selectedReview}
+            token={accessToken}
+          />
+        </section>
+      )}
+      {reviews.data
+        ?.filter((r) => r.id !== selectedReview)
+        .map((r) => (
+          <article key={r.id}>
+            <p>
+              {r.provider} · {r.status}
+            </p>
+            <Review path={path + "/reviews/" + r.id} token={accessToken} />
+          </article>
+        ))}
     </section>
   );
 }

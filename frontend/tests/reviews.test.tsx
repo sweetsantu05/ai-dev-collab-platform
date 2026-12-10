@@ -2,6 +2,7 @@ import {afterEach,expect,test,vi} from 'vitest';
 import {cleanup,render,screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
+import {MemoryRouter} from 'react-router-dom';
 import {IntelPanel} from '../src/IntelPanel';
 import {request} from '../src/api';
 vi.mock('../src/api',async original=>({...await original<typeof import('../src/api')>(),request:vi.fn()}));
@@ -18,7 +19,7 @@ test('failed review can retry and transitions to a cancellable queued job',async
   return {version:4,status,findings:[],error:status==='failed'?'Broker unavailable':null} as never;
  });
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
- render(<QueryClientProvider client={client}><IntelPanel workspaceId="workspace" accessToken="test"/></QueryClientProvider>);
+ render(<QueryClientProvider client={client}><MemoryRouter><IntelPanel workspaceId="workspace" accessToken="test"/></MemoryRouter></QueryClientProvider>);
  const user=userEvent.setup();
  await user.click(await screen.findByRole('button',{name:'Retry review'}));
  expect(await screen.findByRole('button',{name:'Cancel review'})).toBeTruthy();

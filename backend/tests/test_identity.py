@@ -189,3 +189,21 @@ def test_session_revocation_cannot_target_another_account(client, alice):
     assert client.get(AUTH + "me", headers=oh).status_code == 200
     assert client.delete(AUTH + "sessions/" + target, headers=oh).status_code == 204
     assert client.get(AUTH + "me", headers=oh).status_code == 401
+
+
+def test_cookie_mutations_reject_foreign_origin_and_require_it_in_production(
+    client, alice, monkeypatch
+):
+    for endpoint in ("refresh", "logout"):
+        assert (
+            client.post(
+                AUTH + endpoint, headers={**CSRF, "Origin": "https://untrusted.example"}
+            ).status_code
+            == 403
+        )
+    assert client.get(AUTH + "me", headers=alice["headers"]).status_code == 200
+    monkeypatch.setattr(settings(), "app_env", "production")
+    assert client.post(AUTH + "refresh", headers=CSRF).status_code == 403
+    trusted = {**CSRF, "Origin": settings().frontend_origin}
+    assert client.post(AUTH + "refresh", headers=trusted).status_code == 200
+    assert client.post(AUTH + "logout", headers=trusted).status_code == 204

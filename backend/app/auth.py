@@ -256,6 +256,13 @@ def require_manager(workspace_id, db, user):
 def csrf(request):
     if request.headers.get("x-requested-with") != "DevCollab":
         raise HTTPException(403, "Missing request header")
+    origin = request.headers.get("origin")
+    if origin is not None and origin != settings().frontend_origin:
+        raise HTTPException(403, "Untrusted request origin")
+    # Browser cookie mutations require an explicit trusted Origin in production.
+    # Development HTTP clients remain usable without weakening cross-origin checks.
+    if settings().app_env == "production" and origin is None:
+        raise HTTPException(403, "Request origin required")
 
 
 def send_challenge(db, user, purpose):

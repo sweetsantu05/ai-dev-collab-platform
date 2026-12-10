@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { syntheticMailToken } from "./mail";
 
 test("profile edit, password change, session revoke and recovery navigation", async ({
   page,
@@ -37,9 +38,11 @@ test("profile edit, password change, session revoke and recovery navigation", as
   ).toBeVisible();
   await page.getByRole("link", { name: "Forgot password?" }).click();
   await page.getByLabel("Email", { exact: true }).fill(email);
-  await page
-    .getByRole("button", { name: "Send recovery instructions" })
-    .click();
+  const [recovery] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith("/api/v1/auth/password/forgot") && response.request().method() === "POST"),
+    page.getByRole("button", { name: "Send recovery instructions" }).click(),
+  ]);
+  expect(recovery.status(), "Recovery request must be accepted before success UI").toBe(202);
   await expect(page.getByRole("status")).toContainText(
     "If this address belongs",
   );
@@ -50,4 +53,20 @@ test("profile edit, password change, session revoke and recovery navigation", as
   await expect(page.getByRole("alert")).toContainText(
     "Invalid or expired token",
   );
+  if(process.env.TEST_MAIL_CAPTURE_DIR || process.env.TEST_MAIL_CAPTURE_DOCKER==='1'){
+    const reset=await syntheticMailToken(email,'reset'), finalPassword=randomUUID();
+    await page.getByLabel("One-time token").fill(reset);
+    await page.getByLabel("New password").fill(finalPassword);
+    await page.getByRole("button",{name:"Reset password",exact:true}).click();
+    await expect(page.getByRole("status")).toContainText("Password updated");
+    await page.getByRole("link",{name:"Return to sign in"}).click();
+    await page.getByLabel("Email",{exact:true}).fill(email);
+    await page.getByLabel("Password",{exact:true}).fill(finalPassword);
+    await page.getByRole("button",{name:"Sign in",exact:true}).click();
+    await expect(page.getByRole("link",{name:"Profile",exact:true})).toBeVisible();
+    // The same private reset token cannot be used a second time.
+    const replay=await page.request.post('/api/v1/auth/password/reset',{data:{token:reset,password:randomUUID()}});
+    expect(replay.status()).toBe(400);
+  }
+
 });

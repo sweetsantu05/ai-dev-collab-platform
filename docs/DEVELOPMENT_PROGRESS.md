@@ -84,3 +84,12 @@ Navigation regression correction: the combined native suite initially had 6 pass
 - Board/issues/backlog now use server-side filters before bounded pagination, 50 visible rows plus one lookahead, clear page-local counts and previous/next controls. Changing filters resets the effective page. Concurrent writes may shift offset boundaries; keyset pagination is future scaling work.
 - Executed: 64 backend tests passed, Ruff and mypy passed; five frontend tests and production build passed. Browser planning/rollback/reorder scenario passed (11.2s), and a separate 54-real-issue pagination/filter scenario passed (3.7s). Actual PostgreSQL transaction smoke passed with two concurrent same-version moves yielding exactly one 200 and one 409.
 - Expanded remote Actions 48522425399 passed backend/frontend and clean Compose/service-smoke stages but failed browser regression. Logs and artifact download were denied by managed network 403; exact browser defect not yet available. Added GitHub browser reporter for actionable check annotations on the next run; no success claim or weakened gate.
+
+
+### Authentication boundary and recovery acceptance (2026-12-10)
+- Added explicit rejection of foreign Origin on cookie refresh/logout, and required the configured Origin in production in addition to the custom header/CORS boundary. Eight identity tests passed, including wrong-origin/missing-production-origin cases.
+- Shared private synthetic mail reader between browser tests. Account flow now verifies successful password reset, sign-in with the new password and single-use rejection, beyond its invalid-token scenario. Native account/collaboration browser checks passed (17s total). No mail tokens are logged.
+- PostgreSQL backup rehearsal passed: 0600 private custom-format dump restored into a separate random database; selected counts, Alembic revision and pgvector extension matched. Only the rehearsal database/temp dump were removed; original volumes were preserved. This does not verify off-host/PITR production recovery. Added the same guarded APP_ENV=test rehearsal to CI.
+- Remote Actions 48523829004: 8 browser workflows passed, account recovery failed waiting for success UI. The reporter exposed this through check annotations despite blocked log/artifact downloads. Added a direct recovery-response assertion for the next run; local success does not close the CI defect.
+
+- Final regression at this checkpoint: 65 backend tests passed, Ruff/mypy and frontend production build passed.

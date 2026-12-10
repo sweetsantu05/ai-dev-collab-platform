@@ -25,6 +25,14 @@ test('register, plan a project and persist a board move across reload', async ({
   await expect(move).toBeEnabled();
   await page.reload();
   await expect(move).toHaveValue('in_progress');
+  await page.getByRole('link',{name:'AI studio',exact:true}).click();
+  await page.getByLabel('Python source').fill('try:\n    work()\nexcept:\n    pass');
+  await page.getByRole('button',{name:'Submit review'}).click();
+  await expect(page.getByRole('heading',{name:'Name the expected exception'})).toBeVisible();
+  await page.getByRole('button',{name:'Resolve',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Reopen',exact:true})).toBeVisible();
+  await page.goBack();
+  await expect(move).toHaveValue('in_progress');
   await page.setViewportSize({width:390,height:844});
   await expect(page.getByRole('button',{name:'Verify the rollout'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

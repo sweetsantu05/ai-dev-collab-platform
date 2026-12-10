@@ -50,3 +50,26 @@ def test_invalid_websocket_frames_close_with_policy_violation(
         with pytest.raises(WebSocketDisconnect) as closed:
             socket.receive_json()
         assert closed.value.code == 1008
+
+
+def test_socket_denies_other_workspace_and_revoked_session(
+    client, alice, workspace_id, session_factory, monkeypatch
+):
+    monkeypatch.setattr(collab_socket, "SessionLocal", session_factory)
+    path = channel(client, alice, workspace_id)
+    other = client.post(
+        "/api/v1/workspaces", headers=alice["headers"], json={"name": "Other"}
+    ).json()["id"]
+    for route in [path.replace(workspace_id, other), path]:
+        if route == path:
+            assert (
+                client.post(
+                    "/api/v1/auth/logout", headers={"X-Requested-With": "DevCollab"}
+                ).status_code
+                == 204
+            )
+        with client.websocket_connect(route + "/live") as socket:
+            socket.send_json({"token": alice["access_token"]})
+            with pytest.raises(WebSocketDisconnect) as closed:
+                socket.receive_json()
+            assert closed.value.code == 1008

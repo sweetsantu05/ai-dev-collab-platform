@@ -16,3 +16,5 @@ Commands:
 Two stacks exist; preserve their volumes. For a fresh independent project, build with the CA overlay and explicit project name, set WEB_PORT to an unused local port and use up -d --wait. Previous startup used a locally tagged frontend image, followed by --no-build, to reuse its verified build.
 
 Next: complete P0 account recovery/security UI, role management tests, board ordering and remaining filters; extend socket tenant/revocation/reconnection tests, persistent notification tests, then assistant/knowledge frontend. Keyword retrieval backend exists; embeddings/pgvector retrieval remains absent. See matrix for partial acceptance. No paid AI calls.
+
+Subsequent checkpoint: frontend Recovery.tsx adds forgot/reset/verify forms. Three frontend tests and production build pass. Five collaboration tests pass, including workspace mismatch and revoked sessions. Next test recovery browser navigation end-to-end, current-session revocation during a socket, notification persistence and permissions. Continue remaining P0 profile/password/session UI and board-ordering coverage before considering full acceptance.

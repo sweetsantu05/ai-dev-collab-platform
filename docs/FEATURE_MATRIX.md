@@ -6,7 +6,7 @@ Reconciled at checkpoint 72b5686 from source and recorded executed checks. A par
 |---|---|---|---|
 |1|Environment preflight, repository initialization, AGENTS.md, concise requirements, monorepo structure and dependency setup.|PARTIALLY_VERIFIED|Checkout/dependencies exist; preflight report incomplete.|
 |2|FastAPI foundation, configuration, database connection, initial migrations, error handling, health checks and testing foundation.|PARTIALLY_VERIFIED|SQLite migration roundtrip test; recorded PostgreSQL upgrade; health endpoints. Failure coverage incomplete.|
-|3|Authentication, secure sessions, user profiles and relevant backend/frontend tests.|PARTIALLY_VERIFIED|test_identity.py covers rotation/replay/logout/reset/profile; account recovery UI missing.|
+|3|Authentication, secure sessions, user profiles and relevant backend/frontend tests.|PARTIALLY_VERIFIED|test_identity.py covers rotation/replay/logout/reset/profile; recovery/reset/verify UI added with two form tests; real delivery and full account-security UI pending.|
 |4|Workspace management, RBAC, tenant isolation, workspace switching and negative authorization tests.|PARTIALLY_VERIFIED|Identity and work tests cover tenant checks and invitations; complete role matrix/concurrency pending.|
 |5|Responsive application shell, navigation, themes, typed API client, form components and frontend foundations.|PARTIALLY_VERIFIED|Chromium 390px flow and production build; full keyboard/theme coverage pending.|
 |6|Projects, issues, task comments, assignments and end-to-end persistence.|PARTIALLY_VERIFIED|test_work.py and Chromium verify create/assign/comment/persistence; full edit/archive edge coverage pending.|
@@ -14,7 +14,7 @@ Reconciled at checkpoint 72b5686 from source and recorded executed checks. A par
 |8|Redis, RabbitMQ, Celery, durable job state and failure handling.|PARTIALLY_VERIFIED|verify_worker.py recorded real RabbitMQ/Celery delivery; broker-failure regression. Redis cache and crash recovery incomplete.|
 |9|AI provider abstraction, deterministic demo mode and complete asynchronous AI code review workflow.|PARTIALLY_VERIFIED|test_intel.py and Chromium review/resolve flow; demo provider; external provider and full retry/cancel UI pending.|
 |10|Core Docker configuration, CI, README and working local startup instructions.|PARTIALLY_VERIFIED|API image and Compose dependencies tested; fresh Compose stack and browser flow passed; actionlint passed, remote CI unverified.|
-|11|Real-time messaging, presence and WebSocket authorization.|IMPLEMENTED|collab_socket.py and useChannelLive.ts exist; Four socket tests pass for presence/revision/reconnect and malformed auth; revocation/fan-out/UI recovery pending.|
+|11|Real-time messaging, presence and WebSocket authorization.|IMPLEMENTED|collab_socket.py and useChannelLive.ts exist; Five socket tests pass for presence/revision/reconnect and malformed auth; revoked-session/nested tenant checks pass; mid-connection revocation/fan-out/UI recovery pending.|
 |12|Notifications and activity history.|IMPLEMENTED|collab.py and CollaborationPanel.tsx implement notifications/activity; dedicated acceptance tests absent.|
 |13|GitHub integration and synthetic test fixtures.|PARTIALLY_VERIFIED|test_github_routes.py validates fixture browsing and scoping. Private credentials/OAuth absent.|
 |14|Repository indexing and search.|IN_PROGRESS|retrieval.py provides indexing helpers; no connected ingestion UI or dedicated indexing acceptance suite.|

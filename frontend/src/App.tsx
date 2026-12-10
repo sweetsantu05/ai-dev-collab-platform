@@ -3,6 +3,7 @@ import {Link,NavLink,Navigate,Route,Routes,useLocation} from 'react-router-dom';
 import {useQueryClient} from '@tanstack/react-query';
 import {Activity,ArrowLeftToLine,Boxes,BookOpen,ChevronRight,Code2,FolderGit2,LayoutDashboard,LogOut,Menu,MessagesSquare,Moon,Plus,Settings,Sun,Users,X} from 'lucide-react';
 import {Auth} from './Auth';
+import {Recovery} from './Recovery';
 import {cancelRefresh,json,listenSession,refresh,request,type Session,type Workspace} from './api';
 import {Account,Onboarding,Overview,Team,useRead} from './Workspace';
 import {Projects,ProjectPage} from './Projects';
@@ -12,12 +13,13 @@ import {CollaborationPanel} from './CollaborationPanel';
 import {GitHubPanel} from './GitHubPanel';
 const links=[{path:'/overview',label:'Overview',Icon:LayoutDashboard},{path:'/projects',label:'Projects',Icon:Boxes},{path:'/collaboration',label:'Collaboration',Icon:MessagesSquare},{path:'/repositories',label:'Repositories',Icon:FolderGit2},{path:'/intelligence',label:'AI studio',Icon:Code2},{path:'/team',label:'Team members',Icon:Users}];
 export class Boundary extends Component<{children:ReactNode},{failed:boolean}>{state={failed:false};static getDerivedStateFromError(){return{failed:true}}render(){return this.state.failed?<main className="panel"><h1>Unable to display this page</h1><button onClick={()=>window.location.assign('/')}>Return home</button></main>:this.props.children}}
-export function App(){const [session,setSession]=useState<Session|null>(null),[ready,setReady]=useState(false),[bootError,setBootError]=useState<unknown>(null);
+export function App(){const location=useLocation();const [session,setSession]=useState<Session|null>(null),[ready,setReady]=useState(false),[bootError,setBootError]=useState<unknown>(null);
  const cache=useQueryClient();
  useEffect(()=>{const stop=listenSession(value=>{if(!value)cache.clear();setSession(value)});void refresh().catch(e=>{if(e.status!==401&&e.status!==403)setBootError(e)}).finally(()=>setReady(true));return stop},[cache]);
  const [theme,setTheme]=useState(()=>localStorage.getItem('devcollab-theme')??'light');
  useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('devcollab-theme',theme)},[theme]);
  if(!ready)return <Loading/>;
+ if(['/forgot-password','/reset-password','/verify-email'].includes(location.pathname))return <Recovery/>;
  if(!session)return <>{bootError!=null&&<ErrorNotice error={bootError} retry={()=>window.location.reload()}/>}<Routes><Route path="/" element={<Auth onSession={setSession}/>}/><Route path="/login" element={<Auth onSession={setSession}/>}/><Route path="/register" element={<Auth onSession={setSession}/>}/><Route path="*" element={<Navigate replace to="/login"/>}/></Routes></>;
  return <Shell session={session} signout={async()=>{await request('/auth/logout',json('POST'),session.access_token);cancelRefresh();cache.clear();setSession(null)}} theme={theme} toggleTheme={()=>setTheme(theme==='dark'?'light':'dark')}/>}
 function Shell({session,signout,theme,toggleTheme}:{session:Session;signout:()=>Promise<void>;theme:string;toggleTheme:()=>void}){

@@ -1,16 +1,18 @@
 # Resume development
-Branch feature/devcollab-initial-platform. Prior checkpoint 0b266c3. Recovered files now include the application.
+Branch feature/devcollab-initial-platform, based on 72b5686 and prior preserved commits. Inspect git status/history and AGENTS.md, FEATURE_MATRIX.md, DEVELOPMENT_PROGRESS.md before editing.
 
-Run from backend: uv sync --frozen; uv run alembic upgrade head; uv run pytest -q; uv run ruff check app tests migrations. Run from frontend: npm ci; npm run build. Start API on port 8000 and Vite on 5173, redirecting server logs to files to avoid blocked output pipes. Run CHROMIUM_PATH=/usr/bin/chromium npx playwright test.
+Latest verification: 20 backend tests and Ruff pass. Frontend unit test/build pass from previous checkpoint. Fresh Compose project devcollab-acceptance starts healthy with new volumes, migrated PostgreSQL, Redis, RabbitMQ, backend, worker and frontend on 18080. Chromium E2E against that stack passes (9.2s). scripts/verify_transactions.py passed real PostgreSQL races, rollback and isolation against original devcollab stack. Actionlint 1.7.7 passes workflow syntax/static checks; remote Actions outcomes unverified.
 
-Latest verified capabilities: registration, refresh rotation/replay rejection, logout, password reset single use, workspace authorization and invitation handling, project and issue persistence, comments, stale edit conflict, tenant boundaries, fixture repository browsing. 13 backend tests pass. SQLite migration roundtrip passes. Frontend production build passes.
+Commands:
+- backend: uv sync --frozen; uv run pytest -q; uv run ruff check app tests migrations.
+- frontend: npm ci; npm test; npm run build.
+- Cloud trusted build: docker compose -f compose.yaml -f infrastructure/cloud-build.yaml build migrate frontend. SSL_CERT_FILE references platform CA.
+- Existing stack: docker compose up -d --wait.
+- Transaction check: docker compose exec -T backend python - < scripts/verify_transactions.py.
+- Worker check: docker compose exec -T backend python - < scripts/verify_worker.py.
+- Browser: E2E_BASE_URL=http://localhost:18080 CHROMIUM_PATH=/usr/bin/chromium npx playwright test (cwd frontend).
+- Workflow lint: docker run --rm -i rhysd/actionlint:1.7.7 - < .github/workflows/checks.yml.
 
-Next acceptance gate: finish browser project workflow and add frontend unit tests, then test sprint completion and AI jobs against PostgreSQL/RabbitMQ. Persistent recovered collaboration and intelligence code needs broader tests. Docker and CI definitions require runtime verification. No external AI calls have been made.
+Two stacks exist; preserve their volumes. For a fresh independent project, build with the CA overlay and explicit project name, set WEB_PORT to an unused local port and use up -d --wait. Previous startup used a locally tagged frontend image, followed by --no-build, to reuse its verified build.
 
-Inspect git status and history first. Preserve existing changes. Use SPEC.md §55 priority order and docs/FEATURE_MATRIX.md. Do not reinitialize.
-
-Subsequent verification: browser E2E now passes, as does frontend form retry test and backend sprint regression. Next implement and verify AI job lifecycle with an isolated session factory before enabling real broker validation.
-
-Latest checkpoint adds tests/test_intel.py. Backend suite now has 16 passing tests. Demo AI job lifecycle and broker outage persistence are verified. Next priority is real PostgreSQL migration/concurrency tests and broker-backed worker execution, plus complete AI review results UI.
-
-Real service verification subsequently passed. Run docker compose -f compose.yaml -f infrastructure/cloud-build.yaml build migrate in this cloud (SSL_CERT_FILE supplies its CA bundle), then docker compose up -d backend worker. Run docker compose exec -T backend python - < scripts/verify_worker.py. PostgreSQL migration and real RabbitMQ/Celery demo job passed. Backend, worker, postgres, redis and rabbitmq are running; native API 8000 and Vite 5173 also run. Logs are in /tmp/devcollab-api.log and /tmp/devcollab-web.log. Latest UI supports finding severity filter, resolve, dismiss; browser flow includes AI resolution.
+Next: complete P0 account recovery/security UI, role management tests, board ordering and remaining filters; extend socket tenant/revocation/reconnection tests, persistent notification tests, then assistant/knowledge frontend. Keyword retrieval backend exists; embeddings/pgvector retrieval remains absent. See matrix for partial acceptance. No paid AI calls.

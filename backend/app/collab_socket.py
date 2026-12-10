@@ -120,7 +120,7 @@ async def live(ws: WebSocket, workspace_id: str, channel_id: str):
             if kind == "heartbeat":
                 last_heartbeat = now
         await ws.close(code=1001)
-    except (HTTPException, ValueError, TimeoutError, KeyError):
+    except (HTTPException, ValueError, TypeError, TimeoutError, KeyError):
         await ws.close(code=1008)
     except WebSocketDisconnect:
         pass

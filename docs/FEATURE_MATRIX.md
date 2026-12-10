@@ -1,29 +1,31 @@
 # Milestone acceptance
 
-| Milestone | Scope | Status |
-|---|---|---|
-|1|Environment preflight, repository initialization, AGENTS.md, concise requirements, monorepo structure and dependency setup.|PARTIALLY_VERIFIED|
-|2|FastAPI foundation, configuration, database connection, initial migrations, error handling, health checks and testing foundation.|PARTIALLY_VERIFIED|
-|3|Authentication, secure sessions, user profiles and relevant backend/frontend tests.|PARTIALLY_VERIFIED|
-|4|Workspace management, RBAC, tenant isolation, workspace switching and negative authorization tests.|PARTIALLY_VERIFIED|
-|5|Responsive application shell, navigation, themes, typed API client, form components and frontend foundations.|PARTIALLY_VERIFIED|
-|6|Projects, issues, task comments, assignments and end-to-end persistence.|PARTIALLY_VERIFIED|
-|7|Kanban, backlog, filtering, sprint management and actual dashboard data.|PARTIALLY_VERIFIED|
-|8|Redis, RabbitMQ, Celery, durable job state and failure handling.|NOT_STARTED|
-|9|AI provider abstraction, deterministic demo mode and complete asynchronous AI code review workflow.|NOT_STARTED|
-|10|Core Docker configuration, CI, README and working local startup instructions.|NOT_STARTED|
-|11|Real-time messaging, presence and WebSocket authorization.|NOT_STARTED|
-|12|Notifications and activity history.|NOT_STARTED|
-|13|GitHub integration and synthetic test fixtures.|NOT_STARTED|
-|14|Repository indexing and search.|NOT_STARTED|
-|15|Embeddings, pgvector and RAG with source references.|NOT_STARTED|
-|16|AI developer assistant and knowledge base.|NOT_STARTED|
-|17|Global search, command palette and analytics.|NOT_STARTED|
-|18|Premium visual refinement, responsive design and accessibility.|NOT_STARTED|
-|19|Controlled AI tools and agent workflows.|NOT_STARTED|
-|20|Advanced reliability, job reconciliation and operational diagnostics.|NOT_STARTED|
-|21|Prometheus, Grafana and sample alerting.|NOT_STARTED|
-|22|Performance optimization and expanded security validation.|NOT_STARTED|
-|23|Expanded automated testing, E2E regression and defect remediation.|NOT_STARTED|
-|24|Production deployment preparation and detailed learning documentation.|NOT_STARTED|
-|25|Interview handbook, code walkthroughs, exercises, resume guidance and final demonstration.|NOT_STARTED|
+Reconciled at checkpoint 72b5686 from source and recorded executed checks. A partial status does not certify every requirement in that milestone.
+
+| Milestone | Scope | Status | Evidence and remaining acceptance |
+|---|---|---|---|
+|1|Environment preflight, repository initialization, AGENTS.md, concise requirements, monorepo structure and dependency setup.|PARTIALLY_VERIFIED|Checkout/dependencies exist; preflight report incomplete.|
+|2|FastAPI foundation, configuration, database connection, initial migrations, error handling, health checks and testing foundation.|PARTIALLY_VERIFIED|SQLite migration roundtrip test; recorded PostgreSQL upgrade; health endpoints. Failure coverage incomplete.|
+|3|Authentication, secure sessions, user profiles and relevant backend/frontend tests.|PARTIALLY_VERIFIED|test_identity.py covers rotation/replay/logout/reset/profile; account recovery UI missing.|
+|4|Workspace management, RBAC, tenant isolation, workspace switching and negative authorization tests.|PARTIALLY_VERIFIED|Identity and work tests cover tenant checks and invitations; complete role matrix/concurrency pending.|
+|5|Responsive application shell, navigation, themes, typed API client, form components and frontend foundations.|PARTIALLY_VERIFIED|Chromium 390px flow and production build; full keyboard/theme coverage pending.|
+|6|Projects, issues, task comments, assignments and end-to-end persistence.|PARTIALLY_VERIFIED|test_work.py and Chromium verify create/assign/comment/persistence; full edit/archive edge coverage pending.|
+|7|Kanban, backlog, filtering, sprint management and actual dashboard data.|PARTIALLY_VERIFIED|Sprint completion regression; persistent board move E2E. Reorder/rollback/filter coverage incomplete.|
+|8|Redis, RabbitMQ, Celery, durable job state and failure handling.|PARTIALLY_VERIFIED|verify_worker.py recorded real RabbitMQ/Celery delivery; broker-failure regression. Redis cache and crash recovery incomplete.|
+|9|AI provider abstraction, deterministic demo mode and complete asynchronous AI code review workflow.|PARTIALLY_VERIFIED|test_intel.py and Chromium review/resolve flow; demo provider; external provider and full retry/cancel UI pending.|
+|10|Core Docker configuration, CI, README and working local startup instructions.|PARTIALLY_VERIFIED|API image and Compose dependencies tested; fresh Compose stack and browser flow passed; actionlint passed, remote CI unverified.|
+|11|Real-time messaging, presence and WebSocket authorization.|IMPLEMENTED|collab_socket.py and useChannelLive.ts exist; Four socket tests pass for presence/revision/reconnect and malformed auth; revocation/fan-out/UI recovery pending.|
+|12|Notifications and activity history.|IMPLEMENTED|collab.py and CollaborationPanel.tsx implement notifications/activity; dedicated acceptance tests absent.|
+|13|GitHub integration and synthetic test fixtures.|PARTIALLY_VERIFIED|test_github_routes.py validates fixture browsing and scoping. Private credentials/OAuth absent.|
+|14|Repository indexing and search.|IN_PROGRESS|retrieval.py provides indexing helpers; no connected ingestion UI or dedicated indexing acceptance suite.|
+|15|Embeddings, pgvector and RAG with source references.|IN_PROGRESS|Keyword retrieval helpers exist; embeddings and vector retrieval absent. pgvector extension infrastructure only.|
+|16|AI developer assistant and knowledge base.|IN_PROGRESS|intel.py assistant/knowledge APIs exist; connected frontend workflow and acceptance tests missing.|
+|17|Global search, command palette and analytics.|IN_PROGRESS|Workspace search API/dashboard exist; command palette missing and analytics tests incomplete.|
+|18|Premium visual refinement, responsive design and accessibility.|IN_PROGRESS|Responsive theme styles and core browser flow; broad accessibility/responsive audit pending.|
+|19|Controlled AI tools and agent workflows.|NOT_STARTED|No controlled tool registry.|
+|20|Advanced reliability, job reconciliation and operational diagnostics.|IN_PROGRESS|Stale review expiration exists; reconciliation and crash recovery unverified.|
+|21|Prometheus, Grafana and sample alerting.|IMPLEMENTED|observability.py, Prometheus/Grafana configs exist; monitoring runtime untested.|
+|22|Performance optimization and expanded security validation.|IN_PROGRESS|Auth/tenant negative tests exist; expanded security/performance audit pending.|
+|23|Expanded automated testing, E2E regression and defect remediation.|IN_PROGRESS|Recorded 16 backend tests, 1 frontend test, 1 browser scenario; broader regression coverage pending.|
+|24|Production deployment preparation and detailed learning documentation.|NOT_STARTED|Full production preparation and learning handbook missing.|
+|25|Interview handbook, code walkthroughs, exercises, resume guidance and final demonstration.|NOT_STARTED|Interview handbook and final demonstration incomplete.|

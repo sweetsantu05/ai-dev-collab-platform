@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ToolsPanel } from "./ToolsPanel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -74,6 +75,7 @@ export function KnowledgeAssistant({ path, token }: Props) {
   return (
     <section>
       <h2>Developer knowledge</h2>
+      <ToolsPanel path={path} token={token} />
       {provider.error ? (
         <ErrorNotice error={provider.error} />
       ) : (

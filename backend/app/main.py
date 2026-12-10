@@ -6,7 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from . import auth, collab, github_routes, intel, work
+from . import auth, collab, github_routes, intel, tools, work
 from .db import get_db, settings
 from .observability import install_observability
 
@@ -25,6 +25,7 @@ for api in (
     collab.router,
     github_routes.router,
     intel.router,
+    tools.router,
 ):
     app.include_router(api, prefix="/api/v1")
 

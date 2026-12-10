@@ -206,6 +206,15 @@ def create_issue(
     workspace_id: str, project_id: str, data: s.IssueInput, db: DB, user: Actor
 ):
     project = project_access(db, workspace_id, project_id, user, True)
+    issue = persist_issue(db, project, data, user)
+    db.commit()
+    return issue
+
+
+def persist_issue(
+    db: Session, project: Project, data: s.IssueInput, user: User
+) -> Issue:
+    """Stage domain writes and activity; the caller owns the surrounding transaction."""
     fields = data.model_dump()
     validate_links(db, project, fields)
     number = db.scalar(
@@ -233,7 +242,6 @@ def create_issue(
         f"Created {issue.identifier}: {issue.title}",
         issue,
     )
-    db.commit()
     return issue
 
 

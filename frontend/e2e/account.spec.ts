@@ -38,8 +38,14 @@ test("profile edit, password change, session revoke and recovery navigation", as
   ).toBeVisible();
   await page.getByRole("link", { name: "Forgot password?" }).click();
   await page.getByLabel("Email", { exact: true }).fill(email);
+  const constraints=await page.locator('form').evaluate(form=>Array.from(form.querySelectorAll('input')).map(input=>({
+    name:input.name,type:input.type,valid:input.validity.valid,
+    validationMessage:input.validationMessage,required:input.required,
+    minLength:input.minLength,maxLength:input.maxLength,disabled:input.disabled,
+  })));
+  expect(constraints.every(input=>input.valid), JSON.stringify(constraints)).toBe(true);
   const [recovery] = await Promise.all([
-    page.waitForResponse(response => response.url().endsWith("/api/v1/auth/password/forgot") && response.request().method() === "POST"),
+    page.waitForResponse(response => response.url().endsWith("/api/v1/auth/password/forgot") && response.request().method() === "POST", {timeout:15000}),
     page.getByRole("button", { name: "Send recovery instructions" }).click(),
   ]);
   expect(recovery.status(), "Recovery request must be accepted before success UI").toBe(202);

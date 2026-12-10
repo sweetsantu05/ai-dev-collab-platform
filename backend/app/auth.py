@@ -451,9 +451,14 @@ def verify(data: Token, db: Session = Depends(get_db)):
 
 
 @router.get("/auth/sessions")
-def sessions(user: User = Depends(current_user), db: Session = Depends(get_db)):
+def sessions(
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+    credentials: HTTPAuthorizationCredentials = Depends(bearer),
+):
+    current = authenticated(db, credentials.credentials)
     return [
-        {"id": s.id, "expires": s.expires}
+        {"id": s.id, "expires": s.expires, "current": s.id == current.id}
         for s in db.scalars(
             select(LoginSession).where(
                 LoginSession.user_id == user.id,

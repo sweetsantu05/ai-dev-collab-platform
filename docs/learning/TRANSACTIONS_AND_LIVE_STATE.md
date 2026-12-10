@@ -10,3 +10,7 @@ Live WebSocket state in backend/app/collab_socket.py is a revision signal. Durab
 The first socket frame carries a short-lived bearer token. Each snapshot validates both session and membership. Tenant identity from the URL is never sufficient. Malformed non-object frames must close with policy code 1008, which tests/test_collaboration.py checks. Tokens belong in neither URLs nor access logs.
 
 Exercise: add a test that removes membership during an open connection and confirms the next heartbeat closes it. Then inspect whether all SQL leases expire or are released.
+
+AccountSecurity.tsx uses the session API's current flag rather than decoding unverified browser token claims. auth.sessions verifies the bearer through authenticated before selecting logins belonging to the user. revoke scopes its UPDATE by both user ID and session ID, so a guessed identifier cannot revoke someone else's session. replace_password hashes the replacement and revokes every login in one transaction. The browser reloads the login document after success to discard in-memory tokens and query data.
+
+Interview exercise: explain why hiding the revoke button is insufficient. Test the direct DELETE endpoint with another account's session ID, then confirm that account still authenticates. tests/test_identity.py contains this regression. tests/test_roles.py demonstrates why owner is assigned only by the ownership-transfer endpoint, not the general role input.

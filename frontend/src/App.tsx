@@ -19,7 +19,7 @@ export function App(){const location=useLocation();const [session,setSession]=us
  const [theme,setTheme]=useState(()=>localStorage.getItem('devcollab-theme')??'light');
  useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('devcollab-theme',theme)},[theme]);
  if(!ready)return <Loading/>;
- if(['/forgot-password','/reset-password','/verify-email'].includes(location.pathname))return <Recovery/>;
+ if(['/forgot-password','/reset-password','/verify-email'].includes(location.pathname))return <Recovery key={location.pathname}/>;
  if(!session)return <>{bootError!=null&&<ErrorNotice error={bootError} retry={()=>window.location.reload()}/>}<Routes><Route path="/" element={<Auth onSession={setSession}/>}/><Route path="/login" element={<Auth onSession={setSession}/>}/><Route path="/register" element={<Auth onSession={setSession}/>}/><Route path="*" element={<Navigate replace to="/login"/>}/></Routes></>;
  return <Shell session={session} signout={async()=>{await request('/auth/logout',json('POST'),session.access_token);cancelRefresh();cache.clear();setSession(null)}} theme={theme} toggleTheme={()=>setTheme(theme==='dark'?'light':'dark')}/>}
 function Shell({session,signout,theme,toggleTheme}:{session:Session;signout:()=>Promise<void>;theme:string;toggleTheme:()=>void}){

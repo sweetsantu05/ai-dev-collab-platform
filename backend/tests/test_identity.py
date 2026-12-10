@@ -115,3 +115,77 @@ def test_rate_limit_and_invalid_password(client, alice):
         ).status_code
         == 429
     )
+
+
+def test_password_change_invalidates_every_login(client, alice):
+    second = client.post(
+        AUTH + "login",
+        json={"email": alice["user"]["email"], "password": "a strong example password"},
+    ).json()
+    second_header = {"Authorization": "Bearer " + second["access_token"]}
+    headers = alice["headers"]
+    before = client.get(AUTH + "sessions", headers=headers).json()
+    assert len(before) == 2
+    assert sum(row["current"] for row in before) == 1
+    assert (
+        client.post(
+            AUTH + "password/change",
+            headers=headers,
+            json={"old_password": "wrong", "new_password": "a replacement password"},
+        ).status_code
+        == 400
+    )
+    assert client.get(AUTH + "me", headers=second_header).status_code == 200
+    assert (
+        client.post(
+            AUTH + "password/change",
+            headers=headers,
+            json={
+                "old_password": "a strong example password",
+                "new_password": "a replacement password",
+            },
+        ).status_code
+        == 204
+    )
+    for header in (headers, second_header):
+        assert client.get(AUTH + "me", headers=header).status_code == 401
+    assert (
+        client.post(
+            AUTH + "login",
+            json={
+                "email": alice["user"]["email"],
+                "password": "a strong example password",
+            },
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            AUTH + "login",
+            json={
+                "email": alice["user"]["email"],
+                "password": "a replacement password",
+            },
+        ).status_code
+        == 200
+    )
+
+
+def test_session_revocation_cannot_target_another_account(client, alice):
+    other = client.post(
+        AUTH + "register",
+        json={
+            "email": "sessions@example.org",
+            "name": "Other",
+            "password": "a separate strong password",
+        },
+    ).json()
+    oh = {"Authorization": "Bearer " + other["access_token"]}
+    target = client.get(AUTH + "sessions", headers=oh).json()[0]["id"]
+    assert (
+        client.delete(AUTH + "sessions/" + target, headers=alice["headers"]).status_code
+        == 204
+    )
+    assert client.get(AUTH + "me", headers=oh).status_code == 200
+    assert client.delete(AUTH + "sessions/" + target, headers=oh).status_code == 204
+    assert client.get(AUTH + "me", headers=oh).status_code == 401

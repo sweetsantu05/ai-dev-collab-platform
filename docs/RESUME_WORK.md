@@ -4,7 +4,11 @@ Use branch `feature/devcollab-initial-platform`. Preserve commits and uncommitte
 
 ## Current checkpoint
 
-0a83c6b is the pushed board checkpoint after security 6a8ae4c. Current Origin/recovery/restore changes are pending commit. Its remote Actions run 48516818724 passed. Current security changes add HTTP bounds/safe errors/headers/logging, provider output checks, type correctness, job metrics, Redis outage checks and expanded pinned CI. Full backend currently 64 passed at the board checkpoint; eight targeted identity cases pass after the Origin change, 85% statement coverage; Ruff and mypy pass. Frontend five tests/build pass at prior checkpoint. Do not mark pending remote CI results verified.
+d276c2a is pushed after board 0a83c6b and security 6a8ae4c. History is preserved. Backend 65 tests, Ruff/mypy and frontend production build pass. Five frontend tests passed at the board checkpoint. Eight all-enabled Docker browser workflows passed before pagination; current targeted planning/pagination/recovery/collaboration browser checks pass. Actual PostgreSQL issue allocation/CAS/rollback/tenant and move races, broker/worker, vectors, tools, Redis outage, scheduler and logical restore smokes pass. No paid AI calls.
+
+Remote expanded Actions 48523829004 passed native/clean-stack/service checks and eight browser workflows; account recovery success UI failed. Artifact/log downloads received managed network403. New d276c2a run adds direct recovery response assertions and full private-mail reset/sign-in/reuse coverage, plus guarded backup rehearsal. Inspect its status/check annotations; do not mark CI green from local success.
+
+Architecture/API/security/test/deployment/learning/interview docs and README are added in the current documentation checkpoint. They describe actual symbols/limitations, not completed production acceptance.
 
 ## Runtime and exact commands
 
@@ -21,10 +25,10 @@ Use branch `feature/devcollab-initial-platform`. Preserve commits and uncommitte
 
 ## Next work
 
-1. Finish security checkpoint: current rebuilt acceptance image contains command palette/tools; earlier combined run used a stale image. Nginx now uses Docker DNS refresh because backend recreation exposed stale upstream IP. All eight Docker cases now pass (28.6s). Finish staged redacted secret scan, review diff, commit/push. Expanded Actions 48522425399 passed backend/frontend/clean-stack/service stages but failed browser regression; logs/artifacts received managed 403. Reporter run 48523829004 exposed account recovery success-UI failure (8 other workflows pass); new response-status assertion and full mail-captured reset coverage are pending push. Repair actual failure and obtain a green expanded run.
-2. Board pagination/relative ordering/rebalancing are now implemented and tested; board checkpoint is pushed. Recovery delivery remains external integration work. Preserve optimistic rollback and conflict handling.
-3. Complete SPEC49–53 implementation-specific architecture/deployment/learning/interview docs and honest demo script. Technical docs are being added; no finished handbook claim yet.
-4. Continue P1/P2 gaps from matrix; no OAuth, autonomous model tools, large async indexing, assistant streaming/version history or advanced analytics claims.
+1. Inspect d276c2a Actions and account annotations. Resolve the browser recovery failure and obtain a fully green expanded run; preserve gates. Document actual status.
+2. Continue useful independent P1 work: knowledge project association/author metadata/version history; assistant retry idempotency/streaming; large asynchronous indexing and GitHub OAuth remain substantial gaps. Read only relevant SPEC sections (25/22/23/19) and current code.
+3. Complete remaining P0 acceptance edges (ownership/session races, current worker OS-kill/reconnect failure checks) and full regression at major checkpoints. Never weaken permissions/throttles to pass tests.
+4. Keep matrix/progress/results accurate, update this file after commits and push verified checkpoints. A focused learning/interview handbook now exists; do not regenerate it. A final audit/report/draft PR remains work, not release certification.
 
 ## Operational caveats
 

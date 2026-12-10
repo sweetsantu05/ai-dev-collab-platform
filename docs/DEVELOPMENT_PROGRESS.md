@@ -93,3 +93,9 @@ Navigation regression correction: the combined native suite initially had 6 pass
 - Remote Actions 48523829004: 8 browser workflows passed, account recovery failed waiting for success UI. The reporter exposed this through check annotations despite blocked log/artifact downloads. Added a direct recovery-response assertion for the next run; local success does not close the CI defect.
 
 - Final regression at this checkpoint: 65 backend tests passed, Ruff/mypy and frontend production build passed.
+
+
+### Implementation-specific learning and operations documentation
+- Added actual architecture/data/request/auth/jobs/live/RAG walkthroughs, generated route inventory, permission/threat/security documentation, test strategy/matrix and Windows/Linux/deployment/troubleshooting runbooks. Rewrote README around real capabilities, exact setup, actual screenshots and explicit gaps.
+- Learning chapters cover Python/types, validation/transactions, security/tenancy, distributed state, frontend, DSA dry runs, practical exercises, actual code paths and operations. Interview notes provide honest pitches/resume guidance, about 44 substantive backend/frontend/AI/QA/SRE questions with source references, scenarios and live modifications. This is a focused handbook, not the full suggested 150-question curriculum.
+- Demo walkthrough uses fresh synthetic registration, real persisted workflows and labeled providers; there is no public shared-password demo account or fabricated production deployment. Documentation links/source references are checked before committing.

@@ -140,7 +140,11 @@ def summary(row: Review):
 def close_job(db: Session, review: Review, status: str, error=None, findings=None):
     result = db.execute(
         update(Review)
-        .where(Review.id == review.id, Review.status == "running")
+        .where(
+            Review.id == review.id,
+            Review.status == "running",
+            Review.version == review.version,
+        )
         .values(
             status=status,
             error=error,
@@ -290,6 +294,11 @@ def submit(
                 409, "Submission key already used for different content"
             )
         return summary(existing)
+    schedule_review(row, tasks, db)
+    return summary(row)
+
+
+def schedule_review(row: Review, tasks: BackgroundTasks, db: Session) -> None:
     mode = os.getenv("INTEL_JOB_MODE", "local")
     if mode == "local":
         tasks.add_task(process_review.run, row.id)
@@ -304,6 +313,41 @@ def submit(
         row.status = "failed"
         row.error = "Unknown job execution mode."
         db.commit()
+
+
+class RetryReview(Input):
+    version: int = Field(ge=1)
+    allow_external: bool = False
+
+
+@router.post("/reviews/{review_id}/retry", status_code=202)
+def retry_review(
+    workspace_id: str,
+    review_id: str,
+    body: RetryReview,
+    tasks: BackgroundTasks,
+    db: DB,
+    user: Actor,
+):
+    require_member(workspace_id, db, user, write=True)
+    row = scoped(db, Review, workspace_id, review_id)
+    if row.status not in {"failed", "cancelled"}:
+        raise HTTPException(409, "Only failed or cancelled jobs can be retried")
+    service = checked_provider(body.allow_external, row.code + "\n" + row.context)
+    # Version guards prevent two retry clicks publishing the same attempt.
+    guarded_update(
+        db,
+        Review,
+        row,
+        body.version,
+        {
+            "status": "queued",
+            "error": None,
+            "findings": [],
+            "provider": service.name,
+        },
+    )
+    schedule_review(row, tasks, db)
     return summary(row)
 
 

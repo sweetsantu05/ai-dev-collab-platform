@@ -26,3 +26,6 @@ Account Chromium scenario passes (10.7s), including profile save, password chang
 
 ## Phase 1 planning workflows
 Connected project editing/date validation/archive, issue archive, labels/estimates/due dates, type/assignee/label filters, and persistent keyboard column ordering. Archived project controls are disabled. Expanded backend planning regression passes; full backend suite passes 30 tests and Ruff. Updated Chromium scenario passes failure rollback plus persistent ordering (8.1s) alongside existing issue/AI flows. Production build passes. Ordering uses stored positions with stable ID tie breaks; stale edits still return 409.
+
+## Review retry and attempt isolation
+Added retry endpoint with version precondition and retained workspace/provider consent checks. Added retry/cancel UI. Worker completion now requires its claimed row version as well as running status, preventing stale cancelled attempts overwriting a newer running attempt. Targeted lifecycle tests cover this race. Full automatic crash reconciliation remains incomplete; stalled jobs expire and require explicit retry.

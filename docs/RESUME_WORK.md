@@ -10,3 +10,5 @@ Next acceptance gate: finish browser project workflow and add frontend unit test
 Inspect git status and history first. Preserve existing changes. Use SPEC.md §55 priority order and docs/FEATURE_MATRIX.md. Do not reinitialize.
 
 Subsequent verification: browser E2E now passes, as does frontend form retry test and backend sprint regression. Next implement and verify AI job lifecycle with an isolated session factory before enabling real broker validation.
+
+Latest checkpoint adds tests/test_intel.py. Backend suite now has 16 passing tests. Demo AI job lifecycle and broker outage persistence are verified. Next priority is real PostgreSQL migration/concurrency tests and broker-backed worker execution, plus complete AI review results UI.

@@ -603,6 +603,34 @@ def dashboard(
     if project_id:
         project_access(db, workspace_id, project_id, user)
         scope.append(Project.id == project_id)
+    from fastapi.encoders import jsonable_encoder
+
+    from . import cache
+    from .collab_models import TimelineEvent
+
+    # Every work write appends its activity in the same transaction. The committed
+    # revision changes the key, so stale entries cannot survive an acknowledged edit.
+    revision = (
+        db.scalar(
+            select(func.max(TimelineEvent.id)).where(
+                TimelineEvent.workspace_id == workspace_id
+            )
+        )
+        or 0
+    )
+    cache_key = cache.dashboard_key(
+        workspace_id,
+        user.id,
+        revision,
+        {
+            "project": project_id,
+            "start": str(start),
+            "end": str(end),
+        },
+    )
+    cached = cache.get_json(cache_key)
+    if cached is not None:
+        return cached
     filters = [*scope, ~Issue.archived]
     if start:
         filters.append(Issue.created_at >= start)
@@ -648,7 +676,7 @@ def dashboard(
     active = db.scalar(
         select(func.count(Project.id)).where(*scope, Project.status == "active")
     )
-    return {
+    result = {
         "active_projects": active,
         "open_issues": opened,
         "completed_issues": counts.get("done", 0),
@@ -658,3 +686,5 @@ def dashboard(
         "recent_activity": [s.ActivityOut.model_validate(a) for a in activity],
         "upcoming_deadlines": [s.IssueOut.model_validate(i) for i in deadlines],
     }
+    cache.put_json(cache_key, jsonable_encoder(result))
+    return result

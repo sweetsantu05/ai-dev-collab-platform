@@ -29,3 +29,8 @@ Connected project editing/date validation/archive, issue archive, labels/estimat
 
 ## Review retry and attempt isolation
 Added retry endpoint with version precondition and retained workspace/provider consent checks. Added retry/cancel UI. Worker completion now requires its claimed row version as well as running status, preventing stale cancelled attempts overwriting a newer running attempt. Targeted lifecycle tests cover this race. Full automatic crash reconciliation remains incomplete; stalled jobs expire and require explicit retry.
+
+## Cache and collaboration acceptance
+Added Redis dashboard cache-aside reads, tenant/user/filter keys, 60-second TTL and committed activity-generation invalidation. Cache corruption/outage returns to SQL; authentication and DB rate limits remain independent. Cache/work tests (5) pass. Real Redis container smoke passed miss/roundtrip/TTL/deletion. Rebuilt API/worker and reran real PostgreSQL/RabbitMQ/Celery review smoke successfully.
+
+Seven collaboration tests now pass, including active membership revocation on heartbeat, notification preferences, recipient-only mark-read, duplicate-message prevention and activity consistency. Two authenticated Chromium contexts passed live exchange, presence, mention unread/read and reload resynchronization (11.8s). Browser fixture requires TEST_MAIL_CAPTURE_DIR for isolated development verification mail; otherwise it explicitly skips. Frontend tests 4 pass and production build passes.

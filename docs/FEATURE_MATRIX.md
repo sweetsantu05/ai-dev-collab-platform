@@ -19,7 +19,7 @@ Reconciled at checkpoint 72b5686 from source and recorded executed checks. A par
 |13|GitHub integration and synthetic test fixtures.|PARTIALLY_VERIFIED|test_github_routes.py validates fixture browsing and scoping. Private credentials/OAuth absent.|
 |14|Repository indexing and search.|IN_PROGRESS|retrieval.py provides indexing helpers; no connected ingestion UI or dedicated indexing acceptance suite.|
 |15|Embeddings, pgvector and RAG with source references.|IN_PROGRESS|Keyword retrieval helpers exist; embeddings and vector retrieval absent. pgvector extension infrastructure only.|
-|16|AI developer assistant and knowledge base.|IN_PROGRESS|intel.py assistant/knowledge APIs exist; connected frontend workflow and acceptance tests missing.|
+|16|AI developer assistant and knowledge base.|PARTIALLY_VERIFIED|Document edit/archive and private conversations connected; grounding/privacy API tests, Markdown safety test and browser history/delete flow pass. Streaming, rich version history and retry idempotency incomplete.|
 |17|Global search, command palette and analytics.|IN_PROGRESS|Workspace search API/dashboard exist; command palette missing and analytics tests incomplete.|
 |18|Premium visual refinement, responsive design and accessibility.|IN_PROGRESS|Responsive theme styles and core browser flow; broad accessibility/responsive audit pending.|
 |19|Controlled AI tools and agent workflows.|NOT_STARTED|No controlled tool registry.|

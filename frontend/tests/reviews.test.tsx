@@ -9,6 +9,8 @@ afterEach(()=>{cleanup();vi.clearAllMocks()});
 test('failed review can retry and transitions to a cancellable queued job',async()=>{
  let status='failed';
  vi.mocked(request).mockImplementation(async(path,options)=>{
+  if(path.endsWith('/conversations'))return [] as never;
+  if(path.endsWith('/capabilities'))return {provider:'demo',model:'local rules',retrieval:'keyword'} as never;
   if(path.endsWith('/retry')){status='queued';return {status} as never}
   if(path.endsWith('/reviews'))return [{id:'r1',provider:'demo',status}] as never;
   return {version:4,status,findings:[],error:status==='failed'?'Broker unavailable':null} as never;

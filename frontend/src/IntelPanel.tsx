@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, lazy, Suspense } from "react";
+const KnowledgeAssistant = lazy(() => import("./KnowledgeAssistant").then(module => ({default:module.KnowledgeAssistant})));
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { request, json } from "./api";
 export function IntelPanel({
@@ -36,6 +37,7 @@ export function IntelPanel({
   });
   return (
     <section>
+      <Suspense fallback={<p role="status">Loading knowledge tools…</p>}><KnowledgeAssistant path={path} token={accessToken} /></Suspense>
       <h1>AI code reviews</h1>
       <p>
         Demo provider produces deterministic observations. Submitted code is

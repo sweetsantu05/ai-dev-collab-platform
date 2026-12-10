@@ -1,0 +1,23 @@
+# Documents, context and conversations
+
+Start with frontend/src/KnowledgeAssistant.tsx. Knowledge retrieves workspace documents with TanStack Query. The editor submits a title, Markdown body and tags. PUT includes the version shown when editing. backend/app/intel.py edit_doc calls guarded_update, which matches both workspace and version in SQL. A competing edit returns 409, preserving the database winner. The form keeps the user's text so it can be recovered.
+
+Source-grounded answers begin in intel.ask. retrieve in app/retrieval.py filters documents and source chunks by workspace before scoring candidates. It extracts unique query terms, bounds candidate queries, ranks occurrences and title matches, removes duplicate text and returns bounded excerpts. This is keyword retrieval. It does not compute semantic embeddings. The Demo provider quotes those excerpts with numbered references. No matching material produces an uncertainty response. Tests verify that an archived document disappears from retrieval.
+
+The browser renders answers through SafeMarkdown. Raw HTML is skipped, unsafe protocols use the renderer's URL filtering, and images are excluded to prevent automatic requests to external tracking URLs. Source details are text previews with stored paths, line ranges and commits when available. Model prose remains untrusted. Safe Markdown rendering does not prove factual correctness or make source instructions trustworthy.
+
+Conversation storage uses Conversation with workspace and user identity. thread_for verifies both. A colleague sharing the workspace can read shared knowledge but cannot open or delete another user's private conversation. tests/test_knowledge.py verifies this boundary. Provider calls receive only bounded recent history and selected excerpts, after external consent checks. No real paid calls were needed for these tests.
+
+Interview answers:
+- Why store sources with an answer? They make the context used at generation time inspectable even if a document changes later.
+- Why does the browser need a version? It cannot safely overwrite a record based only on an old form snapshot.
+- Does keyword search implement semantic RAG? It can provide retrieval context, but it cannot claim embedding similarity.
+- How is Markdown different from trusted HTML? It is untrusted input transformed through a restricted renderer, with executable content excluded.
+
+Exercises:
+1. Add a test for a knowledge document in a second workspace and prove its distinctive phrase never appears in retrieval.
+2. Open the same document twice, save one version and preserve the losing edit when the second save conflicts.
+3. Inspect network requests while previewing an image and confirm no image request is made.
+4. Add a bounded per-document version history without weakening concurrency checks.
+
+Current limitations include no vector retrieval, no provider streaming, no knowledge version-history UI, and no automatic exactly-once guarantee for assistant submission after an ambiguous network failure. The UI tells users to inspect history before retrying.

@@ -199,4 +199,3 @@ def test_reconcile_interrupted_worker_and_bound_recovery(
         client.get(base + "/" + identifier, headers=alice["headers"]).json()["status"]
         == "failed"
     )
-

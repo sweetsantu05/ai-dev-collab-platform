@@ -37,3 +37,8 @@ Seven collaboration tests now pass, including active membership revocation on he
 
 ## Bounded scheduled job recovery
 Added migration 060_review_recovery and persisted recovery_count, Celery beat scheduler, stale queued/running redispatch and a three-recovery budget before explicit retry is required. Version fencing prevents old attempt results winning. Regression simulates SystemExit during a worker call and confirms subsequent recovery and exhaustion. Migration roundtrip passes. A real scheduler/broker/worker smoke seeded an abandoned synthetic PostgreSQL record and observed beat redispatch/completion without invoking reconciliation from the checker. This validates recovery from persisted abandoned state; an actual OS-killed production worker was not tested.
+
+## Connected knowledge and assistant
+Added knowledge document creation/edit/archive and Markdown preview; private conversation history, question submission, deletion and stored source excerpts. Existing APIs now have a connected UI. Added react-markdown/remark-gfm with locked versions, skipped raw HTML and blocked remote images; sanitizer regression passes. Keyword retrieval/demo answers are explicitly identified. Knowledge/thread API tests verify stale edits, sources, archive exclusion and same-workspace conversation privacy. Browser document-to-answer/history/delete flow passes (6.0s). Frontend suite passes 5 tests and production build passes. Lazy knowledge chunk is ~170 kB; primary bundle ~359 kB, without the previous >500 kB chunk warning.
+
+Combined checkpoint regression: full backend suite 37 passed, Ruff passed; all 4 Chromium scenarios passed together (17.2s) on isolated native development services. Frontend 5 tests/build passed. No external paid calls.

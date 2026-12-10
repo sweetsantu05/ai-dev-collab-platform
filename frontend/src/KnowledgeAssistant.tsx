@@ -1,0 +1,382 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { request, json } from "./api";
+import { Form, field, Loading, ErrorNotice } from "./ui";
+
+interface Props {
+  path: string;
+  token: string;
+}
+interface Document {
+  id: string;
+  title: string;
+  body: string;
+  tags: string[];
+  version: number;
+  archived: boolean;
+}
+interface Source {
+  id: string;
+  title: string;
+  text: string;
+  kind: string;
+  first_line?: number;
+  last_line?: number;
+  commit?: string;
+}
+interface Message {
+  question: string;
+  answer: string;
+  provider: string;
+  sources: Source[];
+}
+interface Thread {
+  id: string;
+  title: string;
+  messages: Message[];
+}
+
+export function SafeMarkdown({ body }: { body: string }) {
+  return (
+    <div className="markdown">
+      <Markdown
+        remarkPlugins={[remarkGfm]}
+        skipHtml
+        disallowedElements={["img"]}
+        components={{
+          a: (props) => (
+            <a {...props} target="_blank" rel="noreferrer noopener" />
+          ),
+        }}
+      >
+        {body}
+      </Markdown>
+    </div>
+  );
+}
+
+export function KnowledgeAssistant({ path, token }: Props) {
+  const [tab, setTab] = useState<"assistant" | "knowledge">("assistant");
+  const provider = useQuery({
+    queryKey: [path, token, "capabilities"],
+    queryFn: () =>
+      request<{ provider: string; retrieval: string; model: string }>(
+        path + "/capabilities",
+        {},
+        token,
+      ),
+  });
+  return (
+    <section>
+      <h2>Developer knowledge</h2>
+      {provider.error ? (
+        <ErrorNotice error={provider.error} />
+      ) : (
+        <p>
+          {provider.data
+            ? provider.data.provider +
+              " · " +
+              provider.data.model +
+              " · " +
+              provider.data.retrieval +
+              " retrieval"
+            : "Loading provider…"}
+        </p>
+      )}
+      <nav className="tabs" aria-label="Knowledge views">
+        <button
+          aria-pressed={tab === "assistant"}
+          onClick={() => setTab("assistant")}
+        >
+          Developer assistant
+        </button>
+        <button
+          aria-pressed={tab === "knowledge"}
+          onClick={() => setTab("knowledge")}
+        >
+          Knowledge documents
+        </button>
+      </nav>
+      {tab === "assistant" ? (
+        <Assistant key={path + token} {...{ path, token }} />
+      ) : (
+        <Knowledge key={path + token} {...{ path, token }} />
+      )}
+    </section>
+  );
+}
+
+function Assistant({ path, token }: Props) {
+  const cache = useQueryClient(),
+    [selected, setSelected] = useState("");
+  const key = [path, token, "conversations"];
+  const history = useQuery({
+    queryKey: key,
+    queryFn: () =>
+      request<{ id: string; title: string }[]>(
+        path + "/conversations",
+        {},
+        token,
+      ),
+  });
+  const thread = useQuery({
+    queryKey: [...key, selected],
+    enabled: !!selected,
+    queryFn: () =>
+      request<Thread>(path + "/conversations/" + selected, {}, token),
+  });
+  const ask = useMutation({
+    mutationFn: (data: FormData) =>
+      request<Thread>(
+        path + "/ask",
+        json("POST", {
+          question: field(data, "question"),
+          conversation_id: selected || null,
+          allow_external: data.get("external") === "on",
+        }),
+        token,
+      ),
+    onSuccess: async (result) => {
+      cache.setQueryData([...key, result.id], result);
+      setSelected(result.id);
+      await cache.invalidateQueries({ queryKey: key, exact: true });
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () =>
+      request(path + "/conversations/" + selected, json("DELETE"), token),
+    onSuccess: async () => {
+      cache.removeQueries({ queryKey: [...key, selected] });
+      setSelected("");
+      await cache.invalidateQueries({ queryKey: key, exact: true });
+    },
+  });
+  return (
+    <div className="panel">
+      <h3>Conversations</h3>
+      <button onClick={() => setSelected("")}>New conversation</button>
+      {history.isPending ? (
+        <Loading />
+      ) : history.error ? (
+        <ErrorNotice error={history.error} retry={history.refetch} />
+      ) : (
+        <ul>
+          {history.data.map((item) => (
+            <li key={item.id}>
+              <button
+                onClick={() => setSelected(item.id)}
+                aria-pressed={selected === item.id}
+              >
+                {item.title}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {selected && (
+        <button
+          disabled={remove.isPending}
+          onClick={() => {
+            if (window.confirm("Delete this conversation?")) remove.mutate();
+          }}
+        >
+          Delete conversation
+        </button>
+      )}
+      {remove.error && <ErrorNotice error={remove.error} />}
+      {selected && thread.isPending ? (
+        <Loading />
+      ) : thread.error ? (
+        <ErrorNotice error={thread.error} retry={thread.refetch} />
+      ) : (
+        thread.data?.messages.map((message, index) => (
+          <article key={index}>
+            <h3>{message.question}</h3>
+            <small>{message.provider} response</small>
+            <SafeMarkdown body={message.answer} />
+            <h4>Sources</h4>
+            {message.sources.length === 0 ? (
+              <p>No supporting sources found.</p>
+            ) : (
+              message.sources.map((source, i) => (
+                <details key={source.id}>
+                  <summary>
+                    [{i + 1}] {source.title}
+                    {source.first_line
+                      ? " · lines " + source.first_line + "–" + source.last_line
+                      : ""}
+                  </summary>
+                  {source.commit && <small>Commit {source.commit}</small>}
+                  <pre>{source.text}</pre>
+                </details>
+              ))
+            )}
+          </article>
+        ))
+      )}
+      {!selected && (
+        <p>
+          Ask about debugging, refactoring or engineering knowledge. Demo mode
+          quotes matching workspace passages.
+        </p>
+      )}
+      <Form
+        submit="Ask assistant"
+        onSave={async (data) => {
+          await ask.mutateAsync(data);
+        }}
+      >
+        <label>
+          Question
+          <textarea name="question" required maxLength={2000} />
+        </label>
+        <label className="check">
+          <input name="external" type="checkbox" />
+          Allow this question, recent conversation and retrieved passages to be
+          sent to the configured external AI provider
+        </label>
+      </Form>
+      {ask.error && (
+        <p>
+          Check conversation history before retrying after a network failure.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Knowledge({ path, token }: Props) {
+  const cache = useQueryClient(),
+    [selected, setSelected] = useState<Document | null>(null),
+    [preview, setPreview] = useState("");
+  const key = [path, token, "knowledge"];
+  const documents = useQuery({
+    queryKey: key,
+    queryFn: () => request<Document[]>(path + "/knowledge", {}, token),
+  });
+  const save = useMutation({
+    mutationFn: ({
+      data,
+      archive = false,
+    }: {
+      data: FormData;
+      archive?: boolean;
+    }) => {
+      const body = {
+        title: field(data, "title"),
+        body: String(data.get("body") ?? ""),
+        tags: field(data, "tags")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+      };
+      return request(
+        path + "/knowledge" + (selected ? "/" + selected.id : ""),
+        json(
+          selected ? "PUT" : "POST",
+          selected
+            ? { ...body, version: selected.version, archived: archive }
+            : body,
+        ),
+        token,
+      );
+    },
+    onSuccess: async () => {
+      setSelected(null);
+      setPreview("");
+      await cache.invalidateQueries({ queryKey: key });
+    },
+  });
+  return (
+    <div className="panel">
+      <h3>Knowledge documents</h3>
+      <button
+        onClick={() => {
+          setSelected(null);
+          setPreview("");
+        }}
+      >
+        New document
+      </button>
+      {documents.isPending ? (
+        <Loading />
+      ) : documents.error ? (
+        <ErrorNotice error={documents.error} retry={documents.refetch} />
+      ) : documents.data.length ? (
+        <ul>
+          {documents.data.map((doc) => (
+            <li key={doc.id}>
+              <button
+                onClick={() => {
+                  setSelected(doc);
+                  setPreview(doc.body);
+                }}
+              >
+                {doc.title}
+              </button>{" "}
+              · version {doc.version}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>No knowledge documents yet.</p>
+      )}
+      <Form
+        key={selected?.id ?? "new"}
+        submit={selected ? "Save document" : "Create document"}
+        onSave={async (data) => {
+          await save.mutateAsync({ data });
+        }}
+      >
+        <label>
+          Document title
+          <input
+            name="title"
+            required
+            maxLength={180}
+            defaultValue={selected?.title ?? ""}
+          />
+        </label>
+        <label>
+          Document tags
+          <input
+            name="tags"
+            defaultValue={selected?.tags.join(", ") ?? ""}
+            placeholder="Comma separated"
+          />
+        </label>
+        <label>
+          Markdown content
+          <textarea
+            name="body"
+            required
+            maxLength={30000}
+            defaultValue={selected?.body ?? ""}
+            onChange={(e) => setPreview(e.target.value)}
+          />
+        </label>
+      </Form>
+      <h4>Preview</h4>
+      <SafeMarkdown body={preview} />
+      {selected && (
+        <button
+          disabled={save.isPending}
+          onClick={() => {
+            if (window.confirm("Archive this document?")) {
+              const data = new FormData();
+              data.set("title", selected.title);
+              data.set("body", selected.body);
+              data.set("tags", selected.tags.join(","));
+              save.mutate({ data, archive: true });
+            }
+          }}
+        >
+          Archive document
+        </button>
+      )}
+      {save.error && <ErrorNotice error={save.error} />}
+    </div>
+  );
+}

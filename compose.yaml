@@ -1,0 +1,109 @@
+name: devcollab
+x-app-env: &app-env
+  DATABASE_URL: postgresql+psycopg://devcollab:${POSTGRES_PASSWORD:?Run scripts/init_env.py}@postgres/devcollab
+  JWT_SECRET: ${JWT_SECRET:?Run scripts/init_env.py}
+  FRONTEND_ORIGIN: http://localhost:${WEB_PORT:-8080}
+  REDIS_URL: redis://redis:6379/0
+  CELERY_BROKER_URL: amqp://devcollab:${BROKER_PASSWORD:?Run scripts/init_env.py}@rabbitmq:5672//
+  INTEL_JOB_MODE: celery
+  AI_PROVIDER: demo
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: devcollab
+      POSTGRES_USER: devcollab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/init_env.py}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infrastructure/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "devcollab", "-d", "devcollab"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: devcollab
+      RABBITMQ_DEFAULT_PASS: ${BROKER_PASSWORD:?Run scripts/init_env.py}
+    hostname: rabbitmq
+    volumes:
+      - rabbit-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 6s
+      retries: 18
+  migrate:
+    image: devcollab-api:local
+    build: ./backend
+    command: ["alembic", "upgrade", "head"]
+    environment: *app-env
+    depends_on:
+      postgres: {condition: service_healthy}
+  backend:
+    image: devcollab-api:local
+    environment:
+      <<: *app-env
+      METRICS_TOKEN: ${METRICS_TOKEN:?Run scripts/init_env.py}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=2)"]
+      interval: 8s
+      timeout: 4s
+      retries: 20
+  worker:
+    image: devcollab-api:local
+    command: ["celery", "-A", "app.intel:celery_app", "worker", "--concurrency=2", "--loglevel=INFO"]
+    environment: *app-env
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      rabbitmq: {condition: service_healthy}
+  frontend:
+    build: ./frontend
+    ports: ["127.0.0.1:${WEB_PORT:-8080}:8080"]
+    volumes:
+      - ./infrastructure/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: [backend]
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./infrastructure/prometheus:/etc/prometheus:ro
+      - metrics-data:/prometheus
+    secrets: [metrics-token]
+    depends_on: [backend]
+  grafana:
+    profiles: [monitoring]
+    image: grafana/grafana:12.3.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Run scripts/init_env.py}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports: ["127.0.0.1:3001:3000"]
+    volumes:
+      - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on: [prometheus]
+
+secrets:
+  metrics-token:
+    environment: METRICS_TOKEN
+volumes:
+  postgres-data:
+  rabbit-data:
+  metrics-data:
+  grafana-data:

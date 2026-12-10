@@ -1,0 +1,45 @@
+"""ASGI entry point for the DevCollab modular monolith."""
+
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from . import auth, collab, github_routes, intel, work
+from .db import get_db, settings
+from .observability import install_observability
+
+app = FastAPI(title="DevCollab AI", version="0.1.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings().frontend_origin],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Requested-With", "If-Match"],
+)
+install_observability(app)
+for api in (
+    auth.router,
+    work.router,
+    collab.router,
+    github_routes.router,
+    intel.router,
+):
+    app.include_router(api, prefix="/api/v1")
+
+
+@app.get("/health/live")
+@app.get("/api/v1/health/live", include_in_schema=False)
+def live():
+    return {"status": "ok"}
+
+
+@app.get("/health/ready")
+@app.get("/api/v1/health/ready", include_in_schema=False)
+def ready(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT id FROM users LIMIT 1"))
+    except SQLAlchemyError:
+        raise HTTPException(503, "Database unavailable or migrations pending") from None
+    return {"status": "ready"}

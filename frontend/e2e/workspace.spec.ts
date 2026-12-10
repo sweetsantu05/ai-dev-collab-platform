@@ -1,0 +1,31 @@
+import { test, expect } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+
+test('register, plan a project and persist a board move across reload', async ({ page }) => {
+  await page.goto('/register');
+  await page.getByLabel('Name', { exact: true }).fill('Browser engineer');
+  await page.getByLabel('Email', { exact: true }).fill('browser-'+randomUUID()+'@example.com');
+  await page.getByLabel('Password', { exact: true }).fill(randomUUID());
+  await page.getByRole('button',{ name:'Create account' }).click();
+  await page.getByLabel('Workspace name').fill('Browser lab');
+  await page.getByRole('button',{ name:'Create workspace' }).click();
+  await page.getByRole('link',{ name:'Overview', exact:true }).click();
+  await page.getByRole('link',{ name:'Open projects' }).click();
+  await page.getByRole('button',{ name:'New project' }).click();
+  await page.getByLabel('Project name').fill('Release engineering');
+  await page.getByLabel('Project key').fill('REL');
+  await page.getByRole('button',{ name:'Create project' }).click();
+  await page.getByRole('link',{ name:/Release engineering/ }).click();
+  await page.getByRole('button',{ name:'New issue' }).click();
+  await page.getByLabel('Issue title').fill('Verify the rollout');
+  await page.getByLabel('Assignee',{exact:true}).selectOption({label:'Browser engineer'});
+  await page.getByRole('button',{ name:'Create issue' }).click();
+  const move = page.getByLabel('Move REL-1');
+  await move.selectOption('in_progress');
+  await expect(move).toBeEnabled();
+  await page.reload();
+  await expect(move).toHaveValue('in_progress');
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.getByRole('button',{name:'Verify the rollout'})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

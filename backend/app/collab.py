@@ -1,0 +1,382 @@
+"""Workspace discussion and inbox API. Domain writes and notices share one transaction."""
+
+from collections.abc import Iterable
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from .auth import Membership, User, current_user, require_member
+from .collab_models import Channel, Message, Notice, Preference, TimelineEvent
+from .collab_socket import router as live_router
+from .db import get_db
+from .work_models import Issue, Project
+
+router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["collaboration"])
+DB = Annotated[Session, Depends(get_db)]
+Viewer = Annotated[User, Depends(current_user)]
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+
+class ChannelInput(Input):
+    name: str = Field(min_length=1, max_length=60)
+    project_id: str | None = Field(None, max_length=36)
+
+
+class EditMessage(Input):
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class NewMessage(EditMessage):
+    client_id: UUID
+    mention_ids: list[str] = Field(default_factory=list, max_length=10)
+
+
+class Preferences(Input):
+    enabled: bool
+
+
+def record_activity(
+    db: Session,
+    workspace_id: str,
+    actor_id: str | None,
+    kind: str,
+    summary: str,
+    recipient_ids: Iterable[str] = (),
+    event_key: str | None = None,
+) -> None:
+    event = TimelineEvent(
+        workspace_id=workspace_id,
+        actor_id=actor_id,
+        kind=kind,
+        summary=summary[:256],
+        event_key=event_key,
+    )
+    if event_key:
+        try:
+            with db.begin_nested():
+                db.add(event)
+                db.flush()
+        except IntegrityError:
+            if db.scalar(
+                select(TimelineEvent.id).where(
+                    TimelineEvent.workspace_id == workspace_id,
+                    TimelineEvent.event_key == event_key,
+                )
+            ):
+                return
+            raise
+    else:
+        db.add(event)
+        db.flush()
+    targets = set(recipient_ids) - {actor_id}
+    if targets:
+        muted = select(Preference.user_id).where(
+            Preference.workspace_id == workspace_id, Preference.enabled.is_(False)
+        )
+        authorized = select(Membership.user_id).where(
+            Membership.workspace_id == workspace_id,
+            Membership.user_id.in_(targets),
+            Membership.user_id.not_in(muted),
+        )
+        db.add_all(
+            Notice(event_id=event.id, user_id=target)
+            for target in db.scalars(authorized)
+        )
+
+
+def channel_for(db: Session, workspace_id: str, channel_id: str) -> Channel:
+    item = db.get(Channel, channel_id)
+    if not item or item.workspace_id != workspace_id:
+        raise HTTPException(404, "Channel not found")
+    return item
+
+
+def message_view(msg: Message, author: str, user: User, role: str) -> dict:
+    return {
+        "id": msg.id,
+        "author": author,
+        "body": msg.body,
+        "created_at": msg.created_at.replace(tzinfo=UTC),
+        "edited": msg.edited,
+        "can_edit": msg.author_id == user.id and role != "viewer",
+        "can_delete": role != "viewer"
+        and (msg.author_id == user.id or role in {"owner", "admin"}),
+    }
+
+
+@router.get("/channels")
+def channels(workspace_id: str, db: DB, user: Viewer):
+    require_member(workspace_id, db, user)
+    return [
+        {"id": c.id, "name": c.name, "project_id": c.project_id}
+        for c in db.scalars(
+            select(Channel)
+            .where(Channel.workspace_id == workspace_id)
+            .order_by(Channel.name)
+        )
+    ]
+
+
+@router.post("/channels", status_code=201)
+def create_channel(workspace_id: str, data: ChannelInput, db: DB, user: Viewer):
+    require_member(workspace_id, db, user, write=True)
+    if data.project_id and not db.scalar(
+        select(Project.id).where(
+            Project.id == data.project_id, Project.workspace_id == workspace_id
+        )
+    ):
+        raise HTTPException(404, "Project not found")
+    channel = Channel(
+        name=data.name, workspace_id=workspace_id, project_id=data.project_id
+    )
+    db.add(channel)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Channel name is already in use") from None
+    record_activity(
+        db, workspace_id, user.id, "channel.created", f"Created #{channel.name}"
+    )
+    db.commit()
+    return {"id": channel.id, "name": channel.name, "project_id": channel.project_id}
+
+
+@router.get("/channels/{channel_id}/messages")
+def history(
+    workspace_id: str,
+    channel_id: str,
+    db: DB,
+    user: Viewer,
+    before: int | None = None,
+    limit: int = Query(50, ge=1, le=100),
+):
+    member = require_member(workspace_id, db, user)
+    channel_for(db, workspace_id, channel_id)
+    query = (
+        select(Message, User.name)
+        .join(User, User.id == Message.author_id)
+        .where(Message.channel_id == channel_id)
+    )
+    if before is not None:
+        query = query.where(Message.id < before)
+    return [
+        message_view(msg, name, user, member.role)
+        for msg, name in reversed(
+            db.execute(query.order_by(Message.id.desc()).limit(limit)).all()
+        )
+    ]
+
+
+@router.post("/channels/{channel_id}/messages", status_code=201)
+def send(workspace_id: str, channel_id: str, data: NewMessage, db: DB, user: Viewer):
+    member = require_member(workspace_id, db, user, write=True)
+    channel = channel_for(db, workspace_id, channel_id)
+    prior = select(Message).where(
+        Message.channel_id == channel_id,
+        Message.author_id == user.id,
+        Message.client_id == str(data.client_id),
+    )
+    existing = db.scalar(prior)
+    if existing:
+        return message_view(existing, user.name, user, member.role)
+    since = datetime.now(UTC) - timedelta(minutes=1)
+    if (
+        db.scalar(
+            select(func.count(Message.id)).where(
+                Message.author_id == user.id, Message.created_at >= since
+            )
+        )
+        >= 30
+    ):
+        raise HTTPException(429, "Message limit reached. Try again in one minute.")
+    msg = Message(
+        channel_id=channel_id,
+        author_id=user.id,
+        body=data.body,
+        client_id=str(data.client_id),
+    )
+    db.add(msg)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        existing = db.scalar(prior)
+        if existing:
+            return message_view(existing, user.name, user, member.role)
+        raise
+    record_activity(
+        db,
+        workspace_id,
+        user.id,
+        "message.created",
+        f"Posted in #{channel.name}",
+        data.mention_ids,
+    )
+    db.commit()
+    return message_view(msg, user.name, user, member.role)
+
+
+def editable(workspace_id, channel_id, message_id, db, user, delete=False):
+    member = require_member(workspace_id, db, user, write=True)
+    channel_for(db, workspace_id, channel_id)
+    msg = db.get(Message, message_id)
+    if not msg or msg.channel_id != channel_id:
+        raise HTTPException(404, "Message not found")
+    if msg.author_id != user.id and not (delete and member.role in {"owner", "admin"}):
+        raise HTTPException(403, "You cannot change this message")
+    return msg
+
+
+@router.patch("/channels/{channel_id}/messages/{message_id}")
+def edit(
+    workspace_id: str,
+    channel_id: str,
+    message_id: int,
+    data: EditMessage,
+    db: DB,
+    user: Viewer,
+):
+    msg = editable(workspace_id, channel_id, message_id, db, user)
+    msg.body, msg.edited = data.body, True
+    record_activity(
+        db, workspace_id, user.id, "message.updated", "Edited a discussion message"
+    )
+    db.commit()
+    return {"id": msg.id}
+
+
+@router.delete("/channels/{channel_id}/messages/{message_id}", status_code=204)
+def remove(workspace_id: str, channel_id: str, message_id: int, db: DB, user: Viewer):
+    db.delete(editable(workspace_id, channel_id, message_id, db, user, delete=True))
+    record_activity(
+        db, workspace_id, user.id, "message.deleted", "Removed a discussion message"
+    )
+    db.commit()
+
+
+@router.get("/activity")
+def activity(workspace_id: str, db: DB, user: Viewer, before: int | None = None):
+    require_member(workspace_id, db, user)
+    query = select(TimelineEvent).where(TimelineEvent.workspace_id == workspace_id)
+    if before is not None:
+        query = query.where(TimelineEvent.id < before)
+    return [
+        {
+            "id": e.id,
+            "kind": e.kind,
+            "summary": e.summary,
+            "created_at": e.created_at.replace(tzinfo=UTC),
+        }
+        for e in db.scalars(query.order_by(TimelineEvent.id.desc()).limit(50))
+    ]
+
+
+def inbox(workspace_id, user):
+    return (
+        select(Notice.id)
+        .join(TimelineEvent)
+        .where(TimelineEvent.workspace_id == workspace_id, Notice.user_id == user.id)
+    )
+
+
+@router.get("/notifications")
+def notices(workspace_id: str, db: DB, user: Viewer, before: int | None = None):
+    require_member(workspace_id, db, user)
+    scoped = inbox(workspace_id, user)
+    query = (
+        select(Notice, TimelineEvent).join(TimelineEvent).where(Notice.id.in_(scoped))
+    )
+    if before is not None:
+        query = query.where(Notice.id < before)
+    pref = db.get(Preference, (workspace_id, user.id))
+    return {
+        "enabled": pref.enabled if pref else True,
+        "unread": db.scalar(
+            select(func.count()).select_from(
+                scoped.where(Notice.seen.is_(False)).subquery()
+            )
+        ),
+        "items": [
+            {"id": n.id, "seen": n.seen, "kind": e.kind, "summary": e.summary}
+            for n, e in db.execute(query.order_by(Notice.id.desc()).limit(50))
+        ],
+    }
+
+
+@router.post("/notifications/read")
+def mark_seen(workspace_id: str, db: DB, user: Viewer, notice_id: int | None = None):
+    require_member(workspace_id, db, user)
+    query = inbox(workspace_id, user)
+    if notice_id is not None:
+        query = query.where(Notice.id == notice_id)
+    db.execute(update(Notice).where(Notice.id.in_(query)).values(seen=True))
+    db.commit()
+    return {"ok": True}
+
+
+@router.put("/notifications/preferences")
+def preferences(workspace_id: str, data: Preferences, db: DB, user: Viewer):
+    require_member(workspace_id, db, user)
+    db.merge(
+        Preference(workspace_id=workspace_id, user_id=user.id, enabled=data.enabled)
+    )
+    db.commit()
+    return data
+
+
+@router.get("/search")
+def search(
+    workspace_id: str,
+    db: DB,
+    user: Viewer,
+    q: str = Query(min_length=2, max_length=100),
+):
+    require_member(workspace_id, db, user)
+    queries = {
+        "projects": select(Project.id, Project.name).where(
+            Project.workspace_id == workspace_id,
+            Project.name.icontains(q, autoescape=True),
+        ),
+        "issues": select(Issue.id, Issue.title)
+        .join(Project)
+        .where(
+            Project.workspace_id == workspace_id,
+            Issue.archived.is_(False),
+            Issue.title.icontains(q, autoescape=True)
+            | Issue.identifier.icontains(q, autoescape=True),
+        ),
+        "members": select(User.id, User.name)
+        .join(Membership)
+        .where(
+            Membership.workspace_id == workspace_id,
+            User.name.icontains(q, autoescape=True),
+        ),
+        "messages": select(Message.id, Message.body)
+        .join(Channel)
+        .where(
+            Channel.workspace_id == workspace_id,
+            Message.body.icontains(q, autoescape=True),
+        ),
+    }
+    return {
+        kind: [
+            {"id": str(id_), "label": label[:180]}
+            for id_, label in db.execute(
+                query.order_by(query.selected_columns[0]).limit(10)
+            )
+        ]
+        for kind, query in queries.items()
+    }
+
+
+router.include_router(live_router)

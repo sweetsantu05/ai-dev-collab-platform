@@ -1,0 +1,660 @@
+"""Tenant-scoped project planning and delivery endpoints."""
+
+from collections import defaultdict
+from datetime import date
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import case, func, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from . import work_schemas as s
+from .auth import Membership, User, current_user, require_member
+from .db import get_db
+from .work_models import Activity, Comment, Dependency, Issue, Project, Sprint, now
+
+router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["Work management"])
+DB = Annotated[Session, Depends(get_db)]
+Actor = Annotated[User, Depends(current_user)]
+Limit = Annotated[int, Query(ge=1, le=200)]
+Offset = Annotated[int, Query(ge=0)]
+P = "/projects/{project_id}"
+I = P + "/issues/{issue_id}"
+
+
+def project_access(
+    db: Session, workspace_id: str, project_id: str, user: User, write: bool = False
+) -> Project:
+    require_member(workspace_id, db, user, write=write)
+    query = select(Project).where(
+        Project.id == project_id, Project.workspace_id == workspace_id
+    )
+    # Serialize structural graph edits, sprint transitions and archive checks in PostgreSQL.
+    project = db.scalar(query.with_for_update() if write else query)
+    if not project:
+        raise HTTPException(404, "Project not found")
+    if write and project.status == "archived":
+        raise HTTPException(409, "Archived projects are read-only")
+    return project
+
+
+def issue_for(db: Session, project_id: str, issue_id: str) -> Issue:
+    issue = db.scalar(
+        select(Issue).where(
+            Issue.project_id == project_id, Issue.id == issue_id, ~Issue.archived
+        )
+    )
+    if not issue:
+        raise HTTPException(404, "Issue not found")
+    return issue
+
+
+def event(
+    db: Session,
+    project: Project,
+    user: User,
+    kind: str,
+    summary: str,
+    issue: Issue | None = None,
+) -> None:
+    from .collab import record_activity
+
+    db.add(
+        Activity(
+            project_id=project.id,
+            issue_id=issue.id if issue else None,
+            actor_id=user.id,
+            event=kind,
+            summary=summary,
+        )
+    )
+    recipients = (
+        [issue.assignee_id]
+        if issue and issue.assignee_id and issue.assignee_id != user.id
+        else []
+    )
+    record_activity(
+        db, project.workspace_id, user.id, kind, summary, recipient_ids=recipients
+    )
+
+
+def check_dates(start: date | None, end: date | None) -> None:
+    if start and end and end < start:
+        raise HTTPException(422, "Target date precedes start date")
+
+
+def require_assignee(db: Session, workspace_id: str, user_id: str) -> None:
+    if not db.scalar(
+        select(Membership).where(
+            Membership.workspace_id == workspace_id, Membership.user_id == user_id
+        )
+    ):
+        raise HTTPException(422, "Select a current workspace member")
+
+
+def reject_nulls(fields: dict[str, Any], nullable: set[str]) -> None:
+    if any(v is None and k not in nullable for k, v in fields.items()):
+        raise HTTPException(422, "Required fields cannot be null")
+
+
+@router.get("/projects", response_model=list[s.ProjectOut])
+def list_projects(
+    workspace_id: str,
+    db: DB,
+    user: Actor,
+    q: str = "",
+    status: s.ProjectStatus | None = None,
+    limit: Limit = 100,
+    offset: Offset = 0,
+):
+    require_member(workspace_id, db, user)
+    query = select(Project).where(Project.workspace_id == workspace_id)
+    if q:
+        query = query.where(
+            Project.name.icontains(q, autoescape=True)
+            | Project.key.icontains(q, autoescape=True)
+        )
+    if status:
+        query = query.where(Project.status == status)
+    return db.scalars(
+        query.order_by(Project.created_at.desc(), Project.id)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+
+
+@router.post("/projects", response_model=s.ProjectOut, status_code=201)
+def create_project(workspace_id: str, data: s.ProjectInput, db: DB, user: Actor):
+    require_member(workspace_id, db, user, write=True)
+    check_dates(data.start_date, data.target_date)
+    project = Project(**data.model_dump(), workspace_id=workspace_id, owner_id=user.id)
+    db.add(project)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            409, "Project key already exists in this workspace"
+        ) from None
+    event(db, project, user, "project.created", f"Created project {project.name}")
+    db.commit()
+    return project
+
+
+@router.get(P, response_model=s.ProjectOut)
+def get_project(workspace_id: str, project_id: str, db: DB, user: Actor):
+    return project_access(db, workspace_id, project_id, user)
+
+
+@router.patch(P, response_model=s.ProjectOut)
+def edit_project(
+    workspace_id: str, project_id: str, data: s.ProjectPatch, db: DB, user: Actor
+):
+    project = project_access(db, workspace_id, project_id, user, True)
+    fields = data.model_dump(exclude_unset=True)
+    reject_nulls(fields, {"start_date", "target_date"})
+    member = require_member(workspace_id, db, user)
+    if (
+        ("owner_id" in fields or fields.get("status") == "archived")
+        and user.id != project.owner_id
+        and member.role not in {"owner", "admin"}
+    ):
+        raise HTTPException(
+            403,
+            "Only the project owner or workspace administrator can perform this action",
+        )
+    check_dates(
+        fields.get("start_date", project.start_date),
+        fields.get("target_date", project.target_date),
+    )
+    if "owner_id" in fields:
+        require_assignee(db, workspace_id, fields["owner_id"])
+    for key, value in fields.items():
+        setattr(project, key, value)
+    event(db, project, user, "project.updated", f"Updated project {project.name}")
+    db.commit()
+    return project
+
+
+def validate_links(
+    db: Session, project: Project, fields: dict[str, Any], issue_id: str | None = None
+) -> None:
+    if fields.get("assignee_id"):
+        require_assignee(db, project.workspace_id, fields["assignee_id"])
+    if fields.get("sprint_id"):
+        sprint = db.scalar(
+            select(Sprint).where(
+                Sprint.project_id == project.id, Sprint.id == fields["sprint_id"]
+            )
+        )
+        if not sprint or sprint.status == "completed":
+            raise HTTPException(
+                422, "Choose a planned or active sprint in this project"
+            )
+    parent = fields.get("parent_id")
+    seen = {issue_id}
+    while parent is not None:
+        if parent in seen:
+            raise HTTPException(422, "Parent relationship would form a cycle")
+        seen.add(parent)
+        parent = issue_for(db, project.id, parent).parent_id
+
+
+@router.post(P + "/issues", response_model=s.IssueOut, status_code=201)
+def create_issue(
+    workspace_id: str, project_id: str, data: s.IssueInput, db: DB, user: Actor
+):
+    project = project_access(db, workspace_id, project_id, user, True)
+    fields = data.model_dump()
+    validate_links(db, project, fields)
+    number = db.scalar(
+        update(Project)
+        .where(Project.id == project.id)
+        .values(next_number=Project.next_number + 1)
+        .returning(Project.next_number)
+    )
+    assert number is not None
+    issue = Issue(
+        **fields,
+        project_id=project.id,
+        reporter_id=user.id,
+        identifier=f"{project.key}-{number}",
+        position=number * 1024,
+        completed_at=now() if data.status == "done" else None,
+    )
+    db.add(issue)
+    db.flush()
+    event(
+        db,
+        project,
+        user,
+        "issue.created",
+        f"Created {issue.identifier}: {issue.title}",
+        issue,
+    )
+    db.commit()
+    return issue
+
+
+@router.get(P + "/issues", response_model=list[s.IssueOut])
+def list_issues(
+    workspace_id: str,
+    project_id: str,
+    db: DB,
+    user: Actor,
+    q: str = "",
+    status: s.Status | None = None,
+    type: s.Kind | None = None,
+    priority: s.Priority | None = None,
+    assignee_id: str | None = None,
+    sprint_id: str | None = None,
+    label: str | None = None,
+    sort: Literal["position", "updated", "due"] = "position",
+    limit: Limit = 100,
+    offset: Offset = 0,
+):
+    project_access(db, workspace_id, project_id, user)
+    query = select(Issue).where(Issue.project_id == project_id, ~Issue.archived)
+    for col, val in [
+        (Issue.status, status),
+        (Issue.type, type),
+        (Issue.priority, priority),
+        (Issue.assignee_id, assignee_id),
+        (Issue.sprint_id, sprint_id),
+    ]:
+        if val is not None:
+            query = query.where(col == val)
+    if q:
+        query = query.where(
+            Issue.title.icontains(q, autoescape=True)
+            | Issue.identifier.icontains(q, autoescape=True)
+        )
+    if label:
+        if db.get_bind().dialect.name == "postgresql":
+            query = query.where(func.jsonb_exists(func.to_jsonb(Issue.labels), label))
+        else:
+            items = func.json_each(Issue.labels).table_valued("value")
+            query = query.where(
+                select(1).select_from(items).where(items.c.value == label).exists()
+            )
+    ordering = {
+        "position": Issue.position.asc(),
+        "updated": Issue.updated_at.desc(),
+        "due": Issue.due_date.asc().nulls_last(),
+    }
+    return db.scalars(
+        query.order_by(ordering[sort], Issue.id).limit(limit).offset(offset)
+    ).all()
+
+
+@router.get(I, response_model=s.IssueOut)
+def get_issue(workspace_id: str, project_id: str, issue_id: str, db: DB, user: Actor):
+    project_access(db, workspace_id, project_id, user)
+    return issue_for(db, project_id, issue_id)
+
+
+@router.patch(I, response_model=s.IssueOut)
+def edit_issue(
+    workspace_id: str,
+    project_id: str,
+    issue_id: str,
+    data: s.IssuePatch,
+    db: DB,
+    user: Actor,
+):
+    project = project_access(db, workspace_id, project_id, user, True)
+    issue = issue_for(db, project_id, issue_id)
+    fields = data.model_dump(exclude_unset=True, exclude={"version"})
+    reject_nulls(fields, {"assignee_id", "sprint_id", "due_date", "parent_id"})
+    validate_links(db, project, fields, issue_id)
+    old, new = issue.status, fields.get("status", issue.status)
+    if old in {"done", "cancelled"} and new not in {old, "backlog", "todo"}:
+        raise HTTPException(
+            409, "Reopen a closed issue into the backlog or todo column first"
+        )
+    if old != new:
+        fields["completed_at"] = now() if new == "done" else None
+    if not db.scalar(
+        update(Issue)
+        .where(Issue.id == issue_id, Issue.version == data.version)
+        .values(**fields, version=Issue.version + 1)
+        .returning(Issue.id)
+    ):
+        raise HTTPException(409, "Issue changed; refresh before editing")
+    summary = (
+        f"Moved {issue.identifier} from {old} to {new}"
+        if old != new
+        else f"Updated {issue.identifier}"
+    )
+    event(db, project, user, "issue.updated", summary, issue)
+    db.commit()
+    return issue
+
+
+@router.get(I + "/comments", response_model=list[s.CommentOut])
+def comments(
+    workspace_id: str,
+    project_id: str,
+    issue_id: str,
+    db: DB,
+    user: Actor,
+    limit: Limit = 100,
+    offset: Offset = 0,
+):
+    get_issue(workspace_id, project_id, issue_id, db, user)
+    return db.scalars(
+        select(Comment)
+        .where(Comment.issue_id == issue_id)
+        .order_by(Comment.created_at, Comment.id)
+        .offset(offset)
+        .limit(limit)
+    ).all()
+
+
+@router.post(I + "/comments", response_model=s.CommentOut, status_code=201)
+def add_comment(
+    workspace_id: str,
+    project_id: str,
+    issue_id: str,
+    data: s.CommentInput,
+    db: DB,
+    user: Actor,
+):
+    project = project_access(db, workspace_id, project_id, user, True)
+    issue = issue_for(db, project_id, issue_id)
+    comment = Comment(issue_id=issue_id, author_id=user.id, body=data.body)
+    db.add(comment)
+    event(
+        db, project, user, "issue.commented", f"Commented on {issue.identifier}", issue
+    )
+    db.commit()
+    return comment
+
+
+@router.get(I + "/dependencies", response_model=list[str])
+def dependencies(
+    workspace_id: str,
+    project_id: str,
+    issue_id: str,
+    db: DB,
+    user: Actor,
+    limit: Limit = 100,
+    offset: Offset = 0,
+):
+    get_issue(workspace_id, project_id, issue_id, db, user)
+    return db.scalars(
+        select(Dependency.depends_on_id)
+        .where(Dependency.issue_id == issue_id)
+        .order_by(Dependency.depends_on_id)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+
+
+@router.post(I + "/dependencies", status_code=201)
+def add_dependency(
+    workspace_id: str,
+    project_id: str,
+    issue_id: str,
+    data: s.DependencyInput,
+    db: DB,
+    user: Actor,
+):
+    project = project_access(db, workspace_id, project_id, user, True)
+    issue = issue_for(db, project_id, issue_id)
+    target = issue_for(db, project_id, data.depends_on_id)
+    if db.get(Dependency, (issue_id, target.id)):
+        raise HTTPException(409, "Dependency already exists")
+    # The project lock prevents concurrent requests inserting opposite edges.
+    edges = db.execute(
+        select(Dependency.issue_id, Dependency.depends_on_id)
+        .join(Issue, Issue.id == Dependency.issue_id)
+        .where(Issue.project_id == project_id)
+    )
+    graph: dict[str, list[str]] = defaultdict(list)
+    for source, dest in edges:
+        graph[source].append(dest)
+    todo, seen = [target.id], set()
+    while todo:
+        node = todo.pop()
+        if node == issue_id:
+            raise HTTPException(422, "Dependency would form a cycle")
+        if node not in seen:
+            seen.add(node)
+            todo.extend(graph[node])
+    db.add(Dependency(issue_id=issue_id, depends_on_id=target.id))
+    event(
+        db,
+        project,
+        user,
+        "issue.linked",
+        f"{issue.identifier} depends on {target.identifier}",
+        issue,
+    )
+    db.commit()
+    return {"depends_on_id": target.id}
+
+
+@router.delete(I + "/dependencies/{depends_on_id}", status_code=204)
+def unlink(
+    workspace_id: str,
+    project_id: str,
+    issue_id: str,
+    depends_on_id: str,
+    db: DB,
+    user: Actor,
+):
+    project = project_access(db, workspace_id, project_id, user, True)
+    issue = issue_for(db, project_id, issue_id)
+    link = db.get(Dependency, (issue.id, depends_on_id))
+    if not link:
+        raise HTTPException(404, "Dependency not found")
+    db.delete(link)
+    event(
+        db,
+        project,
+        user,
+        "issue.unlinked",
+        f"Removed dependency from {issue.identifier}",
+        issue,
+    )
+    db.commit()
+
+
+@router.get(P + "/sprints", response_model=list[s.SprintOut])
+def sprints(
+    workspace_id: str,
+    project_id: str,
+    db: DB,
+    user: Actor,
+    limit: Limit = 100,
+    offset: Offset = 0,
+):
+    project_access(db, workspace_id, project_id, user)
+    return db.scalars(
+        select(Sprint)
+        .where(Sprint.project_id == project_id)
+        .order_by(Sprint.start_date.desc(), Sprint.id)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+
+
+@router.post(P + "/sprints", response_model=s.SprintOut, status_code=201)
+def add_sprint(
+    workspace_id: str, project_id: str, data: s.SprintInput, db: DB, user: Actor
+):
+    project = project_access(db, workspace_id, project_id, user, True)
+    sprint = Sprint(project_id=project_id, **data.model_dump())
+    db.add(sprint)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Sprint name is already in use") from None
+    event(db, project, user, "sprint.created", f"Planned {sprint.name}")
+    db.commit()
+    return sprint
+
+
+@router.patch(P + "/sprints/{sprint_id}", response_model=s.SprintOut)
+def transition_sprint(
+    workspace_id: str,
+    project_id: str,
+    sprint_id: str,
+    data: s.SprintPatch,
+    db: DB,
+    user: Actor,
+):
+    project = project_access(db, workspace_id, project_id, user, True)
+    sprint = db.scalar(
+        select(Sprint).where(Sprint.id == sprint_id, Sprint.project_id == project_id)
+    )
+    if not sprint:
+        raise HTTPException(404, "Sprint not found")
+    if (sprint.status, data.status) not in {
+        ("planned", "active"),
+        ("active", "completed"),
+    }:
+        raise HTTPException(409, "Invalid sprint transition")
+    if data.status == "active":
+        if db.scalar(
+            select(Sprint.id).where(
+                Sprint.project_id == project_id, Sprint.status == "active"
+            )
+        ):
+            raise HTTPException(409, "Complete the active sprint first")
+    else:
+        db.execute(
+            update(Issue)
+            .where(
+                Issue.sprint_id == sprint_id,
+                Issue.status.not_in(["done", "cancelled"]),
+                ~Issue.archived,
+            )
+            .values(sprint_id=None, status="backlog", version=Issue.version + 1)
+        )
+    sprint.status = data.status
+    event(db, project, user, "sprint.updated", f"{sprint.name} is {sprint.status}")
+    db.commit()
+    return sprint
+
+
+@router.get(P + "/sprints/{sprint_id}/progress")
+def sprint_progress(
+    workspace_id: str, project_id: str, sprint_id: str, db: DB, user: Actor
+):
+    project_access(db, workspace_id, project_id, user)
+    sprint = db.scalar(
+        select(Sprint).where(Sprint.id == sprint_id, Sprint.project_id == project_id)
+    )
+    if not sprint:
+        raise HTTPException(404, "Sprint not found")
+    rows = db.execute(
+        select(Issue.status, func.count(), func.sum(Issue.estimate))
+        .where(Issue.sprint_id == sprint_id, ~Issue.archived)
+        .group_by(Issue.status)
+    )
+    counts = {status: (count, points) for status, count, points in rows}
+    return {
+        "issues": sum(c for c, _ in counts.values()),
+        "completed": counts.get("done", (0, 0))[0],
+        "estimate": sum(p for _, p in counts.values()),
+        "completed_estimate": counts.get("done", (0, 0))[1],
+    }
+
+
+@router.get(P + "/activity", response_model=list[s.ActivityOut])
+def project_activity(
+    workspace_id: str,
+    project_id: str,
+    db: DB,
+    user: Actor,
+    limit: Limit = 50,
+    offset: Offset = 0,
+    issue_id: str | None = None,
+):
+    project_access(db, workspace_id, project_id, user)
+    query = select(Activity).where(Activity.project_id == project_id)
+    if issue_id:
+        query = query.where(Activity.issue_id == issue_id)
+    return db.scalars(
+        query.order_by(Activity.created_at.desc(), Activity.id)
+        .offset(offset)
+        .limit(limit)
+    ).all()
+
+
+@router.get("/dashboard")
+def dashboard(
+    workspace_id: str,
+    db: DB,
+    user: Actor,
+    project_id: str | None = None,
+    start: date | None = None,
+    end: date | None = None,
+):
+    from datetime import timedelta
+
+    require_member(workspace_id, db, user)
+    check_dates(start, end)
+    scope = [Project.workspace_id == workspace_id, Project.status != "archived"]
+    if project_id:
+        project_access(db, workspace_id, project_id, user)
+        scope.append(Project.id == project_id)
+    filters = [*scope, ~Issue.archived]
+    if start:
+        filters.append(Issue.created_at >= start)
+    if end:
+        if end == date.max:
+            raise HTTPException(422, "End date out of range")
+        filters.append(Issue.created_at < end + timedelta(days=1))
+    is_open = Issue.status.not_in(["done", "cancelled"])
+    today = now().date()
+    query = (
+        select(
+            Issue.status,
+            func.count(),
+            func.sum(case((Issue.assignee_id == user.id, 1), else_=0)),
+            func.sum(case((Issue.due_date < today, 1), else_=0)),
+        )
+        .join(Project)
+        .where(*filters)
+        .group_by(Issue.status)
+    )
+    counts: dict[str, int] = {}
+    assigned, overdue, opened = 0, 0, 0
+    for status, count, mine, late in db.execute(query):
+        counts[status] = count
+        if status not in {"done", "cancelled"}:
+            assigned += mine
+            overdue += late
+            opened += count
+    activity = db.scalars(
+        select(Activity)
+        .join(Project)
+        .where(*scope)
+        .order_by(Activity.created_at.desc(), Activity.id)
+        .limit(12)
+    )
+    deadlines = db.scalars(
+        select(Issue)
+        .join(Project)
+        .where(*filters, is_open, Issue.due_date >= today)
+        .order_by(Issue.due_date, Issue.id)
+        .limit(10)
+    )
+    active = db.scalar(
+        select(func.count(Project.id)).where(*scope, Project.status == "active")
+    )
+    return {
+        "active_projects": active,
+        "open_issues": opened,
+        "completed_issues": counts.get("done", 0),
+        "overdue_issues": overdue,
+        "assigned_to_me": assigned,
+        "status_counts": counts,
+        "recent_activity": [s.ActivityOut.model_validate(a) for a in activity],
+        "upcoming_deadlines": [s.IssueOut.model_validate(i) for i in deadlines],
+    }

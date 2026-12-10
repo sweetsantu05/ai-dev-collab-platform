@@ -1,0 +1,523 @@
+"""Workspace intelligence APIs, including durable review state shared with Celery."""
+
+import os
+from datetime import timedelta
+from typing import Annotated, Literal
+from uuid import UUID
+
+from celery import Celery
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
+from kombu.exceptions import OperationalError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from .ai_provider import ProviderError, provider
+from .auth import User, current_user, require_member
+from .collab import record_activity
+from .db import SessionLocal, get_db
+from .intel_models import Conversation, Knowledge, Review, now
+from .retrieval import SECRET, index_snapshot, remove_snapshot, retrieve
+
+__all__ = [
+    "Conversation",
+    "Knowledge",
+    "Review",
+    "celery_app",
+    "index_snapshot",
+    "remove_snapshot",
+    "router",
+]
+router = APIRouter(prefix="/workspaces/{workspace_id}/intel", tags=["Intelligence"])
+celery_app = Celery(
+    "intel",
+    broker=os.getenv("CELERY_BROKER_URL", "amqp://guest:guest@localhost:5672//"),
+)
+celery_app.conf.update(
+    task_serializer="json",
+    accept_content=["json"],
+    task_ignore_result=True,
+    broker_connection_timeout=4,
+    task_publish_retry=False,
+    worker_prefetch_multiplier=1,
+)
+
+DB = Annotated[Session, Depends(get_db)]
+Actor = Annotated[User, Depends(current_user)]
+Content = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30000)
+]
+Title = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=180)
+]
+Question = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
+]
+Tag = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)
+]
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ReviewIn(Input):
+    language: Literal[
+        "python", "javascript", "typescript", "go", "rust", "java", "sql", "other"
+    ]
+    code: Content
+    context: str = Field(default="", max_length=1500)
+    submission_key: UUID
+    allow_external: bool = False
+
+
+class FindingIn(Input):
+    status: Literal["open", "resolved", "dismissed"]
+    version: int = Field(ge=1)
+
+
+class DocIn(Input):
+    title: Title
+    body: Content
+    tags: list[Tag] = Field(default_factory=list, max_length=12)
+
+
+class DocEdit(DocIn):
+    version: int = Field(ge=1)
+    archived: bool = False
+
+
+class Ask(Input):
+    question: Question
+    conversation_id: UUID | None = None
+    allow_external: bool = False
+
+
+def scoped(db: Session, model, workspace_id: str, identifier: str):
+    obj = db.scalar(
+        select(model).where(model.id == identifier, model.workspace_id == workspace_id)
+    )
+    if obj is None:
+        raise HTTPException(404, "Record unavailable")
+    return obj
+
+
+def checked_provider(allow_external: bool, text: str):
+    try:
+        service = provider()
+    except ProviderError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    if service.name != "demo":
+        if not allow_external:
+            raise HTTPException(
+                422,
+                "Consent is required to send selected content to the external provider",
+            )
+        if SECRET.search(text):
+            raise HTTPException(
+                422, "Remove likely credentials before sending content externally"
+            )
+    return service
+
+
+def summary(row: Review):
+    return {
+        key: getattr(row, key)
+        for key in (
+            "id",
+            "language",
+            "provider",
+            "status",
+            "error",
+            "created_at",
+            "version",
+        )
+    }
+
+
+def close_job(db: Session, review: Review, status: str, error=None, findings=None):
+    result = db.execute(
+        update(Review)
+        .where(Review.id == review.id, Review.status == "running")
+        .values(
+            status=status,
+            error=error,
+            findings=findings or [],
+            version=Review.version + 1,
+        )
+    )
+    if result.rowcount:
+        record_activity(
+            db,
+            review.workspace_id,
+            None,
+            "review." + status,
+            "Code review " + status,
+            [review.user_id],
+            "review:" + review.id + ":" + status,
+        )
+    db.commit()
+
+
+@celery_app.task(name="devcollab.review", soft_time_limit=100, time_limit=115)
+def process_review(review_id: str):
+    with SessionLocal() as db:
+        claim = db.execute(
+            update(Review)
+            .where(Review.id == review_id, Review.status == "queued")
+            .values(status="running", version=Review.version + 1)
+        )
+        db.commit()
+        if not claim.rowcount:
+            return
+        review = db.get(Review, review_id)
+        if review is None:
+            return
+        try:
+            service = provider()
+            if review.provider != service.name:
+                raise ProviderError(
+                    "Provider configuration changed. Submit a new review."
+                )
+            requester = db.get(User, review.user_id)
+            if requester is None:
+                raise ProviderError("Requester no longer has access.")
+            try:
+                require_member(review.workspace_id, db, requester, write=True)
+            except HTTPException:
+                raise ProviderError("Requester no longer has write access.") from None
+            result = service.review(review.language, review.code, review.context)
+        except ProviderError as exc:
+            close_job(db, review, "failed", str(exc))
+            return
+        close_job(
+            db,
+            review,
+            "completed",
+            findings=[
+                {**item.model_dump(), "status": "open"} for item in result.findings
+            ],
+        )
+
+
+def expire_stalled(db, workspace_id):
+    # A lost broker message or killed worker must not leave a job pending forever.
+    db.execute(
+        update(Review)
+        .where(
+            Review.workspace_id == workspace_id,
+            Review.status.in_(["queued", "running"]),
+            Review.updated_at < now() - timedelta(minutes=15),
+        )
+        .values(
+            status="failed",
+            error="Job expired. Submit a new review.",
+            version=Review.version + 1,
+        )
+    )
+    db.commit()
+
+
+@router.get("/capabilities")
+def capabilities(workspace_id: str, db: DB, user: Actor):
+    require_member(workspace_id, db, user)
+    return {
+        "provider": os.getenv("AI_PROVIDER", "demo"),
+        "model": os.getenv("OPENAI_MODEL")
+        if os.getenv("AI_PROVIDER") == "openai"
+        else "local rules",
+        "retrieval": "keyword",
+        "streaming": False,
+        "job_mode": os.getenv("INTEL_JOB_MODE", "local"),
+    }
+
+
+@router.get("/reviews")
+def reviews(workspace_id: str, db: DB, user: Actor, offset: int = Query(0, ge=0)):
+    require_member(workspace_id, db, user)
+    expire_stalled(db, workspace_id)
+    return [
+        summary(row)
+        for row in db.scalars(
+            select(Review)
+            .where(Review.workspace_id == workspace_id)
+            .order_by(Review.created_at.desc(), Review.id)
+            .offset(offset)
+            .limit(50)
+        )
+    ]
+
+
+@router.post("/reviews", status_code=202)
+def submit(
+    workspace_id: str, body: ReviewIn, tasks: BackgroundTasks, db: DB, user: Actor
+):
+    require_member(workspace_id, db, user, write=True)
+    service = checked_provider(body.allow_external, body.code + "\n" + body.context)
+    key = str(body.submission_key)
+    row = Review(
+        workspace_id=workspace_id,
+        user_id=user.id,
+        submission_key=key,
+        language=body.language,
+        code=body.code,
+        context=body.context,
+        provider=service.name,
+    )
+    db.add(row)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = db.scalar(
+            select(Review).where(
+                Review.workspace_id == workspace_id,
+                Review.user_id == user.id,
+                Review.submission_key == key,
+            )
+        )
+        if not existing:
+            raise
+        if (body.code, body.language, body.context, service.name) != (
+            existing.code,
+            existing.language,
+            existing.context,
+            existing.provider,
+        ):
+            raise HTTPException(
+                409, "Submission key already used for different content"
+            )
+        return summary(existing)
+    mode = os.getenv("INTEL_JOB_MODE", "local")
+    if mode == "local":
+        tasks.add_task(process_review.run, row.id)
+    elif mode == "celery":
+        try:
+            process_review.apply_async(args=[row.id], retry=False)
+        except OperationalError:
+            row.status = "failed"
+            row.error = "Job broker unavailable. Retry with a new submission."
+            db.commit()
+    else:
+        row.status = "failed"
+        row.error = "Unknown job execution mode."
+        db.commit()
+    return summary(row)
+
+
+@router.get("/reviews/{review_id}")
+def review_detail(workspace_id: str, review_id: str, db: DB, user: Actor):
+    require_member(workspace_id, db, user)
+    expire_stalled(db, workspace_id)
+    row = scoped(db, Review, workspace_id, review_id)
+    return {
+        **summary(row),
+        "code": row.code,
+        "context": row.context,
+        "findings": row.findings,
+    }
+
+
+@router.post("/reviews/{review_id}/cancel")
+def cancel_review(workspace_id: str, review_id: str, db: DB, user: Actor):
+    require_member(workspace_id, db, user, write=True)
+    scoped(db, Review, workspace_id, review_id)
+    res = db.execute(
+        update(Review)
+        .where(
+            Review.workspace_id == workspace_id,
+            Review.id == review_id,
+            Review.status.in_(["queued", "running"]),
+        )
+        .values(status="cancelled", version=Review.version + 1)
+    )
+    if not res.rowcount:
+        raise HTTPException(409, "Job already finished")
+    db.commit()
+    return {"status": "cancelled"}
+
+
+@router.patch("/reviews/{review_id}/findings/{index}")
+def mark_finding(
+    workspace_id: str, review_id: str, index: int, body: FindingIn, db: DB, user: Actor
+):
+    require_member(workspace_id, db, user, write=True)
+    row = scoped(db, Review, workspace_id, review_id)
+    findings = list(row.findings)
+    if not 0 <= index < len(findings):
+        raise HTTPException(404, "Finding unavailable")
+    findings[index] = {**findings[index], "status": body.status}
+    guarded_update(db, Review, row, body.version, {"findings": findings})
+    return {"version": row.version, "findings": row.findings}
+
+
+def guarded_update(db, model, row, version, values):
+    res = db.execute(
+        update(model)
+        .where(
+            model.id == row.id,
+            model.workspace_id == row.workspace_id,
+            model.version == version,
+        )
+        .values(**values, version=model.version + 1)
+    )
+    if not res.rowcount:
+        raise HTTPException(409, "Changed by another request. Reload and retry.")
+    db.commit()
+    db.refresh(row)
+
+
+def doc_view(row):
+    return {
+        key: getattr(row, key)
+        for key in (
+            "id",
+            "user_id",
+            "title",
+            "body",
+            "tags",
+            "version",
+            "updated_at",
+            "archived",
+        )
+    }
+
+
+@router.get("/knowledge")
+def knowledge(
+    workspace_id: str,
+    db: DB,
+    user: Actor,
+    offset: int = Query(0, ge=0),
+    archived: bool = False,
+):
+    require_member(workspace_id, db, user)
+    return [
+        doc_view(row)
+        for row in db.scalars(
+            select(Knowledge)
+            .where(
+                Knowledge.workspace_id == workspace_id, Knowledge.archived == archived
+            )
+            .order_by(Knowledge.updated_at.desc(), Knowledge.id)
+            .offset(offset)
+            .limit(30)
+        )
+    ]
+
+
+@router.post("/knowledge", status_code=201)
+def new_doc(workspace_id: str, body: DocIn, db: DB, user: Actor):
+    require_member(workspace_id, db, user, write=True)
+    row = Knowledge(workspace_id=workspace_id, user_id=user.id, **body.model_dump())
+    db.add(row)
+    db.commit()
+    return doc_view(row)
+
+
+@router.put("/knowledge/{doc_id}")
+def edit_doc(workspace_id: str, doc_id: str, body: DocEdit, db: DB, user: Actor):
+    require_member(workspace_id, db, user, write=True)
+    row = scoped(db, Knowledge, workspace_id, doc_id)
+    guarded_update(
+        db, Knowledge, row, body.version, body.model_dump(exclude={"version"})
+    )
+    return doc_view(row)
+
+
+@router.get("/search")
+def search(
+    workspace_id: str, db: DB, user: Actor, q: str = Query(min_length=1, max_length=300)
+):
+    require_member(workspace_id, db, user)
+    return {"mode": "keyword", "sources": retrieve(db, workspace_id, q)}
+
+
+def thread_for(db, workspace_id, user, thread_id):
+    thread = scoped(db, Conversation, workspace_id, str(thread_id))
+    if thread.user_id != user.id:
+        raise HTTPException(404, "Conversation unavailable")
+    return thread
+
+
+@router.get("/conversations")
+def conversations(workspace_id: str, db: DB, user: Actor):
+    require_member(workspace_id, db, user)
+    return [
+        {"id": r.id, "title": r.title}
+        for r in db.scalars(
+            select(Conversation)
+            .where(
+                Conversation.workspace_id == workspace_id,
+                Conversation.user_id == user.id,
+            )
+            .order_by(Conversation.updated_at.desc())
+            .limit(50)
+        )
+    ]
+
+
+@router.get("/conversations/{thread_id}")
+def conversation(workspace_id: str, thread_id: str, db: DB, user: Actor):
+    require_member(workspace_id, db, user)
+    r = thread_for(db, workspace_id, user, thread_id)
+    return {"id": r.id, "title": r.title, "messages": r.messages}
+
+
+@router.delete("/conversations/{thread_id}", status_code=204)
+def delete_conversation(workspace_id: str, thread_id: str, db: DB, user: Actor):
+    require_member(workspace_id, db, user)
+    db.delete(thread_for(db, workspace_id, user, thread_id))
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/ask")
+def ask(workspace_id: str, body: Ask, db: DB, user: Actor):
+    require_member(workspace_id, db, user, write=True)
+    thread = (
+        thread_for(db, workspace_id, user, body.conversation_id)
+        if body.conversation_id
+        else None
+    )
+    messages = thread.messages if thread else []
+    if len(messages) >= 40:
+        raise HTTPException(422, "Conversation is full. Start a new one.")
+    sources = retrieve(db, workspace_id, body.question)
+    history = [
+        {"question": m["question"][:500], "answer": m["answer"][:500]}
+        for m in messages[-3:]
+    ]
+    service = checked_provider(
+        body.allow_external, str(sources) + body.question + str(history)
+    )
+    try:
+        answer = service.answer(body.question, sources, history)
+    except ProviderError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    response = {
+        "question": body.question,
+        "answer": answer,
+        "sources": sources,
+        "provider": service.name,
+    }
+    if thread:
+        guarded_update(
+            db,
+            Conversation,
+            thread,
+            thread.version,
+            {"messages": [*messages, response]},
+        )
+    else:
+        thread = Conversation(
+            workspace_id=workspace_id,
+            user_id=user.id,
+            title=body.question[:100],
+            messages=[response],
+        )
+        db.add(thread)
+        db.commit()
+    return {"id": thread.id, "title": thread.title, "messages": thread.messages}

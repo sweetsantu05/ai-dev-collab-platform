@@ -1,0 +1,8 @@
+.discussion-grid{display:grid;grid-template-columns:minmax(12rem,1fr) minmax(0,3fr);gap:1rem;margin-bottom:1rem}
+.discussion-card{padding:1rem;border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:.75rem;min-width:0}
+.discussion-card h2{margin-top:0}.discussion-card small{font-size:.8rem;font-weight:normal}
+.discussion-card aside,.discussion-card details{margin-top:1rem}.discussion-card>button[aria-pressed]{display:block;margin:.3rem 0}
+.discussion-card button[aria-pressed=true]{font-weight:bold;text-decoration:underline}
+.message-list{list-style:none;padding:0;max-height:35rem;overflow-y:auto}.message-list li{margin-block:1rem}
+.message-list p{white-space:pre-wrap;overflow-wrap:anywhere;margin:.25rem 0}.discussion-card textarea{width:100%}
+@media(max-width:700px){.discussion-grid{grid-template-columns:minmax(0,1fr)}}

@@ -1,8 +1,12 @@
 """Read-only GitHub browsing. Requests never accept a URL or a credential."""
 
+import base64
+import binascii
 import re
+import time
 from datetime import UTC, datetime
 from typing import Annotated, Literal
+from urllib.parse import quote
 from uuid import uuid4
 
 import httpx
@@ -14,6 +18,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .auth import User, current_user, require_member
 from .db import Base, get_db
+from .retrieval import eligible_path, index_snapshot, remove_snapshot
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/github", tags=["GitHub"])
 SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")
@@ -118,12 +123,11 @@ def present(row: Connection):
     }
 
 
-def connection(db: Session, workspace_id: str, cid: str):
-    row = db.scalar(
-        select(Connection).where(
-            Connection.id == cid, Connection.workspace_id == workspace_id
-        )
+def connection(db: Session, workspace_id: str, cid: str, lock: bool = False):
+    query = select(Connection).where(
+        Connection.id == cid, Connection.workspace_id == workspace_id
     )
+    row = db.scalar(query.with_for_update() if lock else query)
     if row is None:
         raise HTTPException(404, "Repository connection unavailable")
     return row
@@ -179,8 +183,11 @@ def sync(
     user: Annotated[User, Depends(current_user)],
 ):
     require_member(workspace_id, db, user, write=True)
-    row = connection(db, workspace_id, cid)
-    row.snapshot = load_snapshot(row.mode, row.slug)
+    row = connection(db, workspace_id, cid, lock=True)
+    row.snapshot = {
+        **{k: v for k, v in row.snapshot.items() if k.startswith("indexed_")},
+        **load_snapshot(row.mode, row.slug),
+    }
     row.synced_at = datetime.now(UTC)
     db.commit()
     return present(row)
@@ -221,6 +228,101 @@ def pull(
         raise HTTPException(502, "Unexpected GitHub response format") from exc
 
 
+class IndexInput(BaseModel):
+    branch: str = Field(
+        default="main",
+        min_length=1,
+        max_length=200,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._/-]*$",
+    )
+
+
+def source_snapshot(row: Connection, branch: str):
+    if row.mode == "fixture":
+        if branch not in {"main", "docs"}:
+            raise HTTPException(404, "Fixture branch unavailable")
+        return "a" * 40, {
+            "routes.py": "def normalize(path):\n    return path.strip('/')\n",
+            "README.md": "# Compass\nRoute normalization removes surrounding slashes.",
+            ".env": "SYNTHETIC_EXCLUDED=fixture",
+        }
+    deadline = time.monotonic() + 30
+    try:
+        commit = github(row.slug, "/commits/" + quote(branch, safe=""))
+        sha = commit["sha"]
+        tree_sha = commit["commit"]["tree"]["sha"]
+        if not re.fullmatch(r"[a-f0-9]{40,64}", sha) or not re.fullmatch(
+            r"[a-f0-9]{40,64}", tree_sha
+        ):
+            raise ValueError("Invalid commit metadata")
+        tree = github(row.slug, "/git/trees/" + tree_sha, recursive=1)
+        if tree.get("truncated") or len(tree["tree"]) > 2000:
+            raise HTTPException(422, "Repository tree exceeds bounded indexing budget")
+        entries = [
+            entry
+            for entry in tree["tree"]
+            if entry["type"] == "blob"
+            and eligible_path(entry["path"])
+            and 0 < entry.get("size", 0) <= 64000
+        ]
+        if len(entries) > 25:
+            raise HTTPException(
+                422, "Indexing supports at most 25 eligible files per snapshot"
+            )
+        files = {}
+        for entry in entries:
+            if time.monotonic() > deadline:
+                raise HTTPException(
+                    503, "Indexing time budget exceeded; previous snapshot preserved"
+                )
+            if not re.fullmatch(r"[a-f0-9]{40,64}", entry["sha"]):
+                raise ValueError("Invalid blob metadata")
+            blob = github(row.slug, "/git/blobs/" + entry["sha"])
+            if (
+                blob.get("encoding") != "base64"
+                or blob.get("size", 0) > 64000
+                or len(blob["content"]) > 90000
+            ):
+                continue
+            try:
+                data = base64.b64decode(
+                    blob["content"].replace("\n", ""), validate=True
+                )
+                if len(data) <= 64000:
+                    files[entry["path"]] = data.decode("utf-8")
+            except (UnicodeDecodeError, binascii.Error):
+                continue
+        return sha, files
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(502, "Unexpected repository source metadata") from exc
+
+
+@router.post("/{cid}/index")
+def index_repository(
+    workspace_id: str,
+    cid: str,
+    body: IndexInput,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(current_user)],
+):
+    require_member(workspace_id, db, user, write=True)
+    row = connection(db, workspace_id, cid, lock=True)
+    commit, files = source_snapshot(row, body.branch)
+    try:
+        count = index_snapshot(db, workspace_id, row.id, body.branch, commit, files)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    row.snapshot = {
+        **row.snapshot,
+        "indexed_commit": commit,
+        "indexed_branch": body.branch,
+        "indexed_chunks": count,
+        "indexed_mode": "keyword",
+    }
+    db.commit()
+    return present(row)
+
+
 @router.delete("/{cid}", status_code=204)
 def disconnect(
     workspace_id: str,
@@ -229,6 +331,8 @@ def disconnect(
     user: Annotated[User, Depends(current_user)],
 ):
     require_member(workspace_id, db, user, write=True)
-    db.delete(connection(db, workspace_id, cid))
+    row = connection(db, workspace_id, cid, lock=True)
+    remove_snapshot(db, workspace_id, row.id)
+    db.delete(row)
     db.commit()
     return Response(status_code=204)

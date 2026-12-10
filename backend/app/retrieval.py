@@ -75,6 +75,25 @@ def remove_snapshot(db: Session, workspace_id: str, repository_id: str):
     )
 
 
+def eligible_path(path: str) -> bool:
+    """Share the same path boundary before download and before durable indexing."""
+    name = PurePosixPath(path)
+    parts = {part.lower() for part in name.parts}
+    return not (
+        len(path) > 500
+        or name.is_absolute()
+        or ".." in parts
+        or "\\" in path
+        or any(part.startswith(".") for part in parts)
+        or parts & SKIP
+        or name.suffix.lower() not in EXT
+        or any(
+            term in name.stem.lower()
+            for term in ("credential", "secret", "private_key")
+        )
+    )
+
+
 def index_snapshot(
     db: Session,
     workspace_id: str,
@@ -96,19 +115,8 @@ def index_snapshot(
     remove_snapshot(db, workspace_id, repository_id)
     count = 0
     for path, body in sorted(files.items()):
-        name = PurePosixPath(path)
-        parts = {p.lower() for p in name.parts}
         if (
-            len(path) > 500
-            or name.is_absolute()
-            or ".." in parts
-            or "\\" in path
-            or any(p.startswith(".") for p in parts)
-            or parts & SKIP
-            or name.suffix.lower() not in EXT
-            or any(
-                s in name.stem.lower() for s in ("credential", "secret", "private_key")
-            )
+            not eligible_path(path)
             or "\x00" in body
             or SECRET.search(body)
             or len(body.encode()) > 64000

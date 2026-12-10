@@ -21,3 +21,5 @@ Exercises:
 4. Add a bounded per-document version history without weakening concurrency checks.
 
 Current limitations include no vector retrieval, no provider streaming, no knowledge version-history UI, and no automatic exactly-once guarantee for assistant submission after an ambiguous network failure. The UI tells users to inspect history before retrying.
+
+Repository ingestion now starts in github_routes.index_repository. source_snapshot resolves a branch to an immutable commit and downloads Git blobs by validated SHA rather than following arbitrary URLs. eligible_path is shared with index_snapshot, so path exclusions apply both before a download and before storage. Blob count, bytes, UTF-8 decoding and time limits bound resource use. The transaction replaces chunks and updates the connection metadata together. A failed fetch preserves the previous index, and disconnect deletes only that workspace's connection chunks. Browser tests verify citations and deletion. The synchronous bounded path is suitable for small snapshots; asynchronous durable progress remains required for larger repositories.

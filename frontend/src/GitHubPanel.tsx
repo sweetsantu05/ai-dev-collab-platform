@@ -5,7 +5,7 @@ import { request, json } from "./api";
 interface Repo {
   id: string;
   slug: string;
-  mode: "fixture" | "public";
+  mode: "fixture" | "public" | "configured";
   branch: string;
   description: string;
   embedded_provider?: string;
@@ -15,6 +15,7 @@ interface Repo {
   indexed_branch?: string;
   indexed_chunks?: number;
   indexed_mode?: string;
+  sync_required?: boolean;
   synced_at: string;
   branches: string[];
   commits: { sha: string; title: string }[];
@@ -34,7 +35,19 @@ export function GitHubPanel({
   const base = "/workspaces/" + workspaceId + "/github";
   const cache = useQueryClient();
   const key = ["github", workspaceId, accessToken];
-  const [mode, setMode] = useState<"fixture" | "public">("fixture");
+  const [mode, setMode] = useState<"fixture" | "public" | "configured">(
+    "fixture",
+  );
+  const integration = useQuery({
+    queryKey: [...key, "integration-status"],
+    queryFn: () =>
+      request<{
+        configured_available: boolean;
+        can_connect_configured: boolean;
+        webhooks_configured: boolean;
+        oauth_supported: boolean;
+      }>(base + "/integration-status", {}, accessToken),
+  });
   const [slug, setSlug] = useState("");
   const [branches, setBranches] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
@@ -139,9 +152,18 @@ export function GitHubPanel({
           >
             <option value="fixture">Synthetic example</option>
             <option value="public">Public GitHub repository</option>
+            <option
+              value="configured"
+              disabled={
+                !integration.data?.configured_available ||
+                !integration.data?.can_connect_configured
+              }
+            >
+              Configured GitHub access (administrator)
+            </option>
           </select>
         </label>
-        {mode === "public" && (
+        {mode !== "fixture" && (
           <label>
             Owner/repository{" "}
             <input
@@ -170,8 +192,12 @@ export function GitHubPanel({
         <article key={repo.id}>
           <h2>{repo.slug}</h2>
           <p>
-            {repo.mode === "fixture" ? "Synthetic example" : "Public GitHub"} ·{" "}
-            {repo.branch}
+            {repo.mode === "fixture"
+              ? "Synthetic example"
+              : repo.mode === "configured"
+                ? "Configured GitHub access"
+                : "Public GitHub"}{" "}
+            · {repo.branch}
           </p>
           <p>{repo.description}</p>
           <label>
@@ -215,7 +241,7 @@ export function GitHubPanel({
               })
             }
           >
-            Sync
+            {repo.sync_required ? "Sync required" : "Sync"}
           </button>{" "}
           <button
             disabled={change.isPending}

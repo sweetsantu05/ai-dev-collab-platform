@@ -2,6 +2,10 @@
 
 import base64
 import binascii
+import hashlib
+import hmac
+import json
+import os
 import re
 import time
 from datetime import UTC, datetime
@@ -10,13 +14,14 @@ from urllib.parse import quote
 from uuid import uuid4
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import JSON, DateTime, ForeignKey, String, UniqueConstraint, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
+from starlette.concurrency import run_in_threadpool
 
-from .auth import User, current_user, require_member
+from .auth import User, current_user, require_manager, require_member
 from .db import Base, get_db
 from .embeddings import configuration, embed_repository, vector_search
 from .retrieval import eligible_path, index_snapshot, remove_snapshot
@@ -42,8 +47,28 @@ class Connection(Base):
     synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class WebhookDelivery(Base):
+    __tablename__ = "github_webhook_deliveries"
+    __table_args__ = (
+        UniqueConstraint("connection_id", "delivery_id"),
+        UniqueConstraint("connection_id", "payload_hash"),
+    )
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
+    connection_id: Mapped[str] = mapped_column(
+        ForeignKey("github_connections.id", ondelete="CASCADE"), index=True
+    )
+    delivery_id: Mapped[str] = mapped_column(String(36))
+    payload_hash: Mapped[str] = mapped_column(String(64))
+    event: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
+
+
 class Connect(BaseModel):
-    mode: Literal["fixture", "public"]
+    mode: Literal["fixture", "public", "configured"]
     slug: str = Field(max_length=140)
 
     @field_validator("slug")
@@ -57,15 +82,22 @@ class Connect(BaseModel):
 def github(slug: str, route: str, **params):
     # The destination and route are generated here, and redirects are disabled.
     # Bound decoded bytes too, since upstream error pages can be unexpectedly large.
-    import json
-
+    headers = {"Accept": "application/vnd.github+json"}
+    allowed = {
+        entry.strip().lower()
+        for entry in os.getenv("GITHUB_ALLOWED_REPOSITORIES", "").split(",")
+        if entry.strip()
+    }
+    token = os.getenv("GITHUB_INTEGRATION_TOKEN")
+    if token and slug.lower() in allowed:
+        headers["Authorization"] = "Bearer " + token
     try:
         with httpx.stream(
             "GET",
             f"https://api.github.com/repos/{slug}{route}",
             params=params,
             timeout=8,
-            headers={"Accept": "application/vnd.github+json"},
+            headers=headers,
         ) as resp:
             if resp.status_code == 404:
                 raise HTTPException(404, "Public repository or resource unavailable")
@@ -93,9 +125,18 @@ def load_snapshot(mode: str, slug: str) -> dict:
             "commits": [{"sha": "a" * 40, "title": "Document route matching"}],
             "pulls": [{"number": 1, "title": "Add normalized routes", "state": "open"}],
         }
+    if mode == "configured":
+        allowed = {
+            entry.strip().lower()
+            for entry in os.getenv("GITHUB_ALLOWED_REPOSITORIES", "").split(",")
+        }
+        if not os.getenv("GITHUB_INTEGRATION_TOKEN") or slug.lower() not in allowed:
+            raise HTTPException(
+                503, "Configure an app token and explicit repository allowlist"
+            )
     try:
         meta = github(slug, "")
-        if meta["private"]:
+        if meta["private"] and mode != "configured":
             raise HTTPException(403, "Public repository required")
         branches = github(slug, "/branches", per_page=25)
         commits = github(slug, "/commits", per_page=20) if branches else []
@@ -160,6 +201,8 @@ def connect(
     user: Annotated[User, Depends(current_user)],
 ):
     require_member(workspace_id, db, user, write=True)
+    if body.mode == "configured":
+        require_manager(workspace_id, db, user)
     row = Connection(
         workspace_id=workspace_id,
         slug=body.slug,
@@ -314,7 +357,11 @@ def index_repository(
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     row.snapshot = {
-        **{key:value for key,value in row.snapshot.items() if not key.startswith("embedded_")},
+        **{
+            key: value
+            for key, value in row.snapshot.items()
+            if not key.startswith("embedded_")
+        },
         "indexed_commit": commit,
         "indexed_branch": body.branch,
         "indexed_chunks": count,
@@ -322,6 +369,98 @@ def index_repository(
     }
     db.commit()
     return present(row)
+
+
+@router.get("/integration-status")
+def integration_status(
+    workspace_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(current_user)],
+):
+    member = require_member(workspace_id, db, user)
+    return {
+        "configured_available": bool(
+            os.getenv("GITHUB_INTEGRATION_TOKEN")
+            and os.getenv("GITHUB_ALLOWED_REPOSITORIES")
+        ),
+        "can_connect_configured": member.role in {"owner", "admin"},
+        "webhooks_configured": len(os.getenv("GITHUB_WEBHOOK_SECRET", "")) >= 32,
+        "oauth_supported": False,
+    }
+
+
+@router.post("/webhooks/{cid}", status_code=202)
+async def webhook(
+    workspace_id: str,
+    cid: str,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+):
+    secret = os.getenv("GITHUB_WEBHOOK_SECRET", "")
+    if len(secret) < 32:
+        raise HTTPException(503, "Webhook verification is not configured")
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > 1_000_000:
+            raise HTTPException(413, "Webhook payload exceeds limit")
+    return await run_in_threadpool(
+        apply_webhook, workspace_id, cid, db, bytes(body), secret, dict(request.headers)
+    )
+
+
+def apply_webhook(workspace_id, cid, db, body, secret, headers):
+    expected = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, headers.get("x-hub-signature-256", "")):
+        raise HTTPException(401, "Invalid webhook signature")
+    try:
+        from uuid import UUID
+
+        delivery = str(UUID(headers.get("x-github-delivery", "")))
+        payload = json.loads(body)
+        slug = payload["repository"]["full_name"].lower()
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise HTTPException(422, "Invalid webhook metadata") from exc
+    row = connection(db, workspace_id, cid, lock=True)
+    if row.mode == "fixture" or slug != row.slug:
+        raise HTTPException(403, "Webhook repository does not match connection")
+    event = headers.get("x-github-event", "")
+    if event not in {"push", "pull_request", "repository", "ping"}:
+        return {"ignored": True}
+    digest = hashlib.sha256(body).hexdigest()
+    prior = db.scalar(
+        select(WebhookDelivery).where(
+            WebhookDelivery.connection_id == row.id,
+            (WebhookDelivery.delivery_id == delivery)
+            | (WebhookDelivery.payload_hash == digest),
+        )
+    )
+    if prior:
+        if prior.delivery_id == delivery and prior.payload_hash != digest:
+            raise HTTPException(409, "Delivery identifier reused for different content")
+        return {"duplicate": True}
+    db.add(
+        WebhookDelivery(
+            connection_id=row.id, delivery_id=delivery, payload_hash=digest, event=event
+        )
+    )
+    if event != "ping":
+        row.snapshot = {**row.snapshot, "sync_required": True}
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        # Verify the unique-key diagnosis rather than hiding unrelated database errors.
+        if db.scalar(
+            select(WebhookDelivery.id).where(
+                WebhookDelivery.connection_id == row.id,
+                (WebhookDelivery.delivery_id == delivery)
+                | (WebhookDelivery.payload_hash == digest),
+            )
+        ):
+            return {"duplicate": True}
+        raise
+    return {"accepted": True, "sync_required": event != "ping"}
 
 
 @router.get("/embedding-capabilities")

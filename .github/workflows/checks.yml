@@ -79,7 +79,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
       - name: Browser regression with synthetic mail and embeddings
-        run: npx playwright test --workers=2
+        run: npx playwright test --workers=2 --reporter=line,github
         working-directory: frontend
         env:
           E2E_BASE_URL: http://localhost:8080

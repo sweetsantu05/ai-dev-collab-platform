@@ -66,3 +66,14 @@ assert request("GET", route, outsider).status_code in {403, 404}
 assert request("PATCH", route, outsider, json={"version": persisted["version"], "title": "Forbidden"}).status_code in {403, 404}
 assert checked(request("GET", route, token), 200) == persisted
 print("PASS: 12 concurrent identifiers, stale-edit conflict, atomic activity, rollback and tenant isolation")
+
+# Project lock plus the moved issue version serializes concurrent board intent.
+current = checked(request("GET", route, token), 200)
+def move_same_version(index):
+    return request("POST", route+"/move", token, json={
+        "version": current["version"], "status": "todo" if index else "backlog"
+    }).status_code
+with ThreadPoolExecutor(max_workers=2) as pool:
+    statuses = sorted(pool.map(move_same_version, range(2)))
+assert statuses == [200, 409], statuses
+print("PASS: PostgreSQL relative board movement rejects concurrent stale intent")

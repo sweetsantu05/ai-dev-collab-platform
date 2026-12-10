@@ -27,8 +27,8 @@ test("register, plan a project and persist a board move across reload", async ({
     .selectOption({ label: "Browser engineer" });
   await page.getByRole("button", { name: "Create issue" }).click();
   const move = page.getByLabel("Move REL-1");
-  await page.route("**/issues/*", async (route) => {
-    if (route.request().method() === "PATCH")
+  await page.route("**/issues/*/move", async (route) => {
+    if (route.request().method() === "POST")
       await route.fulfill({
         status: 503,
         contentType: "application/json",
@@ -39,7 +39,7 @@ test("register, plan a project and persist a board move across reload", async ({
   await move.selectOption("in_progress");
   await expect(page.getByRole("alert")).toContainText("Synthetic save failure");
   await expect(move).toHaveValue("todo");
-  await page.unroute("**/issues/*");
+  await page.unroute("**/issues/*/move");
   await move.selectOption("in_progress");
   await expect(move).toBeEnabled();
   await page.reload();

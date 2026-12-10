@@ -104,6 +104,19 @@ class IssuePatch(Schema):
     archived: bool | None = None
 
 
+class IssueMove(Schema):
+    version: int = Field(ge=1)
+    status: Status
+    before_id: str | None = None
+    after_id: str | None = None
+
+    @model_validator(mode="after")
+    def one_anchor(self) -> Self:
+        if self.before_id is not None and self.after_id is not None:
+            raise ValueError("Choose one ordering anchor")
+        return self
+
+
 class SprintInput(Schema):
     name: Name
     goal: Description = ""

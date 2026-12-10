@@ -179,8 +179,7 @@ function Board({
   path,
   archived,
 }: Context & { path: string; archived: boolean }) {
-  const issues = useRead<Issue[]>(path + "/issues", session),
-    sprints = useRead<Sprint[]>(path + "/sprints", session),
+  const sprints = useRead<Sprint[]>(path + "/sprints", session),
     members = useRead<Member[]>(base(workspace) + "/members", session),
     write = useWrite(session);
   const [params, setParams] = useSearchParams();
@@ -195,16 +194,35 @@ function Board({
     [assignee, setAssignee] = useState(""),
     [moving, setMoving] = useState(false),
     [moveError, setMoveError] = useState<unknown>(null);
+  const [pageState, setPageState] = useState({ signature: "", offset: 0 });
+  const filters = new URLSearchParams({ limit: "51", sort: "position" });
+  if (search) filters.set("q", search);
+  if (priority) filters.set("priority", priority);
+  if (kind) filters.set("type", kind);
+  if (label) filters.set("label", label);
+  if (mine || assignee)
+    filters.set("assignee_id", mine ? session.user.id : assignee);
+  if (tab === "Backlog") filters.set("status", "backlog");
+  const signature = filters.toString();
+  // A changed filter starts at page one without showing a stale page's rows.
+  const offset = pageState.signature === signature ? pageState.offset : 0;
+  filters.set("offset", String(offset));
+  const issuePath = path + "/issues?" + filters.toString();
+  const issues = useRead<Issue[]>(issuePath, session);
   const editable = workspace.role !== "viewer" && !archived,
     client = useQueryClient();
-  async function move(issue: Issue, status: string, position?: number) {
+  async function move(
+    issue: Issue,
+    status: string,
+    anchor?: { before_id?: string; after_id?: string },
+  ) {
     if (
       !editable ||
       moving ||
-      (issue.status === status && position === undefined)
+      (issue.status === status && anchor === undefined)
     )
       return;
-    position ??=
+    let position =
       Math.max(
         0,
         ...(issues.data ?? [])
@@ -213,7 +231,12 @@ function Board({
       ) + 1024;
     setMoving(true);
     setMoveError(null);
-    const key = [session.user.id, path + "/issues"];
+    const lane = (issues.data ?? []).filter((i) => i.status === status);
+    const target = lane.find(
+      (i) => i.id === (anchor?.before_id ?? anchor?.after_id),
+    );
+    if (target) position = target.position + (anchor?.before_id ? -0.5 : 0.5);
+    const key = [session.user.id, issuePath];
     await client.cancelQueries({ queryKey: key });
     const before = client.getQueryData<Issue[]>(key);
     client.setQueryData<Issue[]>(key, (list) =>
@@ -223,8 +246,8 @@ function Board({
     );
     try {
       await request(
-        path + "/issues/" + issue.id,
-        json("PATCH", { version: issue.version, status, position }),
+        path + "/issues/" + issue.id + "/move",
+        json("POST", { version: issue.version, status, ...anchor }),
         session.access_token,
       );
     } catch (e) {
@@ -235,21 +258,9 @@ function Board({
       setMoving(false);
     }
   }
-  const list =
-    issues.data
-      ?.filter(
-        (i) =>
-          (!priority || i.priority === priority) &&
-          (!kind || i.type === kind) &&
-          (!label || i.labels.includes(label)) &&
-          (!assignee || i.assignee_id === assignee) &&
-          (!mine || i.assignee_id === session.user.id) &&
-          (i.title + " " + i.identifier)
-            .toLowerCase()
-            .includes(search.toLowerCase()),
-      )
-      .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id)) ??
-    [];
+  const list = (issues.data ?? [])
+    .slice(0, 50)
+    .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
   if (selected)
     return (
       <IssueDetail
@@ -400,6 +411,28 @@ function Board({
               Assigned to me
             </label>
           </div>
+          <nav className="toolbar" aria-label="Issue pages">
+            <button
+              disabled={offset === 0 || issues.isFetching || moving}
+              onClick={() =>
+                setPageState({ signature, offset: Math.max(0, offset - 50) })
+              }
+            >
+              Previous issues
+            </button>
+            <span role="status">
+              Page {Math.floor(offset / 50) + 1} · {list.length} matching issues
+              on this page
+            </span>
+            <button
+              disabled={
+                (issues.data?.length ?? 0) <= 50 || issues.isFetching || moving
+              }
+              onClick={() => setPageState({ signature, offset: offset + 50 })}
+            >
+              Next issues
+            </button>
+          </nav>
           {moveError != null && <ErrorNotice error={moveError} />}
           {issues.isPending ? (
             <Loading />
@@ -433,6 +466,19 @@ function Board({
                         key={i.id}
                         className="ticket"
                         draggable={editable && !moving}
+                        onDragOver={(e) => {
+                          if (editable) e.preventDefault();
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          const dragged = list.find(
+                            (row) =>
+                              row.id === e.dataTransfer.getData("text/plain"),
+                          );
+                          if (dragged && dragged.id !== i.id)
+                            void move(dragged, s, { before_id: i.id });
+                        }}
                         onDragStart={(e) =>
                           e.dataTransfer.setData("text/plain", i.id)
                         }
@@ -468,15 +514,9 @@ function Board({
                                 const lane = list.filter((x) => x.status === s),
                                   index = lane.findIndex((x) => x.id === i.id);
                                 if (index > 0)
-                                  void move(
-                                    i,
-                                    s,
-                                    index === 1
-                                      ? lane[0].position - 1024
-                                      : (lane[index - 2].position +
-                                          lane[index - 1].position) /
-                                          2,
-                                  );
+                                  void move(i, s, {
+                                    before_id: lane[index - 1].id,
+                                  });
                               }}
                             >
                               ↑
@@ -492,15 +532,9 @@ function Board({
                                 const lane = list.filter((x) => x.status === s),
                                   index = lane.findIndex((x) => x.id === i.id);
                                 if (index < lane.length - 1)
-                                  void move(
-                                    i,
-                                    s,
-                                    index === lane.length - 2
-                                      ? lane[index + 1].position + 1024
-                                      : (lane[index + 1].position +
-                                          lane[index + 2].position) /
-                                          2,
-                                  );
+                                  void move(i, s, {
+                                    after_id: lane[index + 1].id,
+                                  });
                               }}
                             >
                               ↓

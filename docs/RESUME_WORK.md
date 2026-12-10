@@ -4,7 +4,7 @@ Use branch `feature/devcollab-initial-platform`. Preserve commits and uncommitte
 
 ## Current checkpoint
 
-33ea806 is the last pushed functional checkpoint before the security/CI work. Its remote Actions run 48516818724 passed. Current security changes add HTTP bounds/safe errors/headers/logging, provider output checks, type correctness, job metrics, Redis outage checks and expanded pinned CI. Full backend currently 61 passed, 85% statement coverage; Ruff and mypy pass. Frontend five tests/build pass at prior checkpoint. Do not mark pending remote CI results verified.
+6a8ae4c is the pushed security checkpoint; current board changes are pending commit. Its remote Actions run 48516818724 passed. Current security changes add HTTP bounds/safe errors/headers/logging, provider output checks, type correctness, job metrics, Redis outage checks and expanded pinned CI. Full backend currently 64 passed, 85% statement coverage; Ruff and mypy pass. Frontend five tests/build pass at prior checkpoint. Do not mark pending remote CI results verified.
 
 ## Runtime and exact commands
 
@@ -21,8 +21,8 @@ Use branch `feature/devcollab-initial-platform`. Preserve commits and uncommitte
 
 ## Next work
 
-1. Finish security checkpoint: current rebuilt acceptance image contains command palette/tools; earlier combined run used a stale image. Nginx now uses Docker DNS refresh because backend recreation exposed stale upstream IP. All eight Docker cases now pass (28.6s). Finish staged redacted secret scan, review diff, commit/push. Verify expanded remote CI and repair real failures.
-2. Complete remaining P0 gaps: frontend issue pagination and precision-safe board ordering; recovery delivery remains external integration work. Preserve optimistic rollback and conflict handling.
+1. Finish security checkpoint: current rebuilt acceptance image contains command palette/tools; earlier combined run used a stale image. Nginx now uses Docker DNS refresh because backend recreation exposed stale upstream IP. All eight Docker cases now pass (28.6s). Finish staged redacted secret scan, review diff, commit/push. Expanded Actions 48522425399 passed backend/frontend/clean-stack/service stages but failed browser regression; logs/artifacts received managed 403. Next reporter exposes details through check annotations. Repair actual failure and obtain a green expanded run.
+2. Board pagination/relative ordering/rebalancing are now implemented and tested; current checkpoint awaits commit. Recovery delivery remains external integration work. Preserve optimistic rollback and conflict handling.
 3. Complete SPEC49–53 implementation-specific architecture/deployment/learning/interview docs and honest demo script. Technical docs are being added; no finished handbook claim yet.
 4. Continue P1/P2 gaps from matrix; no OAuth, autonomous model tools, large async indexing, assistant streaming/version history or advanced analytics claims.
 

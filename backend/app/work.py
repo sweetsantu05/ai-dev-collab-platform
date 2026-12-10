@@ -342,6 +342,95 @@ def edit_issue(
     return issue
 
 
+@router.post(I + "/move", response_model=s.IssueOut)
+def move_issue(
+    workspace_id: str,
+    project_id: str,
+    issue_id: str,
+    data: s.IssueMove,
+    db: DB,
+    user: Actor,
+):
+    project = project_access(db, workspace_id, project_id, user, True)
+    issue = issue_for(db, project_id, issue_id)
+    if issue.archived or issue.version != data.version:
+        raise HTTPException(409, "Issue changed; refresh before moving")
+    if issue.status in {"done", "cancelled"} and data.status not in {
+        issue.status,
+        "backlog",
+        "todo",
+    }:
+        raise HTTPException(
+            409, "Reopen a closed issue into the backlog or todo column first"
+        )
+    if issue_id in {data.before_id, data.after_id}:
+        raise HTTPException(422, "An issue cannot anchor itself")
+    # All structural writes lock the same project. Read the actual lane, not a
+    # paginated/filtered client snapshot, to preserve ordering under concurrent edits.
+    lane = list(
+        db.scalars(
+            select(Issue)
+            .where(
+                Issue.project_id == project_id,
+                Issue.status == data.status,
+                ~Issue.archived,
+                Issue.id != issue_id,
+            )
+            .order_by(Issue.position, Issue.id)
+        )
+    )
+    anchor = data.before_id or data.after_id
+    index = len(lane)
+    if anchor is not None:
+        index = next((n for n, row in enumerate(lane) if row.id == anchor), -1)
+        if index < 0:
+            raise HTTPException(409, "Ordering target changed; refresh before moving")
+        if data.after_id is not None:
+            index += 1
+    left = lane[index - 1].position if index else None
+    right = lane[index].position if index < len(lane) else None
+    position = (
+        (left + right) / 2
+        if left is not None and right is not None
+        else right - 1024
+        if right is not None
+        else (left or 0) + 1024
+    )
+    # Repeated midpoint insertion eventually exhausts float precision. Renumber
+    # the lane atomically and increment affected versions so stale edits conflict.
+    if (
+        left is not None
+        and position <= left
+        or right is not None
+        and position >= right
+        or abs(position) >= 1e14
+        or left is not None
+        and right is not None
+        and right - left < 1e-6
+    ):
+        lane.insert(index, issue)
+        for number, row in enumerate(lane, 1):
+            row.position = number * 1024.0
+            if row.id != issue_id:
+                row.version += 1
+        position = issue.position
+    previous = issue.status
+    issue.status, issue.position = data.status, position
+    if previous != data.status:
+        issue.completed_at = now() if data.status == "done" else None
+    issue.version += 1
+    event(
+        db,
+        project,
+        user,
+        "issue.updated",
+        f"Moved {issue.identifier} to {data.status}",
+        issue,
+    )
+    db.commit()
+    return issue
+
+
 @router.get(I + "/comments", response_model=list[s.CommentOut])
 def comments(
     workspace_id: str,

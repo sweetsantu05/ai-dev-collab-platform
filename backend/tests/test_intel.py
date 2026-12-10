@@ -133,3 +133,70 @@ def test_retry_is_versioned_and_old_worker_cannot_overwrite_new_attempt(
     result = client.get(path, headers=h).json()
     assert result["status"] == "running"
     assert result["findings"] == []
+
+
+def test_reconcile_interrupted_worker_and_bound_recovery(
+    client, alice, workspace_id, session_factory, monkeypatch
+):
+    from datetime import timedelta
+
+    import pytest
+    from sqlalchemy import update
+
+    from app.ai_provider import Demo
+    from app.intel_models import Review, now
+
+    monkeypatch.setattr(intel, "SessionLocal", session_factory)
+    monkeypatch.setenv("AI_PROVIDER", "demo")
+    monkeypatch.setenv("INTEL_JOB_MODE", "celery")
+    published = []
+    monkeypatch.setattr(
+        intel.process_review,
+        "apply_async",
+        lambda **kwargs: published.append(kwargs["args"][0]),
+    )
+    base = f"/api/v1/workspaces/{workspace_id}/intel/reviews"
+    response = client.post(
+        base,
+        headers=alice["headers"],
+        json={"language": "python", "code": "pass", "submission_key": str(uuid4())},
+    )
+    identifier = response.json()["id"]
+    original = Demo.review
+
+    def terminate(*args):
+        raise SystemExit("simulated worker exit")
+
+    monkeypatch.setattr(Demo, "review", terminate)
+    with pytest.raises(SystemExit):
+        intel.process_review.run(identifier)
+    with session_factory.begin() as db:
+        row = db.get(Review, identifier)
+        assert row.status == "running"
+        row.updated_at = now() - timedelta(minutes=4)
+    monkeypatch.setattr(Demo, "review", original)
+    assert intel.reconcile_reviews.run() == {"recovered": 1, "failed": 0}
+    assert published == [identifier, identifier]
+    assert intel.reconcile_reviews.run() == {"recovered": 0, "failed": 0}
+    intel.process_review.run(identifier)
+    assert (
+        client.get(base + "/" + identifier, headers=alice["headers"]).json()["status"]
+        == "completed"
+    )
+    # A permanently interrupted attempt eventually stops automatic retries.
+    with session_factory.begin() as db:
+        db.execute(
+            update(Review)
+            .where(Review.id == identifier)
+            .values(
+                status="running",
+                recovery_count=3,
+                updated_at=now() - timedelta(minutes=4),
+            )
+        )
+    assert intel.reconcile_reviews.run() == {"recovered": 0, "failed": 1}
+    assert (
+        client.get(base + "/" + identifier, headers=alice["headers"]).json()["status"]
+        == "failed"
+    )
+

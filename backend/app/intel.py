@@ -41,6 +41,9 @@ celery_app.conf.update(
     broker_connection_timeout=4,
     task_publish_retry=False,
     worker_prefetch_multiplier=1,
+    beat_schedule={
+        "recover-reviews": {"task": "devcollab.reconcile_reviews", "schedule": 60.0}
+    },
 )
 
 DB = Annotated[Session, Depends(get_db)]
@@ -315,6 +318,57 @@ def schedule_review(row: Review, tasks: BackgroundTasks, db: Session) -> None:
         db.commit()
 
 
+@celery_app.task(name="devcollab.reconcile_reviews")
+def reconcile_reviews():
+    """Recover a bounded batch. Version fencing makes old results ineligible."""
+    recovered = failed = 0
+    with SessionLocal() as db:
+        candidates = list(
+            db.scalars(
+                select(Review)
+                .where(
+                    Review.status.in_(["queued", "running"]),
+                    Review.updated_at < now() - timedelta(minutes=3),
+                )
+                .order_by(Review.updated_at, Review.id)
+                .limit(100)
+            )
+        )
+        for row in candidates:
+            exhausted = row.recovery_count >= 3
+            status = "failed" if exhausted else "queued"
+            changed = db.execute(
+                update(Review)
+                .where(
+                    Review.id == row.id,
+                    Review.version == row.version,
+                    Review.status.in_(["queued", "running"]),
+                )
+                .values(
+                    status=status,
+                    version=Review.version + 1,
+                    recovery_count=Review.recovery_count + 1,
+                    error="Recovery limit reached. Retry explicitly."
+                    if exhausted
+                    else None,
+                )
+            )
+            db.commit()
+            if not changed.rowcount:
+                continue
+            if exhausted:
+                failed += 1
+                continue
+            try:
+                process_review.apply_async(args=[row.id], retry=False)
+                recovered += 1
+            except OperationalError:
+                # The durable queued row remains discoverable after the next timeout.
+                # Never acknowledge completion merely because publication was attempted.
+                continue
+    return {"recovered": recovered, "failed": failed}
+
+
 class RetryReview(Input):
     version: int = Field(ge=1)
     allow_external: bool = False
@@ -345,6 +399,7 @@ def retry_review(
             "error": None,
             "findings": [],
             "provider": service.name,
+            "recovery_count": 0,
         },
     )
     schedule_review(row, tasks, db)

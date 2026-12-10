@@ -72,6 +72,13 @@ services:
     depends_on:
       migrate: {condition: service_completed_successfully}
       rabbitmq: {condition: service_healthy}
+  scheduler:
+    image: devcollab-api:local
+    command: ["celery", "-A", "app.intel:celery_app", "beat", "--schedule=/tmp/celerybeat", "--loglevel=INFO"]
+    environment: *app-env
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      rabbitmq: {condition: service_healthy}
   frontend:
     build: ./frontend
     ports: ["127.0.0.1:${WEB_PORT:-8080}:8080"]

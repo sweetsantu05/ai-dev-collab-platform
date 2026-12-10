@@ -47,6 +47,7 @@ class Review(Base):
         DateTime(timezone=True), default=now, onupdate=now
     )
     version: Mapped[int] = mapped_column(Integer, default=1)
+    recovery_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class SourceChunk(Base):

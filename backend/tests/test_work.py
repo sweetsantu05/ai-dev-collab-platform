@@ -62,3 +62,38 @@ def test_project_issue_lifecycle(client, alice, workspace_id):
     assert client.patch(
         route, headers=oh, json={"version": 2, "status": "done"}
     ).status_code in {403, 404}
+
+
+def test_sprint_completion_returns_incomplete_issues_to_backlog(
+    client, alice, workspace_id
+):
+    h = alice["headers"]
+    base = f"/api/v1/workspaces/{workspace_id}/projects"
+    p = client.post(base, headers=h, json={"name": "Sprint lab", "key": "SP"}).json()
+    path = base + "/" + p["id"]
+    sprint = client.post(
+        path + "/sprints",
+        headers=h,
+        json={
+            "name": "Iteration",
+            "start_date": "2026-12-01",
+            "end_date": "2026-12-15",
+        },
+    ).json()
+    route = path + "/sprints/" + sprint["id"]
+    issue = client.post(
+        path + "/issues",
+        headers=h,
+        json={"title": "Unfinished", "status": "todo", "sprint_id": sprint["id"]},
+    ).json()
+    assert client.patch(route, headers=h, json={"status": "active"}).status_code == 200
+    assert (
+        client.patch(route, headers=h, json={"status": "completed"}).status_code == 200
+    )
+    assert (
+        client.patch(route, headers=h, json={"status": "completed"}).status_code == 409
+    )
+    final = client.get(path + "/issues/" + issue["id"], headers=h).json()
+    assert final["status"] == "backlog"
+    assert final["sprint_id"] is None
+    assert final["version"] == issue["version"] + 1

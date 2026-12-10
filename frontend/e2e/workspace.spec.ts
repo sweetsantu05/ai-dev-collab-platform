@@ -18,7 +18,7 @@ test('register, plan a project and persist a board move across reload', async ({
   await page.getByRole('link',{ name:/Release engineering/ }).click();
   await page.getByRole('button',{ name:'New issue' }).click();
   await page.getByLabel('Issue title').fill('Verify the rollout');
-  await page.getByLabel('Assignee',{exact:true}).selectOption({label:'Browser engineer'});
+  await page.locator('select[name=assignee]').selectOption({label:'Browser engineer'});
   await page.getByRole('button',{ name:'Create issue' }).click();
   const move = page.getByLabel('Move REL-1');
   await move.selectOption('in_progress');

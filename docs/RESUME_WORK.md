@@ -8,3 +8,5 @@ Latest verified capabilities: registration, refresh rotation/replay rejection, l
 Next acceptance gate: finish browser project workflow and add frontend unit tests, then test sprint completion and AI jobs against PostgreSQL/RabbitMQ. Persistent recovered collaboration and intelligence code needs broader tests. Docker and CI definitions require runtime verification. No external AI calls have been made.
 
 Inspect git status and history first. Preserve existing changes. Use SPEC.md §55 priority order and docs/FEATURE_MATRIX.md. Do not reinitialize.
+
+Subsequent verification: browser E2E now passes, as does frontend form retry test and backend sprint regression. Next implement and verify AI job lifecycle with an isolated session factory before enabling real broker validation.

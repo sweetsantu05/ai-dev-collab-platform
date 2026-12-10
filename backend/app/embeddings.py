@@ -1,6 +1,7 @@
 """Explicit embedding providers. The hash provider is for deterministic testing only."""
 
 import hashlib
+import json
 import math
 import os
 import re
@@ -74,14 +75,26 @@ def embed(texts: list[str], allow_external: bool = False) -> list[list[float]]:
     if not key:
         raise HTTPException(503, "Embedding credentials are missing")
     try:
-        response = httpx.post(
+        # Bound bytes before JSON decoding so an upstream cannot exhaust API memory.
+        with httpx.stream(
+            "POST",
             "https://api.openai.com/v1/embeddings",
             headers={"Authorization": "Bearer " + key},
             timeout=20,
             json={"model": model, "input": texts, "dimensions": DIMENSIONS},
-        )
-        response.raise_for_status()
-        data = response.json()["data"]
+        ) as response:
+            response.raise_for_status()
+            payload = bytearray()
+            for chunk in response.iter_bytes():
+                payload.extend(chunk)
+                if len(payload) > 1_000_000:
+                    raise ValueError("Embedding response exceeds size limit")
+        data = json.loads(payload)["data"]
+        if not isinstance(data, list) or any(
+            not isinstance(row, dict) or type(row.get("index")) is not int
+            for row in data
+        ):
+            raise ValueError("Invalid embedding response")
         data.sort(key=lambda row: row["index"])
         vectors = [row["embedding"] for row in data]
         if len(vectors) != len(texts) or [row["index"] for row in data] != list(
@@ -89,9 +102,10 @@ def embed(texts: list[str], allow_external: bool = False) -> list[list[float]]:
         ):
             raise ValueError("Incomplete response")
         if any(
-            len(vector) != DIMENSIONS
+            not isinstance(vector, list)
+            or len(vector) != DIMENSIONS
             or any(
-                not isinstance(value, (int, float)) or not math.isfinite(value)
+                type(value) not in (int, float) or not math.isfinite(value)
                 for value in vector
             )
             for vector in vectors

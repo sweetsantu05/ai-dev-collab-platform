@@ -7,7 +7,7 @@ import os
 import secrets
 import time
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 from uuid import uuid4
 
 import jwt
@@ -25,6 +25,7 @@ from sqlalchemy import (
     select,
     update,
 )
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
@@ -136,6 +137,8 @@ def throttle(request: Request, db: Session, action: str, limit: int) -> None:
         .returning(RateBucket.attempts)
     )
     db.commit()
+    if count is None:
+        raise HTTPException(503, "Rate limiting temporarily unavailable")
     if count > limit:
         raise HTTPException(
             429, "Too many requests", headers={"Retry-After": str(300 - now() % 300)}
@@ -225,7 +228,10 @@ def current_user(
 ) -> User:
     if not credentials:
         raise HTTPException(401, "Sign in required")
-    return db.get(User, authenticated(db, credentials.credentials).user_id)
+    user = db.get(User, authenticated(db, credentials.credentials).user_id)
+    if user is None:
+        raise HTTPException(401, "Invalid session")
+    return user
 
 
 def require_member(
@@ -328,14 +334,14 @@ def refresh(request: Request, response: Response, db: Session = Depends(get_db))
         .where(LoginSession.id == token.session_id)
         .with_for_update()
     )
-    if session.revoked or session.expires <= now():
+    if session is None or session.revoked or session.expires <= now():
         raise HTTPException(401, "Invalid session")
     changed = db.execute(
         update(RefreshToken)
         .where(RefreshToken.token_hash == key, RefreshToken.used.is_(False))
         .values(used=True)
     )
-    if changed.rowcount != 1:
+    if cast(CursorResult, changed).rowcount != 1:
         session.revoked = True
         db.commit()
         raise HTTPException(401, "Invalid session")
@@ -513,6 +519,8 @@ def edit_space(
 ):
     member = require_manager(workspace_id, db, user)
     ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        raise HTTPException(404, "Workspace not found")
     ws.name = data.name.strip()
     db.commit()
     return {"id": ws.id, "name": ws.name, "role": member.role}
@@ -524,7 +532,10 @@ def archive_space(
 ):
     if require_member(workspace_id, db, user).role != "owner":
         raise HTTPException(403, "Owner permission required")
-    db.get(Workspace, workspace_id).archived = True
+    ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        raise HTTPException(404, "Workspace not found")
+    ws.archived = True
     db.commit()
 
 
@@ -620,7 +631,8 @@ def accept(
         )
         .with_for_update()
     )
-    if not inv or db.get(Workspace, inv.workspace_id).archived:
+    workspace = db.get(Workspace, inv.workspace_id) if inv else None
+    if not inv or workspace is None or workspace.archived:
         raise HTTPException(404, "Invitation not found")
     member = db.get(Membership, (inv.workspace_id, user.id))
     if not member:

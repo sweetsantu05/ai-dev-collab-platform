@@ -175,7 +175,7 @@ def retrieve(db: Session, workspace_id: str, query: str, k: int = 5) -> list[dic
         .order_by(SourceChunk.path, SourceChunk.first_line, SourceChunk.id)
         .limit(120)
     )
-    candidates = []
+    candidates: list[dict] = []
     for doc in docs:
         candidates.append(
             {

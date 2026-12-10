@@ -8,9 +8,12 @@ from sqlalchemy.orm import Session
 
 from . import auth, collab, github_routes, intel, tools, work
 from .db import get_db, settings
+from .http_security import BodyLimitMiddleware, install_errors
 from .observability import install_observability
 
 app = FastAPI(title="DevCollab AI", version="0.1.0")
+app.add_middleware(BodyLimitMiddleware)
+install_errors(app)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings().frontend_origin],

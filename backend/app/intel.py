@@ -2,7 +2,7 @@
 
 import os
 from datetime import timedelta
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 from uuid import UUID
 
 from celery import Celery
@@ -10,6 +10,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from kombu.exceptions import OperationalError
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -156,7 +157,7 @@ def close_job(db: Session, review: Review, status: str, error=None, findings=Non
             version=Review.version + 1,
         )
     )
-    if result.rowcount:
+    if cast(CursorResult, result).rowcount:
         record_activity(
             db,
             review.workspace_id,
@@ -178,7 +179,7 @@ def process_review(review_id: str):
             .values(status="running", version=Review.version + 1)
         )
         db.commit()
-        if not claim.rowcount:
+        if not cast(CursorResult, claim).rowcount:
             return
         review = db.get(Review, review_id)
         if review is None:
@@ -361,7 +362,7 @@ def reconcile_reviews():
                 )
             )
             db.commit()
-            if not changed.rowcount:
+            if not cast(CursorResult, changed).rowcount:
                 continue
             if exhausted:
                 failed += 1
@@ -439,7 +440,7 @@ def cancel_review(workspace_id: str, review_id: str, db: DB, user: Actor):
         )
         .values(status="cancelled", version=Review.version + 1)
     )
-    if not res.rowcount:
+    if not cast(CursorResult, res).rowcount:
         raise HTTPException(409, "Job already finished")
     db.commit()
     return {"status": "cancelled"}
@@ -469,7 +470,7 @@ def guarded_update(db, model, row, version, values):
         )
         .values(**values, version=model.version + 1)
     )
-    if not res.rowcount:
+    if not cast(CursorResult, res).rowcount:
         raise HTTPException(409, "Changed by another request. Reload and retry.")
     db.commit()
     db.refresh(row)

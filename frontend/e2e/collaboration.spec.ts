@@ -1,11 +1,13 @@
 import {test,expect} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {readdir,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 
 test('two authorized browsers exchange persistent messages and notification state',async({browser,baseURL})=>{
  const mail=process.env.TEST_MAIL_CAPTURE_DIR;
- test.skip(!mail,'Requires the isolated development mail capture service');
+ const dockerMail=process.env.TEST_MAIL_CAPTURE_DOCKER==='1';
+ test.skip(!mail&&!dockerMail,'Requires isolated development mail capture');
  const owner=await browser.newContext({baseURL});
  const recipient=await browser.newContext({baseURL});
  try {
@@ -17,11 +19,16 @@ test('two authorized browsers exchange persistent messages and notification stat
   const root='/api/v1/workspaces/'+workspace.id;
   const invitation=await (await owner.request.post(root+'/invitations',{headers:ah,data:{email,role:'developer'}})).json();
   // Read only this synthetic account's local mail. Never print the one-time token.
-  const files=await readdir(mail!);
   let token='';
-  for(const file of files){
-   const entry=JSON.parse(await readFile(join(mail!,file),'utf8'));
-   if(entry.to===email&&entry.purpose==='verify')token=entry.token;
+  if(mail){
+   for(const file of await readdir(mail)){
+    if(!file.endsWith('.json'))continue;
+    const entry=JSON.parse(await readFile(join(mail,file),'utf8'));
+    if(entry.to===email&&entry.purpose==='verify')token=entry.token;
+   }
+  }else{
+   const reader="import os,sys,json;from pathlib import Path;entries=[json.loads(p.read_text()) for p in Path(os.environ['MAIL_CAPTURE_DIR']).glob('*.json')];print(next(e['token'] for e in entries if e['to']==sys.argv[1] and e['purpose']=='verify'))";
+   token=execFileSync('docker',['compose','--project-name',process.env.TEST_COMPOSE_PROJECT??'devcollab','exec','-T','backend','python','-c',reader,email],{encoding:'utf8'}).trim();
   }
   expect(token).toBeTruthy();
   expect((await recipient.request.post('/api/v1/auth/verify',{data:{token}})).status()).toBe(204);

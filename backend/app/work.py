@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import case, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from . import work_schemas as s
 from .auth import Membership, User, current_user, require_member
@@ -223,7 +224,8 @@ def persist_issue(
         .values(next_number=Project.next_number + 1)
         .returning(Project.next_number)
     )
-    assert number is not None
+    if number is None:
+        raise HTTPException(409, "Project changed; reload before creating an issue")
     issue = Issue(
         **fields,
         project_id=project.id,
@@ -286,7 +288,7 @@ def list_issues(
             query = query.where(
                 select(1).select_from(items).where(items.c.value == label).exists()
             )
-    ordering = {
+    ordering: dict[str, ColumnElement] = {
         "position": Issue.position.asc(),
         "updated": Issue.updated_at.desc(),
         "due": Issue.due_date.asc().nulls_last(),

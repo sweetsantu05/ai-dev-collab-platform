@@ -1,13 +1,13 @@
 """Workspace discussion and inbox API. Domain writes and notices share one transaction."""
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select, update
+from sqlalchemy import Select, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -190,14 +190,14 @@ def send(workspace_id: str, channel_id: str, data: NewMessage, db: DB, user: Vie
     if existing:
         return message_view(existing, user.name, user, member.role)
     since = datetime.now(UTC) - timedelta(minutes=1)
-    if (
-        db.scalar(
-            select(func.count(Message.id)).where(
-                Message.author_id == user.id, Message.created_at >= since
-            )
+    count = db.scalar(
+        select(func.count(Message.id)).where(
+            Message.author_id == user.id, Message.created_at >= since
         )
-        >= 30
-    ):
+    )
+    if count is None:
+        raise HTTPException(503, "Message limiting temporarily unavailable")
+    if count >= 30:
         raise HTTPException(429, "Message limit reached. Try again in one minute.")
     msg = Message(
         channel_id=channel_id,
@@ -345,7 +345,7 @@ def search(
     from .github_routes import Connection
     from .intel_models import Conversation, Knowledge, Review
 
-    queries = {
+    queries: dict[str, tuple[Select, Callable[[str, str], str]]] = {
         "projects": (
             select(Project.id, Project.name, Project.id).where(
                 Project.workspace_id == workspace_id,

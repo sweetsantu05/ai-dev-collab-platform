@@ -70,6 +70,28 @@
           "expr": "histogram_quantile(0.95, sum by (le) (rate(devcollab_http_request_seconds_bucket[5m])))"
         }
       ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Durable review jobs by status",
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "devcollab"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status) (devcollab_review_jobs)",
+          "legendFormat": "{{status}}"
+        }
+      ]
     }
   ]
 }

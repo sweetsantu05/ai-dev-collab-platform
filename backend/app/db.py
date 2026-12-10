@@ -43,7 +43,9 @@ class Base(DeclarativeBase):
     pass
 
 
-engine = create_engine(settings().database_url, pool_pre_ping=True)
+engine = create_engine(
+    settings().database_url, pool_pre_ping=True, hide_parameters=True
+)
 if engine.dialect.name == "sqlite":
 
     @event.listens_for(engine, "connect")
@@ -52,9 +54,10 @@ if engine.dialect.name == "sqlite":
 
 
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
+configured_jwt_secret = settings().jwt_secret
 jwt_key = (
-    settings().jwt_secret.get_secret_value()
-    if settings().jwt_secret
+    configured_jwt_secret.get_secret_value()
+    if configured_jwt_secret
     else secrets.token_urlsafe(48)
 )
 

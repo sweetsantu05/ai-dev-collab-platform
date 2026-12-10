@@ -1,11 +1,12 @@
 """An allowlisted, one-call tool boundary. Writes require a separate confirmed preview."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import JSON, ForeignKey, String, delete, select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from . import work, work_schemas
@@ -90,6 +91,7 @@ def invoke(workspace_id: str, body: Call, request: Request, db: DB, user: Actor)
             ToolPreview.expires <= now(),
         )
     )
+    result: dict
     if isinstance(body, SourceSearch):
         result = {"mode": "keyword", "sources": retrieve(db, workspace_id, body.query)}
     elif isinstance(body, ProjectLookup):
@@ -161,7 +163,7 @@ def confirm(
         .where(ToolPreview.id == preview.id, ToolPreview.version == 1)
         .values(version=2)
     )
-    if not claim.rowcount:
+    if not cast(CursorResult, claim).rowcount:
         db.refresh(preview)
         if preview.issue_id:
             return work.issue_for(db, project.id, preview.issue_id)

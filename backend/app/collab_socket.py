@@ -110,13 +110,15 @@ async def live(ws: WebSocket, workspace_id: str, channel_id: str):
             if now - window_start >= 10:
                 frames, window_start = 0, now
             frames += 1
-            kind = incoming.get("type")
+            incoming_kind = incoming.get("type")
             if (
                 frames > 12
                 or set(incoming) != {"type"}
-                or kind not in ("heartbeat", "typing")
+                or not isinstance(incoming_kind, str)
+                or incoming_kind not in ("heartbeat", "typing")
             ):
                 raise ValueError("Unexpected control frame")
+            kind = incoming_kind
             if kind == "heartbeat":
                 last_heartbeat = now
         await ws.close(code=1001)

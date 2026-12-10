@@ -18,6 +18,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .auth import User, current_user, require_member
 from .db import Base, get_db
+from .embeddings import configuration, embed_repository, vector_search
 from .retrieval import eligible_path, index_snapshot, remove_snapshot
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/github", tags=["GitHub"])
@@ -313,7 +314,7 @@ def index_repository(
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     row.snapshot = {
-        **row.snapshot,
+        **{key:value for key,value in row.snapshot.items() if not key.startswith("embedded_")},
         "indexed_commit": commit,
         "indexed_branch": body.branch,
         "indexed_chunks": count,
@@ -321,6 +322,62 @@ def index_repository(
     }
     db.commit()
     return present(row)
+
+
+@router.get("/embedding-capabilities")
+def embedding_capabilities(
+    workspace_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(current_user)],
+):
+    require_member(workspace_id, db, user)
+    provider, model = configuration()
+    return {
+        "provider": provider,
+        "model": model,
+        "dimensions": 64,
+        "database_supported": db.get_bind().dialect.name == "postgresql",
+    }
+
+
+class EmbeddingInput(BaseModel):
+    allow_external: bool = False
+
+
+@router.post("/{cid}/embeddings")
+def embed_sources(
+    workspace_id: str,
+    cid: str,
+    body: EmbeddingInput,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(current_user)],
+):
+    require_member(workspace_id, db, user, write=True)
+    row = connection(db, workspace_id, cid, lock=True)
+    result = embed_repository(db, workspace_id, row.id, body.allow_external)
+    row.snapshot = {
+        **row.snapshot,
+        "embedded_provider": result["provider"],
+        "embedded_model": result["model"],
+        "embedded_chunks": result["chunks"],
+    }
+    db.commit()
+    return result
+
+
+class VectorQuery(EmbeddingInput):
+    query: str = Field(min_length=1, max_length=2000)
+
+
+@router.post("/vector-search")
+def search_vectors(
+    workspace_id: str,
+    body: VectorQuery,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(current_user)],
+):
+    require_member(workspace_id, db, user)
+    return vector_search(db, workspace_id, body.query, body.allow_external)
 
 
 @router.delete("/{cid}", status_code=204)

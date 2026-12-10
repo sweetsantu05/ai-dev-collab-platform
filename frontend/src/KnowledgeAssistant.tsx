@@ -27,6 +27,7 @@ interface Source {
   commit?: string;
 }
 interface Message {
+  retrieval_mode?: string;
   question: string;
   answer: string;
   provider: string;
@@ -62,11 +63,13 @@ export function KnowledgeAssistant({ path, token }: Props) {
   const provider = useQuery({
     queryKey: [path, token, "capabilities"],
     queryFn: () =>
-      request<{ provider: string; retrieval: string; model: string }>(
-        path + "/capabilities",
-        {},
-        token,
-      ),
+      request<{
+        provider: string;
+        retrieval: string;
+        model: string;
+        vector_supported: boolean;
+        embedding_provider: string;
+      }>(path + "/capabilities", {}, token),
   });
   return (
     <section>
@@ -100,7 +103,11 @@ export function KnowledgeAssistant({ path, token }: Props) {
         </button>
       </nav>
       {tab === "assistant" ? (
-        <Assistant key={path + token} {...{ path, token }} />
+        <Assistant
+          key={path + token}
+          {...{ path, token }}
+          vectorAvailable={provider.data?.vector_supported}
+        />
       ) : (
         <Knowledge key={path + token} {...{ path, token }} />
       )}
@@ -108,7 +115,11 @@ export function KnowledgeAssistant({ path, token }: Props) {
   );
 }
 
-function Assistant({ path, token }: Props) {
+function Assistant({
+  path,
+  token,
+  vectorAvailable = false,
+}: Props & { vectorAvailable?: boolean }) {
   const cache = useQueryClient(),
     [selected, setSelected] = useState("");
   const key = [path, token, "conversations"];
@@ -134,6 +145,7 @@ function Assistant({ path, token }: Props) {
         json("POST", {
           question: field(data, "question"),
           conversation_id: selected || null,
+          retrieval_mode: field(data, "retrieval_mode"),
           allow_external: data.get("external") === "on",
         }),
         token,
@@ -195,6 +207,7 @@ function Assistant({ path, token }: Props) {
           <article key={index}>
             <h3>{message.question}</h3>
             <small>{message.provider} response</small>
+            <small>{message.retrieval_mode ?? "keyword"} retrieval</small>
             <SafeMarkdown body={message.answer} />
             <h4>Sources</h4>
             {message.sources.length === 0 ? (
@@ -228,6 +241,15 @@ function Assistant({ path, token }: Props) {
           await ask.mutateAsync(data);
         }}
       >
+        <label>
+          Retrieval mode
+          <select name="retrieval_mode" defaultValue="keyword">
+            <option value="keyword">Keyword sources</option>
+            <option value="vector" disabled={!vectorAvailable}>
+              Configured vectors (demo provider uses test vectors)
+            </option>
+          </select>
+        </label>
         <label>
           Question
           <textarea name="question" required maxLength={2000} />

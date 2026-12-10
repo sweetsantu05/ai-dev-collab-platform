@@ -93,6 +93,7 @@ class DocEdit(DocIn):
 
 
 class Ask(Input):
+    retrieval_mode: Literal["keyword", "vector"] = "keyword"
     question: Question
     conversation_id: UUID | None = None
     allow_external: bool = False
@@ -230,7 +231,13 @@ def expire_stalled(db, workspace_id):
 @router.get("/capabilities")
 def capabilities(workspace_id: str, db: DB, user: Actor):
     require_member(workspace_id, db, user)
+    from .embeddings import configuration
+
+    embedding_provider, _ = configuration()
     return {
+        "embedding_provider": embedding_provider,
+        "vector_supported": embedding_provider in {"demo", "openai"}
+        and db.get_bind().dialect.name == "postgresql",
         "provider": os.getenv("AI_PROVIDER", "demo"),
         "model": os.getenv("OPENAI_MODEL")
         if os.getenv("AI_PROVIDER") == "openai"
@@ -584,7 +591,15 @@ def ask(workspace_id: str, body: Ask, db: DB, user: Actor):
     messages = thread.messages if thread else []
     if len(messages) >= 40:
         raise HTTPException(422, "Conversation is full. Start a new one.")
-    sources = retrieve(db, workspace_id, body.question)
+    if body.retrieval_mode == "vector":
+        from .embeddings import vector_search
+
+        retrieval = vector_search(db, workspace_id, body.question, body.allow_external)
+        sources = retrieval["sources"]
+        retrieval_mode = retrieval["mode"]
+    else:
+        sources = retrieve(db, workspace_id, body.question)
+        retrieval_mode = "keyword"
     history = [
         {"question": m["question"][:500], "answer": m["answer"][:500]}
         for m in messages[-3:]
@@ -598,6 +613,7 @@ def ask(workspace_id: str, body: Ask, db: DB, user: Actor):
         raise HTTPException(503, str(exc)) from exc
     response = {
         "question": body.question,
+        "retrieval_mode": retrieval_mode,
         "answer": answer,
         "sources": sources,
         "provider": service.name,

@@ -78,7 +78,7 @@ class Demo:
         if not sources:
             return "I could not find supporting workspace material for this question. Add a knowledge document or index a connected repository."
         return (
-            "Demo keyword retrieval found these passages. Check the cited text before drawing a conclusion.\n\n"
+            "Demo retrieval found these passages. Check the cited text before drawing a conclusion.\n\n"
             + "\n\n".join(f"[{i}] {s['text'][:380]}" for i, s in enumerate(sources, 1))
         )
 

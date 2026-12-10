@@ -6,7 +6,12 @@ x-app-env: &app-env
   REDIS_URL: redis://redis:6379/0
   CELERY_BROKER_URL: amqp://devcollab:${BROKER_PASSWORD:?Run scripts/init_env.py}@rabbitmq:5672//
   INTEL_JOB_MODE: celery
-  AI_PROVIDER: demo
+  AI_PROVIDER: ${AI_PROVIDER:-demo}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  OPENAI_MODEL: ${OPENAI_MODEL:-}
+  EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-disabled}
+  EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+  EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
 
 services:
   postgres:

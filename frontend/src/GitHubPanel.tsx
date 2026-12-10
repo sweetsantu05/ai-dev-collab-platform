@@ -8,6 +8,9 @@ interface Repo {
   mode: "fixture" | "public";
   branch: string;
   description: string;
+  embedded_provider?: string;
+  embedded_model?: string;
+  embedded_chunks?: number;
   indexed_commit?: string;
   indexed_branch?: string;
   indexed_chunks?: number;
@@ -36,6 +39,17 @@ export function GitHubPanel({
   const [branches, setBranches] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
+  const [searchMode, setSearchMode] = useState("keyword");
+  const [consent, setConsent] = useState(false);
+  const embedding = useQuery({
+    queryKey: [...key, "embedding-capabilities"],
+    queryFn: () =>
+      request<{ provider: string; model: string; database_supported: boolean }>(
+        base + "/embedding-capabilities",
+        {},
+        accessToken,
+      ),
+  });
   const [selected, setSelected] = useState<{
     id: string;
     number: number;
@@ -69,7 +83,14 @@ export function GitHubPanel({
       ),
   });
   const sources = useQuery({
-    queryKey: [workspaceId, accessToken, "source-search", query],
+    queryKey: [
+      workspaceId,
+      accessToken,
+      "source-search",
+      query,
+      searchMode,
+      consent,
+    ],
     enabled: !!query,
     queryFn: ({ signal }) =>
       request<{
@@ -83,11 +104,15 @@ export function GitHubPanel({
           commit?: string;
         }[];
       }>(
-        "/workspaces/" +
-          workspaceId +
-          "/intel/search?q=" +
-          encodeURIComponent(query),
-        { signal },
+        searchMode === "vector"
+          ? base + "/vector-search"
+          : "/workspaces/" +
+              workspaceId +
+              "/intel/search?q=" +
+              encodeURIComponent(query),
+        searchMode === "vector"
+          ? { ...json("POST", { query, allow_external: consent }), signal }
+          : { signal },
         accessToken,
       ),
   });
@@ -201,6 +226,28 @@ export function GitHubPanel({
           >
             Disconnect
           </button>
+          <button
+            disabled={
+              change.isPending ||
+              !repo.indexed_commit ||
+              !embedding.data?.database_supported ||
+              embedding.data?.provider === "disabled"
+            }
+            onClick={() =>
+              change.mutate({
+                path: "/" + repo.id + "/embeddings",
+                options: json("POST", { allow_external: consent }),
+              })
+            }
+          >
+            Generate embeddings
+          </button>
+          {repo.embedded_model && (
+            <p>
+              Vectors: {repo.embedded_chunks} chunks · {repo.embedded_provider}{" "}
+              · {repo.embedded_model}
+            </p>
+          )}
           <details>
             <summary>Branches ({repo.branches.length})</summary>
             <ul>
@@ -246,6 +293,42 @@ export function GitHubPanel({
         </article>
       ))}
       <h2>Workspace code and knowledge search</h2>
+      <p>
+        Embedding provider: {embedding.data?.provider ?? "loading"} ·{" "}
+        {embedding.data?.model}
+      </p>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={consent}
+          onChange={(e) => setConsent(e.target.checked)}
+        />
+        Allow selected source and queries to be sent to the configured external
+        embedding provider
+      </label>
+      <label>
+        Search mode
+        <select
+          value={searchMode}
+          onChange={(e) => {
+            setSearchMode(e.target.value);
+            setQuery("");
+          }}
+        >
+          <option value="keyword">Keyword</option>
+          <option
+            value="vector"
+            disabled={
+              !embedding.data?.database_supported ||
+              embedding.data?.provider === "disabled"
+            }
+          >
+            {embedding.data?.provider === "demo"
+              ? "Deterministic test vectors"
+              : "Semantic vectors"}
+          </option>
+        </select>
+      </label>
       <form
         onSubmit={(e) => {
           e.preventDefault();

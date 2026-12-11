@@ -66,3 +66,48 @@ with httpx.Client(base_url=root, timeout=30) as client:
     print(
         "PASS: PostgreSQL concurrent submission/stream claims publish exactly one conversation message"
     )
+
+    # Input-thread FKs and two-phase cleanup close submit-versus-delete races.
+    from app.assistant import AssistantRequest
+    from app.db import SessionLocal
+
+    followup = {
+        "question": "Follow up on deployment",
+        "conversation_id": row["conversation_id"],
+        "submission_key": str(uuid4()),
+    }
+
+    def create_followup():
+        return httpx.post(root + path, headers=headers, json=followup, timeout=30)
+
+    def delete_thread():
+        return httpx.delete(
+            root + f"/workspaces/{wid}/intel/conversations/" + row["conversation_id"],
+            headers=headers,
+            timeout=30,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pending = pool.submit(create_followup)
+        deleted = pool.submit(delete_thread)
+        created = pending.result()
+        removed = deleted.result()
+    assert removed.status_code == 204
+    assert created.status_code in {201, 404, 409}, created.status_code
+    with SessionLocal() as db:
+        original = db.get(AssistantRequest, ids[0])
+        assert (
+            original.payload == {}
+            and original.partial == ""
+            and original.conversation_id is None
+        )
+        if created.status_code == 201:
+            child = db.get(AssistantRequest, created.json()["id"])
+            assert (
+                child.payload == {}
+                and child.partial == ""
+                and child.conversation_id is None
+            )
+    print(
+        "PASS: PostgreSQL conversation deletion clears request content, including concurrent submissions"
+    )

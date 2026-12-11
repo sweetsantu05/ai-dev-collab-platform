@@ -692,7 +692,15 @@ def conversation(workspace_id: str, thread_id: str, db: DB, user: Actor):
 @router.delete("/conversations/{thread_id}", status_code=204)
 def delete_conversation(workspace_id: str, thread_id: str, db: DB, user: Actor):
     require_member(workspace_id, db, user)
-    db.delete(thread_for(db, workspace_id, user, thread_id))
+    thread = thread_for(db, workspace_id, user, thread_id)
+    from .assistant import erase_for_conversation
+
+    erase_for_conversation(db, workspace_id, user.id, thread.id)
+    db.delete(thread)
+    db.flush()
+    # FK deletion may have waited for an in-flight submission to commit. Sweep
+    # again in this transaction so that newly visible request is erased too.
+    erase_for_conversation(db, workspace_id, user.id, thread.id)
     db.commit()
     return Response(status_code=204)
 

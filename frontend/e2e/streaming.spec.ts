@@ -48,6 +48,14 @@ test("assistant streams demo output, cancels and retries one durable request", a
     .getByRole("button", { name: "Cancel generation", exact: true })
     .click();
   await expect(generation).toContainText("cancelled");
+  // Recover the persisted request even when the browser has lost its saved ID.
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  await page.getByText("Saved generations", { exact: true }).click();
+  await page.getByRole("button", { name: /^Recover generation/ }).click();
+  await expect(generation).toContainText("cancelled");
+  await expect(generation.locator(".markdown")).not.toBeEmpty();
+
   await generation
     .getByRole("button", { name: "Retry stopped generation", exact: true })
     .click();
@@ -116,4 +124,74 @@ test("lost completion response reuses the request key without a second generatio
     })
   ).json();
   expect(thread.messages).toHaveLength(1);
+});
+
+test("request-data erasure stops generation and clears retained partial output", async ({
+  page,
+}) => {
+  const response = await page.request.post("/api/v1/auth/register", {
+    data: {
+      name: "Erasure engineer",
+      email: "erase-stream-" + randomUUID() + "@example.org",
+      password: randomUUID(),
+    },
+  });
+  expect(response.status()).toBe(201);
+  const account = await response.json(),
+    headers = { Authorization: "Bearer " + account.access_token };
+  const workspace = await (
+    await page.request.post("/api/v1/workspaces", {
+      headers,
+      data: { name: "Erasure lab" },
+    })
+  ).json();
+  const root = "/api/v1/workspaces/" + workspace.id;
+  for (let i = 0; i < 5; i++)
+    await page.request.post(root + "/intel/knowledge", {
+      headers,
+      data: {
+        title: "Retention " + i,
+        body: "Retention privacy cleanup uses private synthetic fixtures. ".repeat(
+          20,
+        ),
+      },
+    });
+  await page.goto("/intelligence");
+  await page
+    .getByLabel("Question", { exact: true })
+    .fill("Explain retention privacy cleanup");
+  const [created] = await Promise.all([
+    page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/assistant/requests") &&
+        r.request().method() === "POST",
+    ),
+    page.getByRole("button", { name: "Ask assistant", exact: true }).click(),
+  ]);
+  const row = await created.json();
+  const current = page.getByRole("region", { name: "Current generation" });
+  await expect(current.locator(".markdown")).not.toBeEmpty();
+  page.once("dialog", (dialog) => dialog.accept());
+  await current
+    .getByRole("button", { name: "Delete request data", exact: true })
+    .click();
+  await expect(
+    page.getByText(
+      "Request data removed. Completed answers remain in conversation history.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  const stored = await (
+    await page.request.get(root + "/assistant/requests/" + row.id, { headers })
+  ).json();
+  expect(stored.content_removed).toBe(true);
+  expect(stored.partial).toBe("");
+  expect(
+    (
+      await page.request.post(
+        root + "/assistant/requests/" + row.id + "/retry",
+        { headers, data: { attempt: stored.attempt } },
+      )
+    ).status(),
+  ).toBe(410);
 });

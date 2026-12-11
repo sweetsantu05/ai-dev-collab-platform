@@ -10,6 +10,7 @@ afterEach(()=>{cleanup();vi.clearAllMocks()});
 test('failed review can retry and transitions to a cancellable queued job',async()=>{
  let status='failed';
  vi.mocked(request).mockImplementation(async(path,options)=>{
+  if(path.includes('/assistant/requests'))return [] as never;
   if(path.endsWith('/projects'))return [] as never;
   if(path.endsWith('/tools'))return {can_draft:true} as never;
   if(path.endsWith('/conversations'))return [] as never;

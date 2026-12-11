@@ -9,6 +9,7 @@ DevCollab is a developer collaboration application with project/issue/sprint pla
 - Accounts, Argon2 passwords, rotating refresh cookies, revocable sessions, profile/password controls and development recovery capture.
 - Tenant-scoped workspaces, roles, invitations and ownership; projects, versioned issues, comments, dependencies, sprints, filtered pagination and persistent board ordering with optimistic rollback.
 - Authorized WebSockets, temporary presence/typing, persisted messages, notifications/preferences/read state and activity history.
+- Durable streaming assistant requests with idempotent keys, cancellation/recovery, explicit request-data cleanup and source references.
 - Durable demo AI review with findings, cancellation/retry and bounded Celery reconciliation; knowledge CRUD/project links/revision history and private conversations with source citations.
 - Synthetic and bounded approved GitHub snapshots, keyword search, configurable pgvector retrieval and safe configured-token/webhook integration.
 - Expiring private tool previews with explicit atomic issue confirmation; grouped command palette, theme and responsive navigation.
@@ -56,6 +57,6 @@ Captured from the running application with synthetic data:
 
 No production deployment is claimed. Read [production preparation](docs/deployment/PRODUCTION_DEPLOYMENT.md), [backup/recovery](docs/deployment/BACKUP_AND_RECOVERY.md), [threat model](docs/security/THREAT_MODEL.md), [permission matrix](docs/security/PERMISSION_MATRIX.md) and [security review](docs/security/SECURITY_REVIEW.md). Report vulnerabilities privately to the repository owner through GitHub private reporting if available; do not post credentials or exploit details publicly.
 
-Known gaps include OAuth/live private GitHub acceptance, real mail, large asynchronous/incremental indexing, assistant streaming/idempotent retry, autonomous model tool selection, advanced analytics and complete load/accessibility/security acceptance. Managed Cloud Grafana datasource queries currently receive upstream403; scrape/config/provisioning checks pass separately. A local logical backup restore rehearsal does not certify production off-host/PITR recovery.
+Known gaps include OAuth/live private GitHub acceptance, real mail, large asynchronous/incremental indexing, autonomous model tool selection, advanced analytics and complete load/accessibility/security acceptance. Managed Cloud Grafana datasource queries currently receive upstream403; scrape/config/provisioning checks pass separately. A local logical backup restore rehearsal does not certify production off-host/PITR recovery.
 
 Start the [learning handbook](docs/learning/00_START_HERE.md), [interview practice](docs/interview/00_PROJECT_PITCH.md) and [demo walkthrough](docs/DEMO_WALKTHROUGH.md). Contributions should use a development branch, preserve tenant checks/transaction boundaries, include behavioral negative tests, update the matrix/progress and use synthetic providers. Explain AI assistance honestly and never claim unverified production outcomes.

@@ -22,7 +22,9 @@ Then read `tools.py:confirm`. It checks preview author/workspace/expiry and curr
 
 ## A grounded answer
 
-`KnowledgeAssistant` sends question/retrieval mode/consent. `intel.ask` verifies tenant/write role and conversation ownership, bounds history, retrieves scoped sources and checks provider consent/secret filtering. Demo quotes passages; configured OpenAI returns bounded untrusted text. Sources and answer append with optimistic conversation versioning. Reload reads persisted JSON history. Current assistant retry idempotency and streaming are missing; do not describe guarded conversation updates as deduplicated paid requests.
+`KnowledgeAssistant` creates a private `AssistantRequest` in `assistant.submit`, then consumes `assistant.stream`. The unique scoped key and payload fingerprint identify one intention. `generate` retrieves authorized sources and streams actual provider deltas (or explicitly labeled demo chunks), saving partial output with short transactions. Final completion uses an attempt/status fence and commits one conversation append with request completion. Cancellation and retry invalidate older attempts. Recovery checks the durable record when HTTP delivery was lost. Conversation deletion clears related request input/partials and retains an identity tombstone; retries cannot recreate erased work.
+
+`intel.ask` remains a legacy nonstreaming route and has no request-key contract. Do not describe its optimistic conversation update as deduplicated provider billing. The modern streaming interface prevents duplicate successful key consumption; an explicit new attempt may make another provider call after failure.
 
 ## A live channel
 

@@ -171,9 +171,38 @@ function Assistant({
     attempt: number;
     status: string;
     partial: string;
+    question?: string | null;
+    retrieval_mode?: string | null;
     conversation_id?: string | null;
   } | null>(null);
   const [partial, setPartial] = useState("");
+  const [erased, setErased] = useState(false);
+  const [retryConsent, setRetryConsent] = useState(false);
+  const [generationOffset, setGenerationOffset] = useState(0);
+  const [historyError, setHistoryError] = useState<unknown>(null);
+  const savedGenerations = useQuery({
+    queryKey: [path, token, "saved-generations", generationOffset],
+    queryFn: () =>
+      request<{ id: string; status: string; content_removed: boolean }[]>(
+        requestPath + "?offset=" + generationOffset,
+        {},
+        token,
+      ),
+  });
+  async function selectGeneration(id: string) {
+    const row = await request<NonNullable<typeof generation>>(
+      requestPath + "/" + id,
+      {},
+      token,
+    );
+    setGeneration(row);
+    setPartial(row.partial);
+    setRetryConsent(false);
+    setHistoryError(null);
+    setErased(false);
+    sessionStorage.setItem(storageKey, id);
+  }
+
   const [streamProvider, setStreamProvider] = useState("");
   const controller = useRef<AbortController | null>(null);
   const submission = useRef<{ signature: string; key: string } | null>(null);
@@ -188,15 +217,19 @@ function Assistant({
         .catch(() => sessionStorage.removeItem(storageKey));
     return () => controller.current?.abort();
   }, [requestPath, token, storageKey]);
-  async function consume(row: NonNullable<typeof generation>) {
+  async function consume(
+    row: NonNullable<typeof generation>,
+    allowExternal = false,
+  ) {
     setGeneration(row);
+    setErased(false);
     setPartial(row.partial);
     sessionStorage.setItem(storageKey, row.id);
     const abort = new AbortController();
     controller.current = abort;
     const response = await streamRequest(
       requestPath + "/" + row.id + "/stream",
-      { attempt: row.attempt },
+      { attempt: row.attempt, allow_external: allowExternal },
       token,
       abort.signal,
     );
@@ -229,6 +262,9 @@ function Assistant({
             submission.current = null;
             sessionStorage.removeItem(storageKey);
             await cache.invalidateQueries({ queryKey: key });
+            await cache.invalidateQueries({
+              queryKey: [path, token, "saved-generations"],
+            });
           }
         }
       }
@@ -260,6 +296,9 @@ function Assistant({
         }),
         token,
       );
+      await cache.invalidateQueries({
+        queryKey: [path, token, "saved-generations"],
+      });
       if (row.status === "completed") {
         if (!row.conversation_id) throw new Error("Conversation was deleted");
         setGeneration(null);
@@ -276,7 +315,7 @@ function Assistant({
         setPartial(row.partial);
         throw new Error("Recover or explicitly retry the existing generation");
       }
-      await consume(row);
+      await consume(row, payload.allow_external);
     },
   });
   const recover = useMutation({
@@ -302,11 +341,11 @@ function Assistant({
       if (retry) {
         const next = await request<NonNullable<typeof generation>>(
           requestPath + "/" + row.id + "/retry",
-          json("POST", { attempt: row.attempt }),
+          json("POST", { attempt: row.attempt, allow_external: retryConsent }),
           token,
         );
-        await consume(next);
-      } else if (row.status === "queued") await consume(row);
+        await consume(next, retryConsent);
+      } else if (row.status === "queued") await consume(row, retryConsent);
     },
   });
   async function cancelGeneration() {
@@ -318,7 +357,27 @@ function Assistant({
     );
     setGeneration(row);
     controller.current?.abort();
+    await cache.invalidateQueries({
+      queryKey: [path, token, "saved-generations"],
+    });
   }
+  const erase = useMutation({
+    mutationFn: async () => {
+      if (generation)
+        await request(requestPath + "/" + generation.id, json("DELETE"), token);
+    },
+    onSuccess: () => {
+      controller.current?.abort();
+      setGeneration(null);
+      setPartial("");
+      submission.current = null;
+      sessionStorage.removeItem(storageKey);
+      setErased(true);
+      void cache.invalidateQueries({
+        queryKey: [path, token, "saved-generations"],
+      });
+    },
+  });
   const remove = useMutation({
     mutationFn: () =>
       request(path + "/conversations/" + selected, json("DELETE"), token),
@@ -332,6 +391,54 @@ function Assistant({
   return (
     <div className="panel">
       <h3>Conversations</h3>
+      {historyError != null && <ErrorNotice error={historyError} />}
+      <details>
+        <summary>Saved generations</summary>
+        {savedGenerations.isPending ? (
+          <Loading />
+        ) : savedGenerations.error ? (
+          <ErrorNotice
+            error={savedGenerations.error}
+            retry={savedGenerations.refetch}
+          />
+        ) : (
+          <ul>
+            {savedGenerations.data.map((row) => (
+              <li key={row.id}>
+                <button
+                  disabled={
+                    ask.isPending || recover.isPending || erase.isPending
+                  }
+                  onClick={() =>
+                    void selectGeneration(row.id).catch(setHistoryError)
+                  }
+                >
+                  Recover generation {row.id.slice(0, 8)} · {row.status}
+                  {row.content_removed ? " · data removed" : ""}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <button
+          disabled={generationOffset === 0 || savedGenerations.isFetching}
+          onClick={() =>
+            setGenerationOffset(Math.max(0, generationOffset - 30))
+          }
+        >
+          Newer generations
+        </button>
+        <button
+          disabled={
+            (savedGenerations.data?.length ?? 0) < 30 ||
+            savedGenerations.isFetching
+          }
+          onClick={() => setGenerationOffset(generationOffset + 30)}
+        >
+          Older generations
+        </button>
+      </details>
+
       {(ask.isPending || recover.isPending) && (
         <p role="status">
           Generating {streamProvider || "assistant"} response…
@@ -339,10 +446,23 @@ function Assistant({
       )}
       {generation && (
         <section aria-label="Current generation">
+          {generation.question && <h4>{generation.question}</h4>}
+          {generation.retrieval_mode && (
+            <small>{generation.retrieval_mode} retrieval</small>
+          )}
           <p>
             {generation.status} · attempt {generation.attempt}
           </p>
           <SafeMarkdown body={partial} />
+          <label>
+            <input
+              type="checkbox"
+              checked={retryConsent}
+              onChange={(event) => setRetryConsent(event.target.checked)}
+            />
+            Allow configured external AI processing when recovering or retrying
+            this request
+          </label>
           <button
             onClick={() =>
               void cancelGeneration().catch(() => recover.mutate(false))
@@ -363,6 +483,19 @@ function Assistant({
             Retry stopped generation
           </button>
           <button
+            disabled={erase.isPending}
+            onClick={() => {
+              if (
+                window.confirm(
+                  "Remove saved request input and partial output? Completed answers remain in conversation history.",
+                )
+              )
+                erase.mutate();
+            }}
+          >
+            Delete request data
+          </button>
+          <button
             disabled={ask.isPending || recover.isPending}
             onClick={() => {
               setGeneration(null);
@@ -376,6 +509,13 @@ function Assistant({
         </section>
       )}
       {recover.error && <ErrorNotice error={recover.error} />}
+      {erase.error && <ErrorNotice error={erase.error} />}
+      {erased && !generation && (
+        <p role="status">
+          Request data removed. Completed answers remain in conversation
+          history.
+        </p>
+      )}
 
       <button
         disabled={ask.isPending || recover.isPending}
@@ -456,31 +596,33 @@ function Assistant({
           quotes matching workspace passages.
         </p>
       )}
-      <Form
-        submit="Ask assistant"
-        onSave={async (data) => {
-          await ask.mutateAsync(data);
-        }}
-      >
-        <label>
-          Retrieval mode
-          <select name="retrieval_mode" defaultValue="keyword">
-            <option value="keyword">Keyword sources</option>
-            <option value="vector" disabled={!vectorAvailable}>
-              Configured vectors (demo provider uses test vectors)
-            </option>
-          </select>
-        </label>
-        <label>
-          Question
-          <textarea name="question" required maxLength={2000} />
-        </label>
-        <label className="check">
-          <input name="external" type="checkbox" />
-          Allow this question, recent conversation and retrieved passages to be
-          sent to the configured external AI provider
-        </label>
-      </Form>
+      <fieldset disabled={recover.isPending || erase.isPending}>
+        <Form
+          submit="Ask assistant"
+          onSave={async (data) => {
+            await ask.mutateAsync(data);
+          }}
+        >
+          <label>
+            Retrieval mode
+            <select name="retrieval_mode" defaultValue="keyword">
+              <option value="keyword">Keyword sources</option>
+              <option value="vector" disabled={!vectorAvailable}>
+                Configured vectors (demo provider uses test vectors)
+              </option>
+            </select>
+          </label>
+          <label>
+            Question
+            <textarea name="question" required maxLength={2000} />
+          </label>
+          <label className="check">
+            <input name="external" type="checkbox" />
+            Allow this question, recent conversation and retrieved passages to
+            be sent to the configured external AI provider
+          </label>
+        </Form>
+      </fieldset>
       {ask.error && (
         <p>
           Recover the saved request after a network failure. Retrying a stopped

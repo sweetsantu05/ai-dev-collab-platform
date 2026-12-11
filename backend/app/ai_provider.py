@@ -198,6 +198,7 @@ class OpenAI:
             ],
         }
         total = 0
+        started = time.monotonic()
         with httpx.stream(
             "POST",
             "https://api.openai.com/v1/chat/completions",
@@ -208,6 +209,10 @@ class OpenAI:
             response.raise_for_status()
             buffer = b""
             for chunk in response.iter_bytes():
+                # Read timeouts alone reset on heartbeats. Bound total stream time
+                # as well, leaving the durable request recoverable after failure.
+                if time.monotonic() - started > 60:
+                    raise ProviderError("Streaming response exceeded time limit")
                 total += len(chunk)
                 if total > 200000:
                     raise ProviderError("Streaming response exceeded size limit")

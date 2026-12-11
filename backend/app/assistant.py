@@ -2,15 +2,25 @@
 
 import hashlib
 import json
+import os
 from typing import Annotated
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import JSON, ForeignKey, String, Text, UniqueConstraint, select, update
+from sqlalchemy import (
+    JSON,
+    ForeignKey,
+    String,
+    Text,
+    UniqueConstraint,
+    case,
+    select,
+    update,
+)
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
@@ -58,6 +68,23 @@ class Attempt(BaseModel):
     attempt: int = Field(ge=1)
 
 
+class ProcessingAttempt(Attempt):
+    allow_external: bool = False
+
+
+def fresh_consent(row, allowed):
+    external = os.getenv("AI_PROVIDER", "demo") != "demo" or (
+        row.payload.get("retrieval_mode") == "vector"
+        and os.getenv("EMBEDDING_PROVIDER", "disabled") not in {"disabled", "demo"}
+    )
+    if external and not row.payload.get("allow_external"):
+        raise HTTPException(422, "Start a new request with external processing consent")
+    if external and not allowed:
+        raise HTTPException(
+            422, "Confirm external processing for this recovery or retry"
+        )
+
+
 def owned(db, workspace_id, user, request_id, write=False):
     require_member(workspace_id, db, user, write=write)
     row = db.scalar(
@@ -74,8 +101,20 @@ def owned(db, workspace_id, user, request_id, write=False):
 
 def view(row):
     return {
-        key: getattr(row, key)
-        for key in ("id", "status", "attempt", "partial", "error", "conversation_id")
+        **{
+            key: getattr(row, key)
+            for key in (
+                "id",
+                "status",
+                "attempt",
+                "partial",
+                "error",
+                "conversation_id",
+            )
+        },
+        "content_removed": not bool(row.payload),
+        "question": row.payload.get("question"),
+        "retrieval_mode": row.payload.get("retrieval_mode"),
     }
 
 
@@ -102,6 +141,9 @@ def submit(workspace_id: str, body: Submit, request: Request, db: DB, user: Acto
             submission_key=str(body.submission_key),
             fingerprint=fingerprint,
             payload=payload,
+            # Also retain the input thread FK while queued. Its FK lock prevents
+            # a submission from committing after that thread has been deleted.
+            conversation_id=str(body.conversation_id) if body.conversation_id else None,
         )
         db.add(row)
         try:
@@ -118,9 +160,86 @@ def submit(workspace_id: str, body: Submit, request: Request, db: DB, user: Acto
     return view(row)
 
 
+@router.get("")
+def request_history(
+    workspace_id: str, db: DB, user: Actor, offset: int = Query(0, ge=0)
+):
+    require_member(workspace_id, db, user)
+    rows = db.scalars(
+        select(AssistantRequest)
+        .where(
+            AssistantRequest.workspace_id == workspace_id,
+            AssistantRequest.user_id == user.id,
+        )
+        .order_by(AssistantRequest.updated.desc(), AssistantRequest.id)
+        .offset(offset)
+        .limit(30)
+    )
+    # Listing metadata never includes input, fingerprints or potentially large partials.
+    return [
+        {
+            key: value
+            for key, value in view(row).items()
+            if key not in {"partial", "question", "retrieval_mode"}
+        }
+        for row in rows
+    ]
+
+
 @router.get("/{request_id}")
 def detail(workspace_id: str, request_id: str, db: DB, user: Actor):
     return view(owned(db, workspace_id, user, request_id))
+
+
+def erase_for_conversation(db, workspace_id, user_id, conversation_id):
+    # Keep only the key/fingerprint tombstone: replay must not recreate deleted work.
+    db.execute(
+        update(AssistantRequest)
+        .where(
+            AssistantRequest.workspace_id == workspace_id,
+            AssistantRequest.user_id == user_id,
+            (
+                (AssistantRequest.conversation_id == conversation_id)
+                | (
+                    AssistantRequest.payload["conversation_id"].as_string()
+                    == conversation_id
+                )
+            ),
+        )
+        .values(
+            payload={},
+            partial="",
+            conversation_id=None,
+            status=case(
+                (AssistantRequest.status == "completed", "completed"), else_="cancelled"
+            ),
+            attempt=AssistantRequest.attempt + 1,
+            error="Conversation data removed",
+            updated=now(),
+        )
+    )
+
+
+@router.delete("/{request_id}", status_code=204)
+def erase_request(workspace_id: str, request_id: str, db: DB, user: Actor):
+    row = owned(db, workspace_id, user, request_id)
+    if row.payload:
+        db.execute(
+            update(AssistantRequest)
+            .where(AssistantRequest.id == row.id)
+            .values(
+                payload={},
+                partial="",
+                attempt=AssistantRequest.attempt + 1,
+                status=case(
+                    (AssistantRequest.status == "completed", "completed"),
+                    else_="cancelled",
+                ),
+                error="Request data removed",
+                updated=now(),
+            )
+        )
+        db.commit()
 
 
 @router.post("/{request_id}/cancel")
@@ -144,8 +263,13 @@ def cancel(workspace_id: str, request_id: str, body: Attempt, db: DB, user: Acto
 
 
 @router.post("/{request_id}/retry")
-def retry(workspace_id: str, request_id: str, body: Attempt, db: DB, user: Actor):
+def retry(
+    workspace_id: str, request_id: str, body: ProcessingAttempt, db: DB, user: Actor
+):
     row = owned(db, workspace_id, user, request_id, True)
+    if not row.payload:
+        raise HTTPException(410, "Request content was removed")
+    fresh_consent(row, body.allow_external)
     eligible = AssistantRequest.status.in_(["failed", "interrupted", "cancelled"]) | (
         (AssistantRequest.status == "running") & (AssistantRequest.updated < now() - 90)
     )
@@ -360,12 +484,15 @@ def generate(request_id, attempt, token):
 def stream(
     workspace_id: str,
     request_id: str,
-    body: Attempt,
+    body: ProcessingAttempt,
     db: DB,
     user: Actor,
     credentials=Depends(HTTPBearer(auto_error=False)),
 ):
     row = owned(db, workspace_id, user, request_id, True)
+    if not row.payload:
+        raise HTTPException(410, "Request content was removed")
+    fresh_consent(row, body.allow_external)
     changed = db.execute(
         update(AssistantRequest)
         .where(

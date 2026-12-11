@@ -219,6 +219,7 @@ def test_same_workspace_colleague_cannot_replay_private_request(
         db.commit()
     headers = {"Authorization": "Bearer " + other["access_token"]}
     assert client.get(path + "/" + row["id"], headers=headers).status_code == 404
+    assert client.delete(path + "/" + row["id"], headers=headers).status_code == 404
     assert (
         client.post(
             path + "/" + row["id"] + "/stream", headers=headers, json={"attempt": 1}
@@ -227,6 +228,12 @@ def test_same_workspace_colleague_cannot_replay_private_request(
     )
     separate = client.post(path, headers=headers, json=payload)
     assert separate.status_code == 201 and separate.json()["id"] != row["id"]
+    assert [
+        item["id"] for item in client.get(path, headers=alice["headers"]).json()
+    ] == [row["id"]]
+    assert [item["id"] for item in client.get(path, headers=headers).json()] == [
+        separate.json()["id"]
+    ]
 
 
 def test_late_completion_cannot_overwrite_cancelled_attempt(
@@ -252,3 +259,298 @@ def test_late_completion_cannot_overwrite_cancelled_attempt(
     assert remaining[-1]["type"] == "stopped"
     saved = client.get(path + "/" + row["id"], headers=alice["headers"]).json()
     assert saved["status"] == "cancelled" and saved["conversation_id"] is None
+
+
+def test_erasing_running_request_fences_generation_and_keeps_key_tombstone(
+    client, alice, workspace_id, session_factory
+):
+    path, payload, row = create(client, alice, workspace_id)
+    with session_factory() as db:
+        saved = db.get(assistant.AssistantRequest, row["id"])
+        saved.status = "running"
+        db.commit()
+    generator = assistant.generate(row["id"], 1, alice["access_token"])
+    next(generator)
+    next(generator)
+    assert (
+        client.delete(path + "/" + row["id"], headers=alice["headers"]).status_code
+        == 204
+    )
+    assert json.loads(next(generator))["type"] == "stopped"
+    saved = client.get(path + "/" + row["id"], headers=alice["headers"]).json()
+    assert saved["content_removed"] is True and saved["partial"] == ""
+    assert (
+        client.post(path, headers=alice["headers"], json=payload).json()["id"]
+        == row["id"]
+    )
+    assert (
+        client.post(
+            path + "/" + row["id"] + "/retry",
+            headers=alice["headers"],
+            json={"attempt": saved["attempt"]},
+        ).status_code
+        == 410
+    )
+    assert (
+        client.post(
+            path + "/" + row["id"] + "/stream",
+            headers=alice["headers"],
+            json={"attempt": saved["attempt"]},
+        ).status_code
+        == 410
+    )
+    with session_factory() as db:
+        assert db.get(assistant.AssistantRequest, row["id"]).payload == {}
+
+
+def test_conversation_delete_erases_completed_and_pending_request_content(
+    client, alice, workspace_id, session_factory
+):
+    path, payload, row = create(client, alice, workspace_id)
+    result = client.post(
+        path + "/" + row["id"] + "/stream",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    )
+    conversation_id = json.loads(result.text.splitlines()[-1])["conversation_id"]
+    _, _, pending = create(client, alice, workspace_id, conversation_id=conversation_id)
+    assert (
+        client.delete(
+            f"/api/v1/workspaces/{workspace_id}/intel/conversations/" + conversation_id,
+            headers=alice["headers"],
+        ).status_code
+        == 204
+    )
+    with session_factory() as db:
+        for identifier in (row["id"], pending["id"]):
+            stored = db.get(assistant.AssistantRequest, identifier)
+            assert (
+                stored.payload == {}
+                and stored.partial == ""
+                and stored.conversation_id is None
+            )
+    replay = client.post(path, headers=alice["headers"], json=payload).json()
+    assert (
+        replay["id"] == row["id"]
+        and replay["status"] == "completed"
+        and replay["conversation_id"] is None
+    )
+    assert (
+        client.post(
+            path + "/" + pending["id"] + "/stream",
+            headers=alice["headers"],
+            json={"attempt": 2},
+        ).status_code
+        == 410
+    )
+
+
+def test_demoted_member_can_erase_own_request_but_cannot_generate(
+    client, alice, workspace_id, session_factory
+):
+    from app.auth import Membership
+
+    path, payload, _ = create(client, alice, workspace_id)
+    other = client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "Demoted writer",
+            "email": "erasure-viewer@example.org",
+            "password": "a private erasure fixture password",
+        },
+    ).json()
+    with session_factory() as db:
+        db.add(
+            Membership(
+                workspace_id=workspace_id, user_id=other["user"]["id"], role="developer"
+            )
+        )
+        db.commit()
+    headers = {"Authorization": "Bearer " + other["access_token"]}
+    row = client.post(path, headers=headers, json=payload).json()
+    assert (
+        client.patch(
+            f"/api/v1/workspaces/{workspace_id}/members/" + other["user"]["id"],
+            headers=alice["headers"],
+            json={"role": "viewer"},
+        ).status_code
+        == 204
+    )
+    assert (
+        client.post(
+            path + "/" + row["id"] + "/stream", headers=headers, json={"attempt": 1}
+        ).status_code
+        == 403
+    )
+    assert client.delete(path + "/" + row["id"], headers=headers).status_code == 204
+    assert (
+        client.get(path + "/" + row["id"], headers=headers).json()["content_removed"]
+        is True
+    )
+
+
+def test_stale_process_recovery_rejects_old_producer_before_provider_call(
+    client, alice, workspace_id, session_factory, monkeypatch
+):
+    path, _, row = create(client, alice, workspace_id)
+    calls = []
+    original = Demo.stream_answer
+
+    def tracked(self, *args):
+        calls.append(1)
+        yield from original(self, *args)
+
+    monkeypatch.setattr(Demo, "stream_answer", tracked)
+    with session_factory() as db:
+        saved = db.get(assistant.AssistantRequest, row["id"])
+        saved.status = "running"
+        saved.updated = assistant.now() - 91
+        db.commit()
+    recovered = client.post(
+        path + "/" + row["id"] + "/retry", headers=alice["headers"], json={"attempt": 1}
+    )
+    assert recovered.status_code == 200 and recovered.json()["attempt"] == 2
+    assert list(assistant.generate(row["id"], 1, alice["access_token"])) == [
+        assistant.event("stopped")
+    ]
+    assert calls == []
+    result = client.post(
+        path + "/" + row["id"] + "/stream",
+        headers=alice["headers"],
+        json={"attempt": 2},
+    )
+    assert json.loads(result.text.splitlines()[-1])["type"] == "done" and calls == [1]
+
+
+@pytest.mark.parametrize("external_kind", ["llm", "embedding"])
+def test_external_recovery_requires_fresh_consent_without_changing_keyed_input(
+    client, alice, workspace_id, monkeypatch, external_kind
+):
+    from app.ai_provider import OpenAI
+
+    monkeypatch.setenv("AI_PROVIDER", "openai" if external_kind == "llm" else "demo")
+    monkeypatch.setenv(
+        "EMBEDDING_PROVIDER", "openai" if external_kind == "embedding" else "disabled"
+    )
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-fixture-credential")
+    monkeypatch.setenv("OPENAI_MODEL", "fixture-model")
+    monkeypatch.setattr(
+        OpenAI, "stream_answer", lambda *args: iter(["Mocked transport fixture"])
+    )
+    monkeypatch.setattr(
+        "app.embeddings.vector_search",
+        lambda *args: {"sources": [], "mode": "fixture_vectors"},
+    )
+    path, payload, row = create(
+        client,
+        alice,
+        workspace_id,
+        allow_external=True,
+        retrieval_mode="vector" if external_kind == "embedding" else "keyword",
+    )
+    endpoint = path + "/" + row["id"]
+    assert (
+        client.post(
+            endpoint + "/stream", headers=alice["headers"], json={"attempt": 1}
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            endpoint + "/cancel", headers=alice["headers"], json={"attempt": 1}
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            endpoint + "/retry", headers=alice["headers"], json={"attempt": 1}
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            endpoint + "/retry",
+            headers=alice["headers"],
+            json={"attempt": 1, "allow_external": True},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            endpoint + "/stream", headers=alice["headers"], json={"attempt": 2}
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            endpoint + "/stream",
+            headers=alice["headers"],
+            json={"attempt": 2, "allow_external": True},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(path, headers=alice["headers"], json=payload).json()["id"]
+        == row["id"]
+    )
+
+
+def test_external_consent_cannot_change_original_request_and_history_hides_payload(
+    client, alice, workspace_id, monkeypatch
+):
+    path, _, row = create(client, alice, workspace_id)
+    monkeypatch.setenv("AI_PROVIDER", "openai")
+    assert (
+        client.post(
+            path + "/" + row["id"] + "/stream",
+            headers=alice["headers"],
+            json={"attempt": 1, "allow_external": True},
+        ).status_code
+        == 422
+    )
+    listing = client.get(path, headers=alice["headers"]).json()
+    assert len(listing) == 1 and listing[0]["id"] == row["id"]
+    assert all(
+        field not in listing[0]
+        for field in ("payload", "partial", "fingerprint", "question")
+    )
+    assert client.get(path, headers=alice["headers"], params={"offset": 1}).json() == []
+    assert (
+        client.get(path, headers=alice["headers"], params={"offset": -1}).status_code
+        == 422
+    )
+
+
+def test_external_stream_has_a_total_deadline_even_when_bytes_keep_arriving(
+    monkeypatch,
+):
+    from app.ai_provider import OpenAI, ProviderError
+
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-fixture-credential")
+    monkeypatch.setenv("OPENAI_MODEL", "fixture-model")
+    ticks = iter([0, 61])
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(
+        "app.ai_provider.time",
+        SimpleNamespace(monotonic=lambda: next(ticks), sleep=lambda _: None),
+    )
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def raise_for_status(self):
+            pass
+
+        def iter_bytes(self):
+            yield b": heartbeat\n"
+
+    monkeypatch.setattr(
+        "app.ai_provider.httpx.stream", lambda *args, **kwargs: Response()
+    )
+    with pytest.raises(ProviderError, match="time limit"):
+        list(OpenAI().stream_answer("Question", [], []))

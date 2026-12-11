@@ -1,10 +1,10 @@
 # Specification audit — 2026-12-11
 
-Baseline: SPEC.md sections01–60; milestone ordering in55. Source checkpoint31a364d builds on verified de3a3fb. This is a conservative requirements-group audit, not final release certification. A row covering several clauses applies its status to that group; individual clauses not proven by the cited evidence remain partial. Fine-grained manual QA and nonfunctional acceptance still need expansion before every normative sentence can be called reconciled.
+Baseline: SPEC.md sections01–60; milestone ordering in55. Pushed source checkpoint5f60166 builds on verified de3a3fb; the current assistant recovery/privacy follow-up has local evidence below. This is a conservative requirements-group audit, not final release certification. A row covering several clauses applies its status to that group; individual clauses not proven by the cited evidence remain partial. Fine-grained manual QA and nonfunctional acceptance still need expansion before every normative sentence can be called reconciled.
 
 Statuses: VERIFIED means the stated bounded behavior has executed evidence. PARTIALLY_VERIFIED means some acceptance is proven with stated remaining scope. IMPLEMENTED_UNVERIFIED means source exists but the relevant acceptance has not run. NOT_IMPLEMENTED means the requested capability is absent. BLOCKED identifies an external prerequisite, not a euphemism for unfinished code.
 
-Evidence: backend pytest (75 after assistant changes), five Vitest cases, production TypeScript/Vite build, Docker Chromium regression (10 plus targeted lost-response case), real PostgreSQL/Redis/broker/vector/tool/recovery/restore smokes. Historical green remote run48539612907 applies to de3a3fb; remote31a364d run48725336680 is confirmed green across all three jobs. No paid calls. Coverage85% belongs to the earlier security measurement and is not a current streaming coverage claim.
+Evidence: backend pytest (83 after recovery hardening), six Vitest cases, production TypeScript/Vite build, Docker Chromium regression (14 before final recovery additions; four current targeted cases), real PostgreSQL/Redis/broker/vector/tool/recovery/restore smokes. Historical green remote run48539612907 applies to de3a3fb; runs48725336680(31a364d),48726689300(f9ce5b5) and48727913123(5f60166) are confirmed green across all three jobs. No paid calls. Coverage85% belongs to the earlier security measurement and is not a current streaming coverage claim.
 
 ## P0 milestones
 
@@ -79,7 +79,7 @@ Evidence: backend pytest (75 after assistant changes), five Vitest cases, produc
 |16 / 20,22|Actual progressive demo and configured SSE adapter|PARTIALLY_VERIFIED|Browser progressive/cancel/retry and mocked fragmented SSE pass; external live streaming remains blocked|
 |16 / 22|Syntax highlighting, copy-code, complete developer capability evaluation corpus|NOT_IMPLEMENTED|Markdown/code render, general configured prompt and demo quotes exist; specialized capability evaluation absent|
 |16 / 25|Knowledge create/edit/archive/tags/project links/author/time/history/current-only retrieval|VERIFIED|KB tests, populated migration100 backfill, PG edit race, browser history flow|
-|16 / 37,40|Assistant retention, purge/erasure and stream load/batching budgets|NOT_IMPLEMENTED|Requests/partials retained; per-delta writes and90-second explicit stale retry documented|
+|16 / 37,40|Assistant retention, purge/erasure and stream load/batching budgets|PARTIALLY_VERIFIED|Explicit request erasure and conversation cleanup/tombstones pass unit/PG/browser checks; automatic retention, post-revocation erasure policy and load/batching remain incomplete|
 |17 / 26|Grouped tenant search/palette/debounce/cancel/focus/keyboard/deep links|VERIFIED|Search API/browser and overview/dialog axe checks|
 |17 / 28|User data export and dedicated authorized diagnostic/admin audit views|NOT_IMPLEMENTED|Activity views exist; complete export/admin diagnostics absent|
 |17 / 27|Completion trends/cycle time/PR analytics/AI usage/resolution metrics|NOT_IMPLEMENTED|Current dashboard basic stored aggregates; no fabricated analytics|

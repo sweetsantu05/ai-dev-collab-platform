@@ -1,11 +1,19 @@
 # Recorded test results
 
-Results are scoped observations, not a claim that all SPEC acceptance criteria pass. The chronological source is [DEVELOPMENT_PROGRESS.md](../DEVELOPMENT_PROGRESS.md).
+Results certify their stated scope, not all SPEC acceptance. Chronological detail remains in DEVELOPMENT_PROGRESS.md.
 
-At the security checkpoint, the backend suite passed 58 cases with 85% statement coverage, Ruff passed and mypy checked 20 app modules with missing third-party stubs ignored. Later provider response bounds added targeted negative tests; consult the next progress entry for the final count.
+| Checkpoint | Observed evidence |
+|---|---|
+|de3a3fb starting baseline|69 backend tests; Ruff/mypy; five frontend tests; production build; nine Docker browser cases; PostgreSQL concurrency and isolated logical restore. Actions48539612907 backend/frontend/integration green.|
+|31a364d assistant streaming|75 backend tests; five frontend tests/build; ten-case Docker suite plus lost-response scenario; PostgreSQL concurrent request/stream claims. Actions48725336680 green.|
+|f9ce5b5 audit/review|Six frontend tests/build; review language/context persistence browser; actual PostgreSQL ownership and refresh replay races. Actions48726689300 green.|
+|5f60166 P0 reliability|75 backend tests, six frontend tests/build/type/lint; actual dedicated-worker SIGKILL followed by scheduled broker recovery; full sprint/progress/mobile scenario. Actions48727913123 green.|
+|Current assistant erasure checkpoint|83 backend tests(27.23s), six frontend tests/build, Ruff/mypy; all14 Docker Chromium workflows(28.8s) before final consent/history changes; four current targeted workflows pass(10.5s). Actual PostgreSQL concurrent submit/delete cleanup and stream claims pass. Remote result pending push; exact-source full14-case CI remains to observe.|
 
-Frontend unit regression passed five tests and the TypeScript/Vite production build passed. Native Chromium regression passed seven workflows with the PostgreSQL-only vector workflow explicitly skipped; actual PostgreSQL vector and planning browser checks passed separately. Docker's combined rerun initially exposed a stale Nginx backend address and stale frontend image; these are defects to fix and rerun, not successful acceptance evidence.
+Local browser engine is installed Chromium156; GitHub runs Playwright's bundled browser. Matching bundled download is blocked locally by managed403, while remote execution works. Waiting for a fresh registration window avoided legitimate repeated-suite throttling without changing the policy.
 
-Executed service checks include PostgreSQL issue allocation/CAS/rollback/tenant isolation, real RabbitMQ/Celery review delivery, scheduled abandoned-record recovery, Redis cache TTL/invalidation and real service outage fallback, actual pgvector model/tenant isolation and concurrent atomic tool confirmations. None of these imply a paid provider was called. No paid AI calls were made.
+Provider tests mock fragmented external SSE, missing completion marker, malformed findings and embedding shape/finiteness; no paid calls. Deterministic demo vectors certify plumbing, not semantic relevance. Per-generator closure tests and a lost committed HTTP response cover separate interruption boundaries; the actual OS-kill smoke applies to a dedicated review worker only.
 
-Prometheus authenticated scrape/config/alerts and Grafana provisioning passed. Grafana datasource upstream 403 remains an environment-specific blocker. Dependency and secret scan scope is in SECURITY_REVIEW.md. Remote Actions before the security expansion passed through commit 33ea806; the expanded integration workflow needs its own observed remote result.
+Earlier security coverage was85% (2322 statements,341 missed); no current79-test coverage percentage is asserted. Python67-distribution and npm production audits previously reported no known vulnerabilities; Gitleaks staged/history scans passed. These historical audit results age and do not prove vulnerability absence.
+
+Local Prometheus scrape/config/provisioning passed but Grafana datasource received upstream403. Remote integration monitoring is green. A private logical restore rehearsal succeeded in a separate target with matching selected counts/migration/vector extension; off-host/PITR production recovery and RPO/RTO remain unverified.

@@ -30,6 +30,13 @@ Protected routes accept a short-lived bearer token and validate a live SQL sessi
 |PATCH|`/api/v1/workspaces/{workspace_id}/members/{target_id}`|Assign Role |
 |DELETE|`/api/v1/workspaces/{workspace_id}/members/{target_id}`|Remove Member |
 |POST|`/api/v1/workspaces/{workspace_id}/ownership/{target_id}`|Transfer Owner |
+|POST|`/api/v1/workspaces/{workspace_id}/assistant/requests`|Submit |
+|GET|`/api/v1/workspaces/{workspace_id}/assistant/requests`|Request History |
+|GET|`/api/v1/workspaces/{workspace_id}/assistant/requests/{request_id}`|Detail |
+|DELETE|`/api/v1/workspaces/{workspace_id}/assistant/requests/{request_id}`|Erase Request |
+|POST|`/api/v1/workspaces/{workspace_id}/assistant/requests/{request_id}/cancel`|Cancel |
+|POST|`/api/v1/workspaces/{workspace_id}/assistant/requests/{request_id}/retry`|Retry |
+|POST|`/api/v1/workspaces/{workspace_id}/assistant/requests/{request_id}/stream`|Stream |
 |GET|`/api/v1/workspaces/{workspace_id}/projects`|List Projects |
 |POST|`/api/v1/workspaces/{workspace_id}/projects`|Create Project |
 |GET|`/api/v1/workspaces/{workspace_id}/projects/{project_id}`|Get Project |
@@ -84,6 +91,8 @@ Protected routes accept a short-lived bearer token and validate a live SQL sessi
 |POST|`/api/v1/workspaces/{workspace_id}/intel/knowledge`|New Doc |
 |GET|`/api/v1/workspaces/{workspace_id}/intel/knowledge/{doc_id}`|Document Detail |
 |PUT|`/api/v1/workspaces/{workspace_id}/intel/knowledge/{doc_id}`|Edit Doc |
+|GET|`/api/v1/workspaces/{workspace_id}/intel/knowledge/{doc_id}/history`|Document History |
+|GET|`/api/v1/workspaces/{workspace_id}/intel/knowledge/{doc_id}/history/{version}`|Document Revision |
 |GET|`/api/v1/workspaces/{workspace_id}/intel/search`|Search |
 |GET|`/api/v1/workspaces/{workspace_id}/intel/conversations`|Conversations |
 |GET|`/api/v1/workspaces/{workspace_id}/intel/conversations/{thread_id}`|Conversation |
@@ -112,3 +121,7 @@ External AI/embeddings require explicit consent and configured capability. Fixtu
 ## Durable assistant streaming
 
 POST `/api/v1/workspaces/{workspace}/assistant/requests` accepts question, UUID submission_key, optional conversation_id, retrieval_mode and allow_external. Same user/workspace/key plus identical input returns the existing request; changed input returns409. GET `/{id}` returns status/attempt/partial/error/conversation_id. POST `/{id}/stream`, `/{id}/cancel`, `/{id}/retry` accept `{attempt: integer}`. Stream returns NDJSON start/delta/done/stopped/error frames. Retry is explicit for stopped or stale attempts; it can start another provider call. All operations require current membership and request ownership. See ASSISTANT_STREAMING.md for state/retention limits.
+
+DELETE an owned durable assistant request to remove its input/partial output and invalidate generation. Its scoped key/fingerprint/state metadata remains as a tombstone; stream/retry return410 for removed content. Completed conversation messages remain until the conversation itself is deleted; conversation deletion erases its related request content as well.
+
+GET the request collection with bounded offset pagination for private metadata. Detail includes the owned original question and retrieval mode. Stream/retry bodies accept allow_external: true only as a fresh operation grant; external processing also requires the original immutable payload grant. Altered original consent requires a new request/key. Missing renewed consent returns422 before provider/embedding calls. Provider SSE has60-second total/20-second network limits.

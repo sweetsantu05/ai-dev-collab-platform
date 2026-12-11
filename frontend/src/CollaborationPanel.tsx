@@ -20,6 +20,7 @@ interface Channel {
   name: string;
   private: boolean;
   can_manage: boolean;
+  unread: number;
 }
 interface Msg {
   id: number;
@@ -57,6 +58,7 @@ function Discussions({ workspaceId, accessToken }: Props) {
     queryKey: [...key, "channels"],
     queryFn: ({ signal }) =>
       request<Channel[]>(base + "/channels", { signal }, accessToken),
+    refetchInterval: 30000,
   });
   const inbox = useQuery({
     queryKey: [...key, "notices"],
@@ -116,7 +118,7 @@ function Discussions({ workspaceId, accessToken }: Props) {
               aria-pressed={c.id === channel?.id}
               onClick={() => setSelected(c.id)}
             >
-              # {c.name}{c.private ? " · private" : ""}
+              # {c.name}{c.private ? " · private" : ""}{c.unread > 0 ? ` · ${c.unread} unread` : ""}
             </button>
           ))}
           <details>
@@ -279,6 +281,10 @@ function Thread({
   const remove = useMutation({
     mutationFn: (id: number) => write(path + "/" + id, json("DELETE")),
   });
+  const latestDisplayed = history.data?.pages[0].at(-1)?.id;
+  const markRead = useMutation({
+    mutationFn: () => write("/channels/"+channel.id+"/read", json("POST", {message_id:latestDisplayed ?? 0})),
+  });
   if (live.status === 'Session expired or access revoked')
     return <p role="status">Session expired or access revoked</p>;
   return (
@@ -290,6 +296,10 @@ function Thread({
         {live.online.length > 0 && " · Online: " + live.online.join(", ")}
       </small>
       {history.error && <ErrorNotice error={history.error} />}
+      <button disabled={!latestDisplayed || markRead.isPending || history.isFetching}
+        onClick={() => markRead.mutate()}>Mark displayed messages read</button>
+      {markRead.error && <ErrorNotice error={markRead.error} />}
+      {markRead.isSuccess && <p role="status">Displayed messages marked read.</p>}
       {history.hasNextPage && (
         <button
           disabled={history.isFetchingNextPage}

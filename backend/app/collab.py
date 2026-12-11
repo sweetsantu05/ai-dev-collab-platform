@@ -16,6 +16,7 @@ from .channel_access import channel_for, visible_channel, visible_event
 from .collab_models import (
     Channel,
     ChannelAccess,
+    ChannelRead,
     Message,
     Notice,
     Preference,
@@ -38,6 +39,10 @@ class ChannelInput(Input):
     name: str = Field(min_length=1, max_length=60)
     project_id: str | None = Field(None, max_length=36)
     private: bool = False
+
+
+class ReadMessages(Input):
+    message_id: int = Field(ge=0, le=9223372036854775807)
 
 
 class EditMessage(Input):
@@ -130,8 +135,25 @@ def message_view(msg: Message, author: str, user: User, role: str) -> dict:
 @router.get("/channels")
 def channels(workspace_id: str, db: DB, user: Viewer):
     member = require_member(workspace_id, db, user)
+    cursor = (
+        select(ChannelRead.message_id)
+        .where(ChannelRead.channel_id == Channel.id, ChannelRead.user_id == user.id)
+        .correlate(Channel)
+        .scalar_subquery()
+    )
+    unread = (
+        select(func.count(Message.id))
+        .where(
+            Message.channel_id == Channel.id,
+            Message.author_id != user.id,
+            Message.id > func.coalesce(cursor, 0),
+        )
+        .correlate(Channel)
+        .scalar_subquery()
+    )
     return [
         {
+            "unread": count,
             "id": c.id,
             "name": c.name,
             "project_id": c.project_id,
@@ -139,8 +161,8 @@ def channels(workspace_id: str, db: DB, user: Viewer):
             "can_manage": member.role != "viewer"
             and (c.creator_id == user.id or member.role in {"owner", "admin"}),
         }
-        for c in db.scalars(
-            select(Channel)
+        for c, count in db.execute(
+            select(Channel, unread)
             .where(Channel.workspace_id == workspace_id, visible_channel(user.id))
             .order_by(Channel.name)
         )
@@ -222,7 +244,7 @@ def history(
 @router.post("/channels/{channel_id}/messages", status_code=201)
 def send(workspace_id: str, channel_id: str, data: NewMessage, db: DB, user: Viewer):
     member = require_member(workspace_id, db, user, write=True)
-    channel = channel_for(db, workspace_id, channel_id, user.id, lock=True)
+    channel = channel_for(db, workspace_id, channel_id, user.id, lock=True, write=True)
     prior = select(Message).where(
         Message.channel_id == channel_id,
         Message.author_id == user.id,
@@ -271,7 +293,7 @@ def send(workspace_id: str, channel_id: str, data: NewMessage, db: DB, user: Vie
 
 def editable(workspace_id, channel_id, message_id, db, user, delete=False):
     member = require_member(workspace_id, db, user, write=True)
-    channel_for(db, workspace_id, channel_id, user.id, lock=True)
+    channel_for(db, workspace_id, channel_id, user.id, lock=True, write=True)
     msg = db.get(Message, message_id)
     if not msg or msg.channel_id != channel_id:
         raise HTTPException(404, "Message not found")
@@ -491,7 +513,7 @@ router.include_router(live_router)
 
 def manage_channel(workspace_id, channel_id, db, user):
     member = require_member(workspace_id, db, user, write=True)
-    channel = channel_for(db, workspace_id, channel_id, user.id, lock=True)
+    channel = channel_for(db, workspace_id, channel_id, user.id, lock=True, write=True)
     if not channel.private:
         raise HTTPException(422, "Public channels inherit workspace membership")
     if channel.creator_id != user.id and member.role not in {"owner", "admin"}:
@@ -548,3 +570,39 @@ def revoke_channel(
     if grant:
         db.delete(grant)
     db.commit()
+
+
+@router.post("/channels/{channel_id}/read")
+def read_messages(
+    workspace_id: str, channel_id: str, body: ReadMessages, db: DB, user: Viewer
+):
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+    from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+
+    require_member(workspace_id, db, user)
+    channel_for(db, workspace_id, channel_id, user.id, lock=True)
+    if body.message_id:
+        message = db.get(Message, body.message_id)
+        if message is None or message.channel_id != channel_id:
+            raise HTTPException(404, "Displayed message is no longer available")
+    insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+    # Never replace a newer acknowledgement with a delayed request from another
+    # tab/device. Uniqueness plus this SQL predicate covers simultaneous first use.
+    statement = insert(ChannelRead).values(
+        channel_id=channel_id,
+        user_id=user.id,
+        workspace_id=workspace_id,
+        message_id=body.message_id,
+    )
+    db.execute(
+        statement.on_conflict_do_update(
+            index_elements=[ChannelRead.channel_id, ChannelRead.user_id],
+            set_={"message_id": body.message_id},
+            where=ChannelRead.message_id < body.message_id,
+        )
+    )
+    db.commit()
+    cursor = db.get(ChannelRead, (channel_id, user.id))
+    if cursor is None:
+        raise HTTPException(409, "Read state changed; reload the channel")
+    return {"message_id": cursor.message_id}

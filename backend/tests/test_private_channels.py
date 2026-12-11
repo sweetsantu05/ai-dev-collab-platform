@@ -199,3 +199,94 @@ def test_private_grants_reject_foreign_members_and_viewer_management(
         ).status_code
         == 404
     )
+
+
+def test_read_cursors_are_private_monotonic_and_exclude_own_messages(
+    client, alice, workspace_id, db
+):
+    bob, bh, _ = peer(client, db, workspace_id)
+    root = f"/api/v1/workspaces/{workspace_id}"
+    cid = client.post(
+        root + "/channels",
+        headers=alice["headers"],
+        json={"name": "Read tracking", "private": True},
+    ).json()["id"]
+    path = root + "/channels/" + cid
+    assert (
+        client.post(path + "/read", headers=bh, json={"message_id": 0}).status_code
+        == 404
+    )
+    client.put(path + "/members/" + bob, headers=alice["headers"])
+    ids = [
+        client.post(
+            path + "/messages",
+            headers=alice["headers"],
+            json={"body": f"Unread {i}", "client_id": str(uuid4())},
+        ).json()["id"]
+        for i in range(2)
+    ]
+    own = client.post(
+        path + "/messages",
+        headers=bh,
+        json={"body": "My message", "client_id": str(uuid4())},
+    ).json()["id"]
+    assert client.get(root + "/channels", headers=bh).json()[0]["unread"] == 2
+    assert (
+        client.post(path + "/read", headers=bh, json={"message_id": ids[0]}).json()[
+            "message_id"
+        ]
+        == ids[0]
+    )
+    assert client.get(root + "/channels", headers=bh).json()[0]["unread"] == 1
+    # A viewer can acknowledge their own reads without acquiring write rights.
+    db.get(Membership, (workspace_id, bob)).role = "viewer"
+    db.commit()
+    assert (
+        client.post(path + "/read", headers=bh, json={"message_id": own}).json()[
+            "message_id"
+        ]
+        == own
+    )
+    assert (
+        client.post(path + "/read", headers=bh, json={"message_id": ids[0]}).json()[
+            "message_id"
+        ]
+        == own
+    )
+    assert (
+        client.post(path + "/read", headers=bh, json={"message_id": 0}).json()[
+            "message_id"
+        ]
+        == own
+    )
+    assert client.get(root + "/channels", headers=bh).json()[0]["unread"] == 0
+    assert (
+        client.get(root + "/channels", headers=alice["headers"]).json()[0]["unread"]
+        == 1
+    )
+    assert (
+        client.post(path + "/read", headers=bh, json={"message_id": -1}).status_code
+        == 422
+    )
+    other = client.post(
+        root + "/channels", headers=alice["headers"], json={"name": "Another"}
+    ).json()["id"]
+    foreign = client.post(
+        root + "/channels/" + other + "/messages",
+        headers=alice["headers"],
+        json={"body": "Not this channel", "client_id": str(uuid4())},
+    ).json()["id"]
+    assert (
+        client.post(
+            path + "/read", headers=bh, json={"message_id": foreign}
+        ).status_code
+        == 404
+    )
+    client.delete(path + "/members/" + bob, headers=alice["headers"])
+    assert all(
+        row["id"] != cid for row in client.get(root + "/channels", headers=bh).json()
+    )
+    assert (
+        client.post(path + "/read", headers=bh, json={"message_id": own}).status_code
+        == 404
+    )

@@ -99,3 +99,77 @@ with httpx.Client(base_url=root, timeout=30) as client:
     assert client.get(path + "/messages", headers=other_headers).status_code == 404
     assert client.get(f"/workspaces/{wid}/activity", headers=other_headers).json() == []
     print("PASS: revoked grant rejects a genuinely blocked concurrent message write")
+
+    # The same fixture now verifies simultaneous first acknowledgements with
+    # different watermarks. No extra accounts or throttle exceptions are needed.
+    assert grant(0) == 204
+    message_ids = []
+    for i in range(2):
+        sent = client.post(
+            path + "/messages",
+            headers=headers,
+            json={"body": f"Read fixture {i}", "client_id": str(uuid4())},
+        )
+        sent.raise_for_status()
+        message_ids.append(sent.json()["id"])
+
+    def acknowledge(message_id):
+        response = httpx.post(
+            root + path + "/read",
+            headers=other_headers,
+            json={"message_id": message_id},
+            timeout=30,
+        )
+        response.raise_for_status()
+        return response.json()["message_id"]
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(acknowledge, reversed(message_ids)))
+    assert acknowledge(message_ids[0]) == message_ids[1]
+    channels = client.get(f"/workspaces/{wid}/channels", headers=other_headers).json()
+    assert channels[0]["unread"] == 0
+    print(
+        "PASS: concurrent and delayed read acknowledgements never move the cursor backward"
+    )
+
+    from app.auth import Workspace
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with SessionLocal.begin() as db:
+            db.scalar(select(Workspace).where(Workspace.id == wid).with_for_update())
+            pid = db.scalar(text("select pg_backend_pid()"))
+            pending = pool.submit(
+                httpx.post,
+                root + path + "/messages",
+                headers=other_headers,
+                json={
+                    "body": "removed member must not persist",
+                    "client_id": str(uuid4()),
+                },
+                timeout=30,
+            )
+            deadline = time.monotonic() + 10
+            while not db.scalar(
+                text(
+                    "select count(*) from pg_stat_activity where :pid = ANY(pg_blocking_pids(pid))"
+                ),
+                {"pid": pid},
+            ):
+                assert time.monotonic() < deadline, (
+                    "Writer did not reach permission lock"
+                )
+                time.sleep(0.05)
+            db.delete(db.get(Membership, (wid, member)))
+        assert pending.result().status_code == 403
+    with SessionLocal() as db:
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(Message)
+                .where(Message.channel_id == cid)
+            )
+            == 2
+        )
+    print(
+        "PASS: workspace removal rejects a blocked writer after permission revalidation"
+    )

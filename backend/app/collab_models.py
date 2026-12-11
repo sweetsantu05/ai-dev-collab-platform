@@ -3,7 +3,14 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import ForeignKey, ForeignKeyConstraint, Index, String, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -102,3 +109,21 @@ class Lease(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     until: Mapped[int] = mapped_column(index=True)
     typing_until: Mapped[int] = mapped_column(default=0)
+
+
+class ChannelRead(Base):
+    __tablename__ = "discussion_read_cursors"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "user_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("message_id >= 0", name="ck_read_cursor_nonnegative"),
+    )
+    channel_id: Mapped[str] = mapped_column(
+        ForeignKey("discussion_channels.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(36))
+    message_id: Mapped[int] = mapped_column(default=0)

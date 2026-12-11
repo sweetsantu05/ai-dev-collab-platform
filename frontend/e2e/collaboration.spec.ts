@@ -72,6 +72,13 @@ test('two authorized browsers exchange persistent messages and notification stat
   await first.getByLabel('Message',{exact:true}).fill('Private browser fixture');
   await first.getByRole('button',{name:'Send message',exact:true}).click();
   await expect(second.getByText('Private browser fixture',{exact:true})).toBeVisible();
+  await expect(second.getByRole('button',{name:'# restricted · private · 1 unread',exact:true})).toBeVisible();
+  await second.getByRole('button',{name:'Mark displayed messages read',exact:true}).click();
+  await expect(second.getByRole('button',{name:'# restricted · private',exact:true})).toBeVisible();
+  await second.reload();
+  await second.getByRole('button',{name:'# restricted · private',exact:true}).click();
+  await expect(second.getByText('Private browser fixture',{exact:true})).toBeVisible();
+  await expect(second.getByRole('button',{name:'# restricted · private · 1 unread',exact:true})).toHaveCount(0);
   first.once('dialog', dialog=>dialog.accept());
   await first.getByRole('button',{name:'Remove channel access for Recipient live',exact:true}).click();
   await expect(second.getByRole('status').filter({hasText:'Session expired or access revoked'})).toBeVisible();

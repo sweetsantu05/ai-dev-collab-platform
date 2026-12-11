@@ -11,3 +11,5 @@ Latest remotely verified checkpoint f9ce5b5 (Actions48726689300); assistant chec
 - Full frontend dirty-form handling, richer code UX and unified synthetic demo seed remain incomplete. See audit for detailed source/evidence/gaps.
 
 Current worker termination acceptance actually kills only a dedicated fixture process; the normal worker/scheduler stay running. Restore tests use separate disposable targets and preserve source volumes. These are useful bounded rehearsals, not proof of every operational failure mode.
+
+Private channels use explicit grants, including administrators; creator and already-granted administrators manage access. Creator self-revocation is refused. If all authorized managers lose workspace membership, manager recovery/transfer is not yet provided. Privacy is immutable. Never bypass migration120's downgrade guard while private channels exist; an old application would treat them as public. Channel read cursors and complete notification event coverage remain pending.

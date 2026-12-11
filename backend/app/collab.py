@@ -12,7 +12,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .auth import Membership, User, current_user, require_member
-from .collab_models import Channel, Message, Notice, Preference, TimelineEvent
+from .channel_access import channel_for, visible_channel, visible_event
+from .collab_models import (
+    Channel,
+    ChannelAccess,
+    Message,
+    Notice,
+    Preference,
+    TimelineEvent,
+)
 from .collab_socket import router as live_router
 from .db import get_db
 from .work_models import Issue, Project
@@ -29,6 +37,7 @@ class Input(BaseModel):
 class ChannelInput(Input):
     name: str = Field(min_length=1, max_length=60)
     project_id: str | None = Field(None, max_length=36)
+    private: bool = False
 
 
 class EditMessage(Input):
@@ -52,11 +61,13 @@ def record_activity(
     summary: str,
     recipient_ids: Iterable[str] = (),
     event_key: str | None = None,
+    channel_id: str | None = None,
 ) -> None:
     event = TimelineEvent(
         workspace_id=workspace_id,
         actor_id=actor_id,
         kind=kind,
+        channel_id=channel_id,
         summary=summary[:256],
         event_key=event_key,
     )
@@ -87,17 +98,20 @@ def record_activity(
             Membership.user_id.in_(targets),
             Membership.user_id.not_in(muted),
         )
+        if channel_id:
+            channel = db.get(Channel, channel_id)
+            if channel and channel.private:
+                authorized = authorized.where(
+                    Membership.user_id.in_(
+                        select(ChannelAccess.user_id).where(
+                            ChannelAccess.channel_id == channel_id
+                        )
+                    )
+                )
         db.add_all(
             Notice(event_id=event.id, user_id=target)
             for target in db.scalars(authorized)
         )
-
-
-def channel_for(db: Session, workspace_id: str, channel_id: str) -> Channel:
-    item = db.get(Channel, channel_id)
-    if not item or item.workspace_id != workspace_id:
-        raise HTTPException(404, "Channel not found")
-    return item
 
 
 def message_view(msg: Message, author: str, user: User, role: str) -> dict:
@@ -115,12 +129,19 @@ def message_view(msg: Message, author: str, user: User, role: str) -> dict:
 
 @router.get("/channels")
 def channels(workspace_id: str, db: DB, user: Viewer):
-    require_member(workspace_id, db, user)
+    member = require_member(workspace_id, db, user)
     return [
-        {"id": c.id, "name": c.name, "project_id": c.project_id}
+        {
+            "id": c.id,
+            "name": c.name,
+            "project_id": c.project_id,
+            "private": c.private,
+            "can_manage": member.role != "viewer"
+            and (c.creator_id == user.id or member.role in {"owner", "admin"}),
+        }
         for c in db.scalars(
             select(Channel)
-            .where(Channel.workspace_id == workspace_id)
+            .where(Channel.workspace_id == workspace_id, visible_channel(user.id))
             .order_by(Channel.name)
         )
     ]
@@ -136,7 +157,11 @@ def create_channel(workspace_id: str, data: ChannelInput, db: DB, user: Viewer):
     ):
         raise HTTPException(404, "Project not found")
     channel = Channel(
-        name=data.name, workspace_id=workspace_id, project_id=data.project_id
+        name=data.name,
+        workspace_id=workspace_id,
+        project_id=data.project_id,
+        private=data.private,
+        creator_id=user.id,
     )
     db.add(channel)
     try:
@@ -144,11 +169,28 @@ def create_channel(workspace_id: str, data: ChannelInput, db: DB, user: Viewer):
     except IntegrityError:
         db.rollback()
         raise HTTPException(409, "Channel name is already in use") from None
+    if channel.private:
+        db.add(
+            ChannelAccess(
+                channel_id=channel.id, workspace_id=workspace_id, user_id=user.id
+            )
+        )
+        db.flush()
     record_activity(
-        db, workspace_id, user.id, "channel.created", f"Created #{channel.name}"
+        db,
+        workspace_id,
+        user.id,
+        "channel.created",
+        f"Created #{channel.name}",
+        channel_id=channel.id,
     )
     db.commit()
-    return {"id": channel.id, "name": channel.name, "project_id": channel.project_id}
+    return {
+        "id": channel.id,
+        "name": channel.name,
+        "project_id": channel.project_id,
+        "private": channel.private,
+    }
 
 
 @router.get("/channels/{channel_id}/messages")
@@ -161,7 +203,7 @@ def history(
     limit: int = Query(50, ge=1, le=100),
 ):
     member = require_member(workspace_id, db, user)
-    channel_for(db, workspace_id, channel_id)
+    channel_for(db, workspace_id, channel_id, user.id)
     query = (
         select(Message, User.name)
         .join(User, User.id == Message.author_id)
@@ -180,7 +222,7 @@ def history(
 @router.post("/channels/{channel_id}/messages", status_code=201)
 def send(workspace_id: str, channel_id: str, data: NewMessage, db: DB, user: Viewer):
     member = require_member(workspace_id, db, user, write=True)
-    channel = channel_for(db, workspace_id, channel_id)
+    channel = channel_for(db, workspace_id, channel_id, user.id, lock=True)
     prior = select(Message).where(
         Message.channel_id == channel_id,
         Message.author_id == user.id,
@@ -221,6 +263,7 @@ def send(workspace_id: str, channel_id: str, data: NewMessage, db: DB, user: Vie
         "message.created",
         f"Posted in #{channel.name}",
         data.mention_ids,
+        channel_id=channel_id,
     )
     db.commit()
     return message_view(msg, user.name, user, member.role)
@@ -228,7 +271,7 @@ def send(workspace_id: str, channel_id: str, data: NewMessage, db: DB, user: Vie
 
 def editable(workspace_id, channel_id, message_id, db, user, delete=False):
     member = require_member(workspace_id, db, user, write=True)
-    channel_for(db, workspace_id, channel_id)
+    channel_for(db, workspace_id, channel_id, user.id, lock=True)
     msg = db.get(Message, message_id)
     if not msg or msg.channel_id != channel_id:
         raise HTTPException(404, "Message not found")
@@ -249,7 +292,12 @@ def edit(
     msg = editable(workspace_id, channel_id, message_id, db, user)
     msg.body, msg.edited = data.body, True
     record_activity(
-        db, workspace_id, user.id, "message.updated", "Edited a discussion message"
+        db,
+        workspace_id,
+        user.id,
+        "message.updated",
+        "Edited a discussion message",
+        channel_id=channel_id,
     )
     db.commit()
     return {"id": msg.id}
@@ -259,7 +307,12 @@ def edit(
 def remove(workspace_id: str, channel_id: str, message_id: int, db: DB, user: Viewer):
     db.delete(editable(workspace_id, channel_id, message_id, db, user, delete=True))
     record_activity(
-        db, workspace_id, user.id, "message.deleted", "Removed a discussion message"
+        db,
+        workspace_id,
+        user.id,
+        "message.deleted",
+        "Removed a discussion message",
+        channel_id=channel_id,
     )
     db.commit()
 
@@ -267,7 +320,9 @@ def remove(workspace_id: str, channel_id: str, message_id: int, db: DB, user: Vi
 @router.get("/activity")
 def activity(workspace_id: str, db: DB, user: Viewer, before: int | None = None):
     require_member(workspace_id, db, user)
-    query = select(TimelineEvent).where(TimelineEvent.workspace_id == workspace_id)
+    query = select(TimelineEvent).where(
+        TimelineEvent.workspace_id == workspace_id, visible_event(user.id)
+    )
     if before is not None:
         query = query.where(TimelineEvent.id < before)
     return [
@@ -285,7 +340,11 @@ def inbox(workspace_id, user):
     return (
         select(Notice.id)
         .join(TimelineEvent)
-        .where(TimelineEvent.workspace_id == workspace_id, Notice.user_id == user.id)
+        .where(
+            TimelineEvent.workspace_id == workspace_id,
+            Notice.user_id == user.id,
+            visible_event(user.id),
+        )
     )
 
 
@@ -378,6 +437,7 @@ def search(
             .join(Channel)
             .where(
                 Channel.workspace_id == workspace_id,
+                visible_channel(user.id),
                 Message.body.icontains(q, autoescape=True),
             ),
             lambda id_, parent: f"/collaboration?channel={parent}",
@@ -427,3 +487,64 @@ def search(
 
 
 router.include_router(live_router)
+
+
+def manage_channel(workspace_id, channel_id, db, user):
+    member = require_member(workspace_id, db, user, write=True)
+    channel = channel_for(db, workspace_id, channel_id, user.id, lock=True)
+    if not channel.private:
+        raise HTTPException(422, "Public channels inherit workspace membership")
+    if channel.creator_id != user.id and member.role not in {"owner", "admin"}:
+        raise HTTPException(
+            403, "Only the creator or an authorized administrator may manage access"
+        )
+    return channel
+
+
+@router.get("/channels/{channel_id}/members")
+def channel_members(workspace_id: str, channel_id: str, db: DB, user: Viewer):
+    require_member(workspace_id, db, user)
+    channel_for(db, workspace_id, channel_id, user.id)
+    return [
+        {"id": id_, "name": name}
+        for id_, name in db.execute(
+            select(User.id, User.name)
+            .join(ChannelAccess, ChannelAccess.user_id == User.id)
+            .where(ChannelAccess.channel_id == channel_id)
+            .order_by(User.name)
+            .limit(1000)
+        )
+    ]
+
+
+@router.put("/channels/{channel_id}/members/{member_id}", status_code=204)
+def grant_channel(
+    workspace_id: str, channel_id: str, member_id: UUID, db: DB, user: Viewer
+):
+    manage_channel(workspace_id, channel_id, db, user)
+    target = str(member_id)
+    if db.get(Membership, (workspace_id, target)) is None:
+        raise HTTPException(404, "Workspace member not found")
+    # The locked channel serializes grant/revoke/message writes on PostgreSQL.
+    # Composite membership FK removes this grant when workspace access is removed.
+    if db.get(ChannelAccess, (channel_id, target)) is None:
+        db.add(
+            ChannelAccess(
+                channel_id=channel_id, workspace_id=workspace_id, user_id=target
+            )
+        )
+    db.commit()
+
+
+@router.delete("/channels/{channel_id}/members/{member_id}", status_code=204)
+def revoke_channel(
+    workspace_id: str, channel_id: str, member_id: UUID, db: DB, user: Viewer
+):
+    channel = manage_channel(workspace_id, channel_id, db, user)
+    target = str(member_id)
+    if target == channel.creator_id:
+        raise HTTPException(409, "The channel creator must retain access")
+    grant = db.get(ChannelAccess, (channel_id, target))
+    if grant:
+        db.delete(grant)
+    db.commit()

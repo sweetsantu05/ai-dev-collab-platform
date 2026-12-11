@@ -1,6 +1,6 @@
 # Database design
 
-Read `backend/app/auth.py`, `work_models.py`, `intel_models.py`, `collab_models.py`, `github_routes.py`, `embeddings.py` and `tools.py` alongside migrations 010–100. SQLite is useful for isolated API tests; PostgreSQL is required to verify row locks and vectors.
+Read `backend/app/auth.py`, `work_models.py`, `intel_models.py`, `collab_models.py`, `github_routes.py`, `embeddings.py` and `tools.py` alongside migrations 010–120. SQLite is useful for isolated API tests; PostgreSQL is required to verify row locks and vectors.
 
 ```mermaid
 erDiagram
@@ -30,3 +30,5 @@ Vectors use 64 dimensions, provider/model identity, a unique chunk/provider/mode
 Foreign keys, unique constraints and indexes are necessary even when inputs are validated. A Python existence check alone cannot prevent two concurrent inserts. Tests in `scripts/verify_transactions.py` verify actual PostgreSQL allocation/conflicts/rollback/isolation; SQLite results cannot substitute for them. Plan schema upgrades and data backfills before deploying migrations to a database with real user data.
 
 Knowledge revisions use a composite (document_id, version) primary key and publish in the same transaction as the current-document update. The migration backfills only the current stored version for legacy documents. History retains editor name/time/content/tags/archive/project association and is read-only through the API. The current table alone participates in RAG; archive preserves revision history. Retention/erasure policy must account for historical content before production use.
+
+Private grants use `(channel_id,user_id)` as their primary key and a composite foreign key to `(workspace_id,user_id)` memberships with cascade deletion. A grant cannot outlive workspace membership. Scoped events carry a channel foreign key; activity/inbox queries apply current channel access before pagination and unread aggregation. Channel parent-row locks order grants, revocation and message writes; verify_private_channels.py waits for an actual PostgreSQL blocked writer to verify the ordering.

@@ -72,3 +72,43 @@ def test_knowledge_revision_upgrade_preserves_existing_current_snapshot(tmp_path
         assert rows[0]["tags"] == ["legacy"]
         assert rows[0]["body"] == "Only the current version is recoverable"
     engine.dispose()
+
+
+def test_private_channel_downgrade_refuses_to_expose_content(tmp_path):
+    from sqlalchemy import text
+
+    url = f"sqlite:///{tmp_path}/private.sqlite"
+    environment = {**os.environ, "DATABASE_URL": url}
+    command = [sys.executable, "-m", "alembic"]
+    subprocess.run(command + ["upgrade", "head"], env=environment, check=True)
+    engine = create_engine(url)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO workspaces (id,name,archived) VALUES ('private-space','Fixture',0)"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO discussion_channels (id,workspace_id,name,private) VALUES ('private-channel','private-space','Hidden',1)"
+            )
+        )
+    result = subprocess.run(
+        command + ["downgrade", "110_assistant_requests"],
+        env=environment,
+        capture_output=True,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert b"downgrade would expose private content" in result.stderr
+    with engine.connect() as connection:
+        assert (
+            connection.scalar(
+                text(
+                    "SELECT private FROM discussion_channels WHERE id='private-channel'"
+                )
+            )
+            == 1
+        )
+        assert "discussion_channel_access" in inspect(connection).get_table_names()
+    engine.dispose()

@@ -18,6 +18,8 @@ interface Props {
 interface Channel {
   id: string;
   name: string;
+  private: boolean;
+  can_manage: boolean;
 }
 interface Msg {
   id: number;
@@ -114,7 +116,7 @@ function Discussions({ workspaceId, accessToken }: Props) {
               aria-pressed={c.id === channel?.id}
               onClick={() => setSelected(c.id)}
             >
-              # {c.name}
+              # {c.name}{c.private ? " · private" : ""}
             </button>
           ))}
           <details>
@@ -127,6 +129,7 @@ function Discussions({ workspaceId, accessToken }: Props) {
                   json("POST", {
                     name: field(data, "name"),
                     project_id: field(data, "project") || null,
+                    private: data.has("private"),
                   }),
                 );
                 setSelected(created.id);
@@ -135,6 +138,10 @@ function Discussions({ workspaceId, accessToken }: Props) {
               <label>
                 Channel name
                 <input name="name" required maxLength={60} />
+              </label>
+              <label>
+                <input type="checkbox" name="private" />
+                Private channel (only explicitly granted workspace members)
               </label>
               <label>
                 Scope
@@ -272,9 +279,12 @@ function Thread({
   const remove = useMutation({
     mutationFn: (id: number) => write(path + "/" + id, json("DELETE")),
   });
+  if (live.status === 'Session expired or access revoked')
+    return <p role="status">Session expired or access revoked</p>;
   return (
     <>
-      <h2># {channel.name}</h2>
+      <h2># {channel.name}{channel.private ? " · private" : ""}</h2>
+      {channel.private && <ChannelMembers {...{workspaceId, accessToken, channel, members, write}} />}
       <small role="status">
         {live.status}
         {live.online.length > 0 && " · Online: " + live.online.join(", ")}
@@ -389,4 +399,33 @@ function Thread({
       </Form>
     </>
   );
+}
+
+
+function ChannelMembers({workspaceId, accessToken, channel, members, write}: ThreadProps) {
+  const grants = useQuery({
+    queryKey: ["discussion", workspaceId, accessToken, channel.id, "access"],
+    queryFn: ({signal}) => request<{id: string; name: string}[]>(
+      "/workspaces/"+workspaceId+"/channels/"+channel.id+"/members", {signal}, accessToken),
+  });
+  const change = useMutation({
+    mutationFn: ({id, method}: {id: string; method: string}) =>
+      write("/channels/"+channel.id+"/members/"+id, json(method)),
+  });
+  return <details><summary>Private channel access</summary>
+    {grants.error && <ErrorNotice error={grants.error} />}
+    <ul>{grants.data?.map(member => <li key={member.id}>{member.name}{channel.can_manage &&
+      <button disabled={change.isPending} onClick={() => {
+        if (window.confirm("Remove this member's channel access?")) change.mutate({id:member.id,method:"DELETE"});
+      }}>Remove channel access for {member.name}</button>}</li>)}</ul>
+    {channel.can_manage && <Form submit="Grant channel access" onSave={async data => {
+      await change.mutateAsync({id:field(data,"member"),method:"PUT"});
+    }}><label>Workspace member<select name="member" required>
+      <option value="">Select a member</option>
+      {members.filter(member => !grants.data?.some(grant => grant.id === member.id)).map(member =>
+        <option key={member.id} value={member.id}>{member.name}</option>)}
+    </select></label></Form>}
+    {change.error && <ErrorNotice error={change.error} />}
+    <small>Privacy is fixed at creation. The creator retains access; workspace removal revokes all channel grants.</small>
+  </details>;
 }

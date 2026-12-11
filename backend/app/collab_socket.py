@@ -9,7 +9,8 @@ from sqlalchemy import delete, func, select
 from starlette.concurrency import run_in_threadpool
 
 from .auth import User, authenticated, require_member
-from .collab_models import Channel, Lease, TimelineEvent, uid
+from .channel_access import channel_for, visible_event
+from .collab_models import Lease, TimelineEvent, uid
 from .db import SessionLocal
 
 router = APIRouter()
@@ -20,9 +21,7 @@ def snapshot(workspace_id, channel_id, token, lease_id, renew, typing):
         session = authenticated(db, token)
         user = db.get(User, session.user_id)
         member = require_member(workspace_id, db, user)
-        channel = db.get(Channel, channel_id)
-        if not channel or channel.workspace_id != workspace_id:
-            raise HTTPException(404)
+        channel_for(db, workspace_id, channel_id, user.id)
         now = int(time.time())
         if renew or typing:
             lease = db.get(Lease, lease_id)
@@ -48,7 +47,7 @@ def snapshot(workspace_id, channel_id, token, lease_id, renew, typing):
             "type": "state",
             "revision": db.scalar(
                 select(func.max(TimelineEvent.id)).where(
-                    TimelineEvent.workspace_id == workspace_id
+                    TimelineEvent.workspace_id == workspace_id, visible_event(user.id)
                 )
             )
             or 0,

@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 
 type Live = {online: string[]; typing: string[]; revision: number}
 function liveState(raw: unknown): Live {
-  if (typeof raw !== 'string' || raw.length > 20000) throw new Error('Invalid live frame')
+  if (typeof raw !== 'string' || raw.length > 131072) throw new Error('Invalid live frame')
   const state = JSON.parse(raw)
   if (state?.type !== 'state' || !Number.isSafeInteger(state.revision) || state.revision < 0 ||
       !Array.isArray(state.online) || !Array.isArray(state.typing) ||

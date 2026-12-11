@@ -53,6 +53,34 @@ test('two authorized browsers exchange persistent messages and notification stat
   await recipient.setOffline(false);
   await expect(second.getByRole('status').filter({hasText:'Connected'})).toBeVisible();
   await expect(second.getByText('Persisted during disconnect',{exact:true})).toHaveCount(1);
+  // Private membership protects REST, search and the already-connected socket.
+  await first.getByText('New channel',{exact:true}).click();
+  await first.getByLabel('Channel name',{exact:true}).fill('restricted');
+  await first.getByLabel('Private channel (only explicitly granted workspace members)',{exact:true}).check();
+  await first.getByRole('button',{name:'Create channel',exact:true}).click();
+  await expect(first.getByRole('heading',{name:'# restricted · private',exact:true})).toBeVisible();
+  await second.reload();
+  await expect(second.getByRole('button',{name:'# restricted · private',exact:true})).toHaveCount(0);
+  const privateChannel=(await (await owner.request.get(root+'/channels',{headers:ah})).json()).find((c:{name:string})=>c.name==='restricted');
+  expect((await recipient.request.get(root+'/channels/'+privateChannel.id+'/messages',{headers:bh})).status()).toBe(404);
+  await first.getByText('Private channel access',{exact:true}).click();
+  await first.getByRole('combobox',{name:'Workspace member',exact:true}).selectOption(b.user.id);
+  await first.getByRole('button',{name:'Grant channel access',exact:true}).click();
+  await second.reload();
+  await second.getByRole('button',{name:'# restricted · private',exact:true}).click();
+  await expect(second.getByRole('status').filter({hasText:'Connected'})).toBeVisible();
+  await first.getByLabel('Message',{exact:true}).fill('Private browser fixture');
+  await first.getByRole('button',{name:'Send message',exact:true}).click();
+  await expect(second.getByText('Private browser fixture',{exact:true})).toBeVisible();
+  first.once('dialog', dialog=>dialog.accept());
+  await first.getByRole('button',{name:'Remove channel access for Recipient live',exact:true}).click();
+  await expect(second.getByRole('status').filter({hasText:'Session expired or access revoked'})).toBeVisible();
+  await expect(second.getByText('Private browser fixture',{exact:true})).toHaveCount(0);
+  expect((await recipient.request.get(root+'/search?q=Private%20browser',{headers:bh})).ok()).toBeTruthy();
+  expect((await (await recipient.request.get(root+'/search?q=Private%20browser',{headers:bh})).json()).messages).toEqual([]);
+  // Reconnect to a public channel, then revoke the whole session.
+  await second.reload();
+  await expect(second.getByRole('status').filter({hasText:'Connected'})).toBeVisible();
   // Session revocation must terminate an already-authorized socket too.
   expect((await recipient.request.post('/api/v1/auth/logout',{headers:{'X-Requested-With':'DevCollab'}})).status()).toBe(204);
   await expect(second.getByRole('status').filter({hasText:'Session expired or access revoked'})).toBeVisible();

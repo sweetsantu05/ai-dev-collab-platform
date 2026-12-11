@@ -91,3 +91,15 @@ test('policy denial stops retries and malformed frames cannot retain connected p
   act(() => vi.advanceTimersByTime(60000));
   expect(Socket.all).toHaveLength(2);
 });
+
+
+test('bounded state accepts the server maximum of escaped Unicode presence names', () => {
+  const hook = setup(); const socket = Socket.all[0];
+  const name = 'λ'.repeat(100);
+  const data = JSON.stringify({type:'state', revision:1, online:Array(100).fill(name), typing:Array(100).fill(name)})
+    .replaceAll('λ', '\\u03bb');
+  expect(data.length).toBeGreaterThan(20000);
+  act(() => {socket.open(); socket.onmessage?.({data});});
+  expect(hook.result.current.status).toBe('Connected');
+  expect(hook.result.current.online).toHaveLength(100);
+});

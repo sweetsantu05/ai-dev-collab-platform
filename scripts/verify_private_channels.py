@@ -1,0 +1,101 @@
+"""Real PostgreSQL grant races and revocation/write ordering; synthetic fixtures only."""
+
+import time
+from concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
+
+import httpx
+from app.auth import Membership
+from app.collab_models import Channel, ChannelAccess, Message
+from app.db import SessionLocal
+from sqlalchemy import func, select, text
+
+root = "http://localhost:8000/api/v1"
+with httpx.Client(base_url=root, timeout=30) as client:
+
+    def account():
+        response = client.post(
+            "/auth/register",
+            json={
+                "name": "Private fixture",
+                "email": f"private-{uuid4()}@example.org",
+                "password": str(uuid4()),
+            },
+        )
+        response.raise_for_status()
+        body = response.json()
+        return body["user"]["id"], {"Authorization": "Bearer " + body["access_token"]}
+
+    owner, headers = account()
+    member, other_headers = account()
+    response = client.post(
+        "/workspaces", headers=headers, json={"name": "Private concurrency fixture"}
+    )
+    response.raise_for_status()
+    wid = response.json()["id"]
+    path = f"/workspaces/{wid}/channels"
+    with SessionLocal.begin() as db:
+        assert db.get_bind().dialect.name == "postgresql"
+        db.add(Membership(workspace_id=wid, user_id=member, role="developer"))
+    response = client.post(
+        path, headers=headers, json={"name": "Restricted", "private": True}
+    )
+    response.raise_for_status()
+    cid = response.json()["id"]
+    path += "/" + cid
+
+    def grant(_):
+        return httpx.put(
+            root + path + "/members/" + member, headers=headers, timeout=30
+        ).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert list(pool.map(grant, range(2))) == [204, 204]
+    with SessionLocal() as db:
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(ChannelAccess)
+                .where(ChannelAccess.channel_id == cid, ChannelAccess.user_id == member)
+            )
+            == 1
+        )
+    print("PASS: concurrent private grants retain one scoped membership")
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with SessionLocal.begin() as db:
+            # Revoke holds the same parent-row lock used by message writes. Wait
+            # for PostgreSQL to report the real blocked writer before committing.
+            db.scalar(select(Channel).where(Channel.id == cid).with_for_update())
+            pid = db.scalar(text("select pg_backend_pid()"))
+            db.delete(db.get(ChannelAccess, (cid, member)))
+            db.flush()
+            pending = pool.submit(
+                httpx.post,
+                root + path + "/messages",
+                headers=other_headers,
+                json={"body": "must not persist", "client_id": str(uuid4())},
+                timeout=30,
+            )
+            deadline = time.monotonic() + 10
+            while not db.scalar(
+                text(
+                    "select count(*) from pg_stat_activity where :pid = ANY(pg_blocking_pids(pid))"
+                ),
+                {"pid": pid},
+            ):
+                assert time.monotonic() < deadline, "Writer did not reach channel lock"
+                time.sleep(0.05)
+        assert pending.result().status_code == 404
+    with SessionLocal() as db:
+        assert (
+            db.scalar(
+                select(func.count())
+                .select_from(Message)
+                .where(Message.channel_id == cid)
+            )
+            == 0
+        )
+    assert client.get(path + "/messages", headers=other_headers).status_code == 404
+    assert client.get(f"/workspaces/{wid}/activity", headers=other_headers).json() == []
+    print("PASS: revoked grant rejects a genuinely blocked concurrent message write")

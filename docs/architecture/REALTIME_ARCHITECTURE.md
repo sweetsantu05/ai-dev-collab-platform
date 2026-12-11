@@ -27,3 +27,9 @@ sequenceDiagram
   Socket-->>Browser: New snapshot
   Browser->>SQL: Refetch even if revision unchanged
 ```
+
+Private channels are immutable at creation. Only explicitly granted current workspace members may read them; workspace administrators have no implicit private read permission. The creator and already-granted owner/admin can manage access. The creator cannot be removed through channel controls. Composite membership foreign keys cascade grants away on workspace removal; later rejoin requires a new grant. If no authorized manager remains, administrative recovery/ownership transfer is not yet implemented.
+
+`channel_access.py` supplies shared channel/event predicates for REST, sockets, global message search, activity and notification/unread feeds. Mention delivery excludes nonmembers of a private channel, and previously persisted notices are filtered again at read time. Message writes and grant/revoke commands take the same PostgreSQL channel row lock; a blocked writer rechecks its grant after the lock is obtained. Current sockets revalidate access and close1008 after revocation. The thread hides its cached messages on that policy-close state. Public channels retain inherited workspace access.
+
+Migration120 preserves existing channels as public. Downgrade refuses to remove privacy metadata if private channels exist: an old application would otherwise treat private content as public. Do not bypass this guard; restore/redeploy a privacy-aware version and plan an authorized data migration.

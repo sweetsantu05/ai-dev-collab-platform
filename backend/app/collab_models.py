@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy import ForeignKey, ForeignKeyConstraint, Index, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -24,6 +24,24 @@ class Channel(Base):
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
     project_id: Mapped[str | None] = mapped_column(ForeignKey("projects.id"))
     name: Mapped[str] = mapped_column(String(60))
+    private: Mapped[bool] = mapped_column(default=False)
+    creator_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+
+
+class ChannelAccess(Base):
+    __tablename__ = "discussion_channel_access"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "user_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            ondelete="CASCADE",
+        ),
+    )
+    channel_id: Mapped[str] = mapped_column(
+        ForeignKey("discussion_channels.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(36))
 
 
 class Message(Base):
@@ -50,6 +68,7 @@ class TimelineEvent(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"))
     actor_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    channel_id: Mapped[str | None] = mapped_column(ForeignKey("discussion_channels.id"))
     kind: Mapped[str] = mapped_column(String(80))
     summary: Mapped[str] = mapped_column(String(256))
     event_key: Mapped[str | None] = mapped_column(String(200))

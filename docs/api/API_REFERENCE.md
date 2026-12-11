@@ -68,6 +68,9 @@ Protected routes accept a short-lived bearer token and validate a live SQL sessi
 |POST|`/api/v1/workspaces/{workspace_id}/notifications/read`|Mark Seen |
 |PUT|`/api/v1/workspaces/{workspace_id}/notifications/preferences`|Preferences |
 |GET|`/api/v1/workspaces/{workspace_id}/search`|Search |
+|GET|`/api/v1/workspaces/{workspace_id}/channels/{channel_id}/members`|Channel Members |
+|PUT|`/api/v1/workspaces/{workspace_id}/channels/{channel_id}/members/{member_id}`|Grant Channel |
+|DELETE|`/api/v1/workspaces/{workspace_id}/channels/{channel_id}/members/{member_id}`|Revoke Channel |
 |GET|`/api/v1/workspaces/{workspace_id}/github`|Connections |
 |POST|`/api/v1/workspaces/{workspace_id}/github`|Connect |
 |POST|`/api/v1/workspaces/{workspace_id}/github/{cid}/sync`|Sync |
@@ -125,3 +128,5 @@ POST `/api/v1/workspaces/{workspace}/assistant/requests` accepts question, UUID 
 DELETE an owned durable assistant request to remove its input/partial output and invalidate generation. Its scoped key/fingerprint/state metadata remains as a tombstone; stream/retry return410 for removed content. Completed conversation messages remain until the conversation itself is deleted; conversation deletion erases its related request content as well.
 
 GET the request collection with bounded offset pagination for private metadata. Detail includes the owned original question and retrieval mode. Stream/retry bodies accept allow_external: true only as a fresh operation grant; external processing also requires the original immutable payload grant. Altered original consent requires a new request/key. Missing renewed consent returns422 before provider/embedding calls. Provider SSE has60-second total/20-second network limits.
+
+Private channels: POST channels accepts `private` (default false); privacy is immutable. GET channels returns only accessible channels with `private` and `can_manage`. GET channel members lists grants; PUT/DELETE member UUID grants/revokes idempotently for the creator or an explicitly granted administrator. Unassigned administrators cannot read private channels. The creator retains access. All content paths return404 when channel access is absent; viewers can read but cannot send or manage grants. Current access also filters search, activity, notifications and sockets.

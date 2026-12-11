@@ -1,6 +1,6 @@
 # Milestone acceptance
 
-Reconciled baseline de3a3fb; current assistant work is being verified; evidence is scoped below. A partial status does not certify every requirement in that milestone.
+Reconciled baseline de3a3fb; assistant recovery checkpoint1efb905 has green backend/frontend/integration Actions48732800786; evidence is scoped below. A partial status does not certify every requirement in that milestone.
 
 | Milestone | Scope | Status | Evidence and remaining acceptance |
 |---|---|---|---|

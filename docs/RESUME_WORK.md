@@ -4,13 +4,15 @@ Use branch `feature/devcollab-initial-platform`. Preserve commits and uncommitte
 
 ## Current checkpoint
 
-Latest verified pushed checkpoint: **5f60166**, following31a364d and f9ce5b5; original requested baseline **de3a3fb**. All three implementation checkpoints have green backend/frontend/integration Actions runs (48725336680,48726689300,48727913123 respectively). Baseline de3a3fb run48539612907 also passed. Main and prior history are preserved.
+Latest verified pushed implementation checkpoint: **1efb905**. Recovery confirmed its remote SHA and green Actions run **48732800786** (backend, frontend and integration). The browser-regression step passed; collection at that SHA contains14 workflows with mail/vector prerequisites enabled by CI. Raw Actions log downloads are blocked by managed-network403, so this evidence is job/step metadata plus suite collection, not a newly downloaded count log. Earlier31a364d/f9ce5b5/5f60166/de3a3fb history is preserved.
 
-Current verified local follow-up (commit being prepared): durable request erasure, private paginated request recovery and renewed external-processing consent. **83 backend tests, Ruff/mypy, six frontend tests and production build pass.** Actual PostgreSQL duplicate/stream and submit/delete races pass. Four current targeted Docker browser cases pass; the preceding full14-case suite passed before the final history/consent additions. Inspect the next pushed checkpoint's full CI before treating exact-source all14 as verified. No paid AI calls.
+Assistant idempotency, genuine demo/configurable streaming, private request recovery, data erasure and renewed external-processing consent are already implemented. Do not regenerate them. Saved evidence:83 backend tests, Ruff/mypy, six frontend tests/build, PostgreSQL request/stream/erasure races, previous full14 Docker browsers and four targeted recovery cases. No paid calls.
+
+Environment restart restored only initial checkout; no uncommitted edits existed. Recovered1efb905 using fetch/switch without resetting history. Old local services, logs and volumes are not available on this replacement machine; do not assume they run. Dependencies are restored locally using writable /tmp caches. Fresh test results are recorded in DEVELOPMENT_PROGRESS.md.
 
 ## Runtime and exact commands
 
-- Repository `/workspace/ai-dev-collab-platform`. Backend `.venv` and frontend `node_modules` exist.
+- Repository `/workspace/ai-dev-collab-platform`. Backend `.venv` and frontend `node_modules` have been restored. Use UV_CACHE_DIR=/tmp/devcollab-uv-cache and npm_config_cache=/tmp/devcollab-npm-cache where needed.
 - Prior native isolated API (not currently running): 8010; Vite: 5174 with `API_PROXY_TARGET=http://127.0.0.1:8010`. API SQLite `/tmp/devcollab-security-e2e.sqlite`, private synthetic mail `/tmp/devcollab-security-mail`; logs `/tmp/devcollab-security-{api,web}.log`. Cloud host ports 8000–8002/8080 are reserved; do not start native listeners there.
 - Original Compose project `devcollab`: preserve PostgreSQL/RabbitMQ volumes. Monitoring is on this project; Grafana localhost:3001. Acceptance project `devcollab-acceptance`: frontend localhost:18080, separate preserved volumes.
 - Cloud build: `WEB_PORT=18080 docker compose -p devcollab-acceptance -f compose.yaml -f infrastructure/cloud-build.yaml -f infrastructure/embedding-test.yaml -f infrastructure/test-mail.yaml build migrate frontend`. BuildKit CA secret uses existing SSL_CERT_FILE; never disable trust/proxy policy.
@@ -23,7 +25,7 @@ Current verified local follow-up (commit being prepared): durable request erasur
 
 ## Next work
 
-1. Check the next follow-up checkpoint CI; latest pushed5f60166 run48727913123 is fully green. Durable requests/streaming are implemented and locally verified. New endpoints live under /workspaces/{workspace}/assistant/requests; old /intel/ask is retained for legacy compatibility and does not provide the new key-based contract. The React assistant uses the new endpoints.
+1. Check the next follow-up checkpoint CI; latest pushed1efb905 run48732800786 is fully green. Durable requests/streaming are implemented and locally verified. New endpoints live under /workspaces/{workspace}/assistant/requests; old /intel/ask is retained for legacy compatibility and does not provide the new key-based contract. The React assistant uses the new endpoints.
 2. SPEC_AUDIT.md now covers all25 milestone requirement groups using the requested statuses. Fine-grained sentence-level acceptance remains incomplete. Sprint browser/progress and actual dedicated worker SIGKILL recovery now pass. Continue remaining reconnect/permission/failure acceptance, then private channels/events, async indexing and retention/analytics.
 3. Complete remaining P0 acceptance edges (ownership/session races now pass; dedicated worker OS-kill now passes; broader reconnect/failure checks remain) and full regression at major checkpoints. Never weaken permissions/throttles to pass tests.
 4. Keep matrix/progress/results accurate, update this file after commits and push verified checkpoints. A focused learning/interview handbook now exists; do not regenerate it. A final audit/report/draft PR remains work, not release certification.
@@ -34,9 +36,9 @@ Prometheus authenticated scrape is up, config/alert validation and Grafana datab
 
 ## Exact continuation
 
-Acceptance Docker stack18080 is migrated through110 and contains current images. Prior original devcollab volumes are preserved; rebuild/migrate before using it. Native8010/5174 were stopped on environment restart.
+Prior environment used acceptance Docker18080 through migration110. This replacement environment needs fresh service initialization; no local running-stack or preserved-volume claim is made. Native8010/5174 are not running.
 
-1. Commit/push the verified assistant recovery/privacy follow-up if still uncommitted; inspect git diff and staged secret scan first. Check remote backend/frontend/integration including all14 browser workflows.
+1. Assistant follow-up1efb905 is pushed and green. Commit/push this recovery documentation checkpoint, then implement remaining reconnect/permission/failure acceptance before private channel authorization/read cursors. Inspect next checkpoint CI before proceeding.
 2. Continue outstanding P0 failure/permission acceptance, then P1 private-channel ACLs/read cursors, notification completeness and durable asynchronous indexing. See SPEC_AUDIT.md for all25 groups; it is conservative and not complete sentence-level release certification.
 3. Assistant code copy/highlighting, retention scheduling/load budgets, analytics/exports, full accessibility/manual QA and production rehearsal remain incomplete. Do not repeat working implementations or claim the application complete.
 4. Keep progress/matrix/results and this current checkpoint section synchronized. No open PR existed at last check; an authorized draft PR may be created for review, never merged automatically.

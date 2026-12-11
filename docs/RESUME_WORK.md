@@ -4,7 +4,7 @@ Use branch `feature/devcollab-initial-platform`. Preserve commits and uncommitte
 
 ## Current checkpoint
 
-Latest verified starting checkpoint: de3a3fb (branch feature/devcollab-initial-platform). Git history and clean working tree confirmed. Recorded local evidence: 69 backend tests, Ruff/mypy, five frontend tests, production build, all nine Docker browser workflows, actual PostgreSQL concurrency and isolated logical backup/restore passed. Remote Actions run48539612907 at de3a3fb is confirmed green for backend/frontend/integration, resolving the prior recovery-navigation test failure. Earlier failed runs remain historical evidence.
+Latest verified pushed implementation checkpoint:31a364d; original starting checkpoint de3a3fb (branch feature/devcollab-initial-platform). Git history and clean working tree confirmed. Recorded local evidence: 69 backend tests, Ruff/mypy, five frontend tests, production build, all nine Docker browser workflows, actual PostgreSQL concurrency and isolated logical backup/restore passed. Remote Actions run48539612907 at de3a3fb is confirmed green for backend/frontend/integration, resolving the prior recovery-navigation test failure. Earlier failed runs remain historical evidence.
 
 Current work adds durable streaming assistant requests and migration110_assistant_requests. 75 backend tests, Ruff/mypy, five frontend tests/build, PostgreSQL stream race and full10-case Docker browser run plus targeted lost-response case pass. No paid AI calls.
 Architecture/API/security/test/deployment/learning/interview docs and README are added in the current documentation checkpoint. They describe actual symbols/limitations, not completed production acceptance.
@@ -24,9 +24,9 @@ Architecture/API/security/test/deployment/learning/interview docs and README are
 
 ## Next work
 
-1. Inspect remote Actions for the new assistant checkpoint after push; repair any failures. Durable requests/streaming are implemented and locally verified. New endpoints live under /workspaces/{workspace}/assistant/requests; old /intel/ask is retained for legacy compatibility and does not provide the new key-based contract. The React assistant uses the new endpoints.
-2. After checkpointing, audit all25 milestones against SPEC requirements using VERIFIED/PARTIALLY_VERIFIED/IMPLEMENTED_UNVERIFIED/NOT_IMPLEMENTED/BLOCKED; continue remaining work by priority. No whole-product completion claim.
-3. Complete remaining P0 acceptance edges (ownership/session races, current worker OS-kill/reconnect failure checks) and full regression at major checkpoints. Never weaken permissions/throttles to pass tests.
+1. Assistant checkpoint31a364d remote run48725336680 is fully green. Inspect the next audit/review checkpoint after push. Durable requests/streaming are implemented and locally verified. New endpoints live under /workspaces/{workspace}/assistant/requests; old /intel/ask is retained for legacy compatibility and does not provide the new key-based contract. The React assistant uses the new endpoints.
+2. SPEC_AUDIT.md now covers all25 milestone requirement groups using the requested statuses. Fine-grained sentence-level acceptance remains incomplete. Continue P0 sprint browser and actual worker termination/reconnect acceptance, then private channels/events, async indexing and retention/analytics.
+3. Complete remaining P0 acceptance edges (ownership/session races now pass; current worker OS-kill/reconnect failure checks remain) and full regression at major checkpoints. Never weaken permissions/throttles to pass tests.
 4. Keep matrix/progress/results accurate, update this file after commits and push verified checkpoints. A focused learning/interview handbook now exists; do not regenerate it. A final audit/report/draft PR remains work, not release certification.
 
 ## Operational caveats

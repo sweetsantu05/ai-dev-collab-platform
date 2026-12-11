@@ -1,4 +1,4 @@
-import { useState, lazy, Suspense } from "react";
+import { useState, useRef, lazy, Suspense } from "react";
 import { useSearchParams } from "react-router-dom";
 const KnowledgeAssistant = lazy(() =>
   import("./KnowledgeAssistant").then((module) => ({
@@ -19,6 +19,19 @@ export function IntelPanel({
   const path = "/workspaces/" + workspaceId + "/intel",
     cache = useQueryClient();
   const [code, setCode] = useState("");
+  const [language, setLanguage] = useState("python"),
+    [context, setContext] = useState(""),
+    [consent, setConsent] = useState(false);
+  const identity = useRef<{ signature: string; key: string } | null>(null);
+  const capabilities = useQuery({
+    queryKey: [path, accessToken, "review-capabilities"],
+    queryFn: () =>
+      request<{ provider: string; model: string }>(
+        path + "/capabilities",
+        {},
+        accessToken,
+      ),
+  });
   const reviews = useQuery({
     queryKey: [path, "reviews"],
     queryFn: () =>
@@ -30,42 +43,96 @@ export function IntelPanel({
     refetchInterval: 3000,
   });
   const submit = useMutation({
-    mutationFn: () =>
-      request(
+    mutationFn: () => {
+      const payload = { language, code, context, allow_external: consent };
+      const signature = JSON.stringify(payload);
+      if (identity.current?.signature !== signature)
+        identity.current = { signature, key: crypto.randomUUID() };
+      return request(
         path + "/reviews",
-        json("POST", {
-          language: "python",
-          code,
-          submission_key: crypto.randomUUID(),
-        }),
+        json("POST", { ...payload, submission_key: identity.current.key }),
         accessToken,
-      ),
-    onSuccess: () => cache.invalidateQueries({ queryKey: [path, "reviews"] }),
+      );
+    },
+    onSuccess: () => {
+      identity.current = null;
+      return cache.invalidateQueries({ queryKey: [path, "reviews"] });
+    },
   });
   return (
-    <section><h1>AI studio</h1>
+    <section>
+      <h1>AI studio</h1>
       <Suspense fallback={<p role="status">Loading knowledge tools…</p>}>
         <KnowledgeAssistant path={path} token={accessToken} />
       </Suspense>
       <h2>AI code reviews</h2>
       <p>
-        Demo provider produces deterministic observations. Submitted code is
-        never executed.
+        {capabilities.data?.provider === "demo"
+          ? "Demo provider produces deterministic observations."
+          : capabilities.data
+            ? "Configured provider: " +
+              capabilities.data.provider +
+              " · " +
+              capabilities.data.model
+            : "Loading provider status…"}{" "}
+        Submitted code is never executed.
       </p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          submit.mutate();
+          if (!submit.isPending) submit.mutate();
         }}
       >
         <label>
-          Python source
+          Review language
+          <select
+            value={language}
+            disabled={submit.isPending}
+            onChange={(event) => setLanguage(event.target.value)}
+          >
+            {[
+              "python",
+              "javascript",
+              "typescript",
+              "go",
+              "rust",
+              "java",
+              "sql",
+              "other",
+            ].map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {language === "python" ? "Python source" : "Source code"}
           <textarea
             required
             maxLength={30000}
             value={code}
             onChange={(e) => setCode(e.target.value)}
           />
+        </label>
+        <label>
+          Review context
+          <textarea
+            maxLength={1500}
+            value={context}
+            disabled={submit.isPending}
+            onChange={(event) => setContext(event.target.value)}
+          />
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={consent}
+            disabled={submit.isPending}
+            onChange={(event) => setConsent(event.target.checked)}
+          />
+          Allow this source and context to be sent to the configured external
+          review provider
         </label>
         <button disabled={submit.isPending}>Submit review</button>
       </form>
@@ -104,6 +171,7 @@ interface Finding {
   status: string;
 }
 interface ReviewResult {
+  provider?: string;
   findings: Finding[];
   version: number;
   status: string;
@@ -112,6 +180,8 @@ interface ReviewResult {
 function Review({ path, token }: { path: string; token: string }) {
   const cache = useQueryClient();
   const [severity, setSeverity] = useState("");
+  const [consent, setConsent] = useState(false),
+    [clipboard, setClipboard] = useState("");
   const q = useQuery({
     queryKey: [path],
     queryFn: () => request<ReviewResult>(path, {}, token),
@@ -135,7 +205,9 @@ function Review({ path, token }: { path: string; token: string }) {
         path + "/" + action,
         json(
           "POST",
-          action === "retry" ? { version: q.data!.version } : undefined,
+          action === "retry"
+            ? { version: q.data!.version, allow_external: consent }
+            : undefined,
         ),
         token,
       ),
@@ -162,9 +234,19 @@ function Review({ path, token }: { path: string; token: string }) {
         </button>
       )}
       {["failed", "cancelled"].includes(q.data.status) && (
-        <button disabled={job.isPending} onClick={() => job.mutate("retry")}>
-          Retry review
-        </button>
+        <div>
+          <label>
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(event) => setConsent(event.target.checked)}
+            />
+            Allow external processing for this review retry
+          </label>
+          <button disabled={job.isPending} onClick={() => job.mutate("retry")}>
+            Retry review
+          </button>
+        </div>
       )}
       {job.error && <p role="alert">{job.error.message}</p>}
       {q.data.error && <p role="alert">{q.data.error}</p>}
@@ -177,10 +259,11 @@ function Review({ path, token }: { path: string; token: string }) {
           ))}
         </select>
       </label>
+      {clipboard && <p role="status">{clipboard}</p>}
       {update.error && <p role="alert">{update.error.message}</p>}
       {q.data.status === "completed" && q.data.findings.length === 0 && (
         <p>
-          The demonstration rules found no observations. This limited review
+          No observations were returned by this provider. This limited review
           cannot establish code safety.
         </p>
       )}
@@ -195,6 +278,19 @@ function Review({ path, token }: { path: string; token: string }) {
             <p>{f.description}</p>
             <pre>{f.evidence}</pre>
             <p>{f.remediation}</p>
+            <button
+              onClick={async () => {
+                try {
+                  if (!navigator.clipboard) throw new Error("Clipboard unavailable");
+                  await navigator.clipboard.writeText(f.remediation);
+                  setClipboard("Remediation copied");
+                } catch {
+                  setClipboard("Clipboard unavailable; select and copy the remediation text");
+                }
+              }}
+            >
+              Copy remediation
+            </button>
             <button
               disabled={update.isPending}
               onClick={() =>

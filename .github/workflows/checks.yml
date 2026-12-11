@@ -68,6 +68,7 @@ jobs:
         shell: bash
         run: |
           docker compose exec -T backend python - < scripts/verify_transactions.py
+          docker compose exec -T backend python - < scripts/verify_identity_races.py
           docker compose exec -T backend python - < scripts/verify_worker.py
           docker compose exec -T backend python - < scripts/verify_vectors.py
           docker compose exec -T backend python - < scripts/verify_tools.py

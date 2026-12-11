@@ -831,7 +831,7 @@ function Sprints({
           <ErrorNotice error={q.error} retry={q.refetch} />
         ) : q.data.length ? (
           q.data.map((s) => (
-            <article key={s.id} className="row">
+            <article key={s.id} className="row sprint-row">
               <div>
                 <b>{s.name}</b>
                 <small>
@@ -840,6 +840,7 @@ function Sprints({
                 <p>{s.goal}</p>
               </div>
               <span className="pill">{s.status}</span>
+              <SprintProgress path={path} session={session} sprint={s} />
               {editable && s.status !== "completed" && (
                 <Form
                   submit={
@@ -861,5 +862,40 @@ function Sprints({
         )}
       </div>
     </>
+  );
+}
+
+function SprintProgress({
+  path,
+  session,
+  sprint,
+}: {
+  path: string;
+  session: Context["session"];
+  sprint: Sprint;
+}) {
+  const progress = useRead<{
+    issues: number;
+    completed: number;
+    estimate: number;
+    completed_estimate: number;
+  }>(path + "/sprints/" + sprint.id + "/progress", session);
+  if (progress.isPending) return <Loading />;
+  if (progress.error)
+    return <ErrorNotice error={progress.error} retry={progress.refetch} />;
+  const value = progress.data;
+  return (
+    <section className="sprint-progress" aria-label={sprint.name + " progress"}>
+      <progress
+        aria-label={sprint.name + " issue completion"}
+        value={value.completed}
+        max={value.issues || 1}
+      />
+      <p>
+        {value.completed} of {value.issues} issues completed ·{" "}
+        {value.completed_estimate} of {value.estimate} estimate points completed
+      </p>
+      {!value.issues && <small>No issues in this sprint.</small>}
+    </section>
   );
 }

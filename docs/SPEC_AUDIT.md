@@ -34,13 +34,13 @@ Evidence: backend pytest (75 after assistant changes), five Vitest cases, produc
 |6 / 14|Project repository/document/analytics views and project member policies|PARTIALLY_VERIFIED|Workspace repositories, project-linked knowledge and common membership; dedicated complete project views absent|
 |7 / 16|Persistent drag/keyboard movement, optimistic rollback, relative anchors/rebalance|VERIFIED|Board ordering API/PG race and browser rollback/reload tests; touch-specific acceptance separate|
 |7 / 15,16|Server filtering/pagination/page counts and backlog|VERIFIED|54-issue browser pagination plus API bounded queries; offset shifts documented|
-|7 / 16,27|Sprint create/start/complete, invalid transitions, incomplete return and estimates|PARTIALLY_VERIFIED|API sprint lifecycle/estimate aggregate; full sprint browser acceptance pending|
-|7 / 16|Burndown or equivalent accessible progress visualization|PARTIALLY_VERIFIED|Stored progress counts exist; chart/complete accessible visualization incomplete|
+|7 / 16,27|Sprint create/start/complete, invalid transitions, incomplete return and estimates|PARTIALLY_VERIFIED|API sprint lifecycle/estimate aggregate; full create/assign/start/complete/progress/mobile browser acceptance now passes|
+|7 / 16|Burndown or equivalent accessible progress visualization|PARTIALLY_VERIFIED|Native accessible issue progress and estimate counts now connect to stored API and pass browser lifecycle/mobile acceptance; historical burndown absent|
 |7 / 27|Truthful dashboard aggregates and date filtering|PARTIALLY_VERIFIED|work.dashboard and cache tests; full requested analytics below remain absent|
 |8 / 33|Redis cache-aside, tenant/user/revision key, TTL/invalidation, SQL fallback|VERIFIED|test_cache and actual TTL/outage scripts; no security bypass on outage|
 |8 / 33|Redis rate/presence/pubsub and stampede prevention|PARTIALLY_VERIFIED|Rate/presence deliberately use SQL; cross-process SQL snapshots work, Redis pubsub/stampede coordination absent|
 |8 / 34|RabbitMQ/Celery durable review state and broker-failure handling|VERIFIED|verify_worker and intel regression|
-|8 / 34|Bounded beat recovery/version fencing/cancellation/retry|PARTIALLY_VERIFIED|Reconciliation and abandoned-state smoke; actual OS-killed in-flight worker not accepted|
+|8 / 34|Bounded beat recovery/version fencing/cancellation/retry|PARTIALLY_VERIFIED|Reconciliation and abandoned-state smoke; actual dedicated-worker SIGKILL recovery now passes; broad termination/load matrix remains|
 |8 / 34|Async sync/index/embed jobs, dead letters, resource budgets, jitter policy|NOT_IMPLEMENTED|Index/embed are bounded synchronous paths; review recovery uses a fixed schedule/budget|
 |9 / 20,21|Demo rules, structured finding validation/evidence uncertainty, finding resolve/dismiss/filter|VERIFIED|Provider/intel tests and review browser scenario; demo rule is intentionally narrow|
 |9 / 21|Review language/context selection, remediation clipboard, external consent in UI|PARTIALLY_VERIFIED|Language/context/consent submission and explicit retry consent implemented; unit payload/retry-key checks and actual demo job browser pass; clipboard feedback has source but its dedicated acceptance is pending|
@@ -94,7 +94,7 @@ Evidence: backend pytest (75 after assistant changes), five Vitest cases, produc
 |19 / 24|Allowlisted one-call scoped read/draft tools, private expiring preview/explicit atomic confirm|VERIFIED|Tool API/browser and actual concurrent confirm smoke|
 |19 / 24|PR summary/doc draft tools, autonomous provider-selected bounded tool orchestration|NOT_IMPLEMENTED|Current manual controlled registry supports a subset only|
 |20 / 34,39|Bounded reconciliation/version fences/broker outage/partial assistant recovery|VERIFIED|Intel/assistant tests and real scheduled abandoned-state recovery|
-|20 / 34,39|OS-killed worker, DB pool exhaustion, migrations under failure, queue dead-letter rehearsal|IMPLEMENTED_UNVERIFIED|Some recovery mechanisms exist; these exact destructive/failure acceptances unexecuted|
+|20 / 34,39|OS-killed worker, DB pool exhaustion, migrations under failure, queue dead-letter rehearsal|IMPLEMENTED_UNVERIFIED|Some recovery mechanisms exist; dedicated worker SIGKILL now passes; pool/migration/dead-letter acceptances remain unexecuted|
 |21 / 38|Safe structured logs/request IDs, protected HTTP/job metrics/config/alerts/dashboard|VERIFIED|HTTP tests, config/provisioning and remote integration monitoring check|
 |21 / 38|Local managed Grafana datasource query|BLOCKED|Observed upstream403; preserve proxy restrictions. Remote success does not remove local blocker|
 |21 / 38|AI usage/latency, WS/cache/worker duration metrics, SLO/incident acceptance|PARTIALLY_VERIFIED|HTTP/job gauges and runbooks exist; complete metrics and alert-routing/SLO validation absent|
@@ -112,4 +112,4 @@ Evidence: backend pytest (75 after assistant changes), five Vitest cases, produc
 
 ## Next priority from this audit
 
-Preserve streaming checkpoint and inspect its remote run. Review language/context/consent UI and PostgreSQL ownership/refresh races are now verified. Next P0: full sprint browser scenario and worker termination recovery. Then private channel/notification event coverage, asynchronous indexing, broader assistant capability/retention/code UX and analytics. External live evaluation stays blocked without separate authorization; continue fixtures and independent work.
+Preserve streaming checkpoint and inspect its remote run. Review language/context/consent UI and PostgreSQL ownership/refresh races are now verified. Sprint lifecycle/progress browser and dedicated worker termination recovery now pass. Next P0: broader failure-path/permission coverage and complete QA acceptance. Then private channel/notification event coverage, asynchronous indexing, broader assistant capability/retention/code UX and analytics. External live evaluation stays blocked without separate authorization; continue fixtures and independent work.

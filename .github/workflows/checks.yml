@@ -74,6 +74,7 @@ jobs:
           docker compose exec -T backend python - < scripts/verify_tools.py
           docker compose exec -T backend python - < scripts/verify_assistant.py
           docker compose exec -T backend python - < scripts/verify_reconciliation.py
+          docker compose exec -T backend python - < scripts/verify_worker_termination.py
       - run: pip install uv==0.13.9
       - run: uv sync --frozen --project backend
       - run: backend/.venv/bin/python scripts/verify_backup_restore.py --project devcollab

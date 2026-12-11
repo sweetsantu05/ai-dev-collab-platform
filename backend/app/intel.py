@@ -9,7 +9,7 @@ from celery import Celery
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from kombu.exceptions import OperationalError
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from sqlalchemy import select, update
+from sqlalchemy import select, true, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -428,8 +428,18 @@ def review_detail(workspace_id: str, review_id: str, db: DB, user: Actor):
     }
 
 
+class CancelReview(Input):
+    version: int = Field(ge=1)
+
+
 @router.post("/reviews/{review_id}/cancel")
-def cancel_review(workspace_id: str, review_id: str, db: DB, user: Actor):
+def cancel_review(
+    workspace_id: str,
+    review_id: str,
+    db: DB,
+    user: Actor,
+    data: CancelReview | None = None,
+):
     require_member(workspace_id, db, user, write=True)
     scoped(db, Review, workspace_id, review_id)
     res = db.execute(
@@ -438,11 +448,16 @@ def cancel_review(workspace_id: str, review_id: str, db: DB, user: Actor):
             Review.workspace_id == workspace_id,
             Review.id == review_id,
             Review.status.in_(["queued", "running"]),
+            # Current clients fence a delayed cancel against the viewed attempt.
+            # Bodyless legacy clients retain explicit cancel-current semantics.
+            Review.version == data.version if data is not None else true(),
         )
         .values(status="cancelled", version=Review.version + 1)
     )
     if not cast(CursorResult, res).rowcount:
-        raise HTTPException(409, "Job already finished")
+        raise HTTPException(
+            409, "Job changed or already finished; reload before cancelling"
+        )
     db.commit()
     return {"status": "cancelled"}
 

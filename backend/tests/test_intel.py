@@ -117,6 +117,13 @@ def test_retry_is_versioned_and_old_worker_cannot_overwrite_new_attempt(
             path + "/retry", headers=h, json={"version": cancelled["version"]}
         )
         assert retried.status_code == 202, retried.text
+        # A delayed command from the old running version cannot cancel its retry.
+        assert (
+            client.post(path + "/cancel", headers=h, json={"version": 2}).status_code
+            == 409
+        )
+        assert client.get(path, headers=h).json()["status"] == "queued"
+
         assert (
             client.post(
                 path + "/retry", headers=h, json={"version": cancelled["version"]}

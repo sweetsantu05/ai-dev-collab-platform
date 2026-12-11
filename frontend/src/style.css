@@ -535,3 +535,18 @@ kbd {
     padding: 16px;
   }
 }
+
+.sprint-progress {
+  flex: 1 1 15rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.sprint-progress progress {
+  width: 100%;
+  max-width: 16rem;
+  accent-color: var(--accent);
+}
+
+.sprint-row {
+  flex-wrap: wrap;
+}

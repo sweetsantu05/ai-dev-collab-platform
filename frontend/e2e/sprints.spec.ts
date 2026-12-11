@@ -1,0 +1,122 @@
+import { test, expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+test("sprint creation assignment progress and completion preserve unfinished work", async ({
+  page,
+}) => {
+  const response = await page.request.post("/api/v1/auth/register", {
+    data: {
+      name: "Sprint engineer",
+      email: "sprints-" + randomUUID() + "@example.org",
+      password: randomUUID(),
+    },
+  });
+  expect(response.status()).toBe(201);
+  const account = await response.json(),
+    headers = { Authorization: "Bearer " + account.access_token };
+  const workspace = await (
+    await page.request.post("/api/v1/workspaces", {
+      headers,
+      data: { name: "Sprint acceptance" },
+    })
+  ).json();
+  const project = await (
+    await page.request.post(
+      "/api/v1/workspaces/" + workspace.id + "/projects",
+      { headers, data: { name: "Sprint release", key: "SPR" } },
+    )
+  ).json();
+  const root = "/api/v1/workspaces/" + workspace.id + "/projects/" + project.id;
+  const issues = [];
+  for (const title of ["Finished scope", "Unfinished scope"])
+    issues.push(
+      await (
+        await page.request.post(root + "/issues", { headers, data: { title } })
+      ).json(),
+    );
+  await page.goto("/projects/" + project.id + "?tab=Sprints");
+  await page.getByLabel("Sprint name").fill("Release iteration");
+  await page
+    .locator("form")
+    .filter({
+      has: page.getByRole("button", { name: "Create sprint", exact: true }),
+    })
+    .getByLabel("Start date", { exact: true })
+    .fill("2026-12-11");
+  await page
+    .locator("form")
+    .filter({
+      has: page.getByRole("button", { name: "Create sprint", exact: true }),
+    })
+    .getByLabel("End date", { exact: true })
+    .fill("2026-12-18");
+  await page
+    .getByLabel("Sprint goal")
+    .fill("Verify stored progress and safe completion");
+  await page
+    .getByRole("button", { name: "Create sprint", exact: true })
+    .click();
+  await expect(
+    page.getByText("Release iteration", { exact: true }),
+  ).toBeVisible();
+  const sprint = (
+    await (await page.request.get(root + "/sprints", { headers })).json()
+  )[0];
+  for (let i = 0; i < issues.length; i++) {
+    await page.goto("/projects/" + project.id + "?issue=" + issues[i].id);
+    const issueForm=page.locator("form").filter({has:page.getByRole("button",{name:"Save issue",exact:true})});
+    await issueForm.locator("select[name=sprint]").selectOption(sprint.id);
+    await issueForm.locator("input[name=estimate]").fill(String(i === 0 ? 3 : 5));
+    await issueForm
+      .locator("select[name=status]")
+      .selectOption(i === 0 ? "done" : "in_progress");
+    const [saved] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().endsWith("/issues/" + issues[i].id) &&
+          r.request().method() === "PATCH",
+      ),
+      page.getByRole("button", { name: "Save issue", exact: true }).click(),
+    ]);
+    expect(saved.status()).toBe(200);
+  }
+  await page.goto("/projects/" + project.id + "?tab=Sprints");
+  await page.getByRole("button", { name: "Start sprint", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Complete sprint", exact: true }),
+  ).toBeVisible();
+  const progress = page.getByRole("region", {
+    name: "Release iteration progress",
+  });
+  await expect(progress).toContainText("1 of 2 issues completed");
+  await expect(progress).toContainText("3 of 8 estimate points completed");
+  await page
+    .getByRole("button", { name: "Complete sprint", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Complete sprint", exact: true }),
+  ).toHaveCount(0);
+  const unfinished = await (
+    await page.request.get(root + "/issues/" + issues[1].id, { headers })
+  ).json();
+  expect(unfinished.status).toBe("backlog");
+  expect(unfinished.sprint_id).toBeNull();
+  const finished = await (
+    await page.request.get(root + "/issues/" + issues[0].id, { headers })
+  ).json();
+  expect(finished.status).toBe("done");
+  expect(finished.sprint_id).toBe(sprint.id);
+  expect(
+    (
+      await page.request.patch(root + "/sprints/" + sprint.id, {
+        headers,
+        data: { status: "completed" },
+      })
+    ).status(),
+  ).toBe(409);
+  await page.reload();
+  await expect(progress).toContainText("1 of 1 issues completed");
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+});

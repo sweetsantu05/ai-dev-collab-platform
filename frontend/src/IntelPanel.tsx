@@ -207,7 +207,7 @@ function Review({ path, token }: { path: string; token: string }) {
           "POST",
           action === "retry"
             ? { version: q.data!.version, allow_external: consent }
-            : undefined,
+            : { version: q.data!.version },
         ),
         token,
       ),

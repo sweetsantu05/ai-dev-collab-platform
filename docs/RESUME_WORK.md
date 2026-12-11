@@ -2,7 +2,11 @@
 
 Use `/workspace/ai-dev-collab-platform`, branch `feature/devcollab-initial-platform`. Preserve commits and uncommitted edits. Read AGENTS.md, this file, FEATURE_MATRIX.md, SPEC_AUDIT.md and the latest DEVELOPMENT_PROGRESS.md entry. Read only relevant SPEC sections; section55 defines priority. Do not restart working features.
 
-## Current checkpoint
+## Immediate priority: DevCollab Liquid frontend
+
+The uploaded LIQUID_GLASS_BRIEF.md supersedes prior visual instructions. Frontend transformation now takes priority over the backend notification/indexing backlog. Read UI_UX_AUDIT.md, DESIGN_SYSTEM.md and UI_UX_PROGRESS.md before continuing. Preserve all working APIs, permissions, assistant idempotency/streaming and data. Material foundations/shell are locally verified (91 backend/ten frontend/all14 browser;34 sampled visual cases) and being checkpointed; next is landing/authentication; visual/test evidence and exact next UI steps live in UI_UX_PROGRESS.md. The full redesign is not complete.
+
+## Backend continuity baseline
 
 Latest pushed implementation: **e73405d** (migration130, monotonic channel read state and current-permission revalidation). Local verification: **91 backend tests**, Ruff/mypy22 modules, **ten frontend tests**, production build, **all14 rebuilt Docker Chromium workflows**, actual PostgreSQL grant/revoke/read-cursor/workspace-removal races. Remote run **48753220221** is fully green across backend/frontend/integration, including service races, isolated restore, the14-workflow browser step and monitoring. The following documentation-only commit records this result; e73405d is the verified implementation SHA.
 
@@ -24,7 +28,7 @@ This replacement machine initially contained only the initial checkout and no un
 - Replacement checkout file modes required755 on infrastructure/postgres and644 on its nonsecret SQL/Nginx config for container readers. Secrets/.env remain private. No blanket permission change.
 - Latest logs: `/tmp/devcollab-cursors-backend.log` (91 passed,56.96s), `/tmp/devcollab-cursors-all-browser.log` (14 passed,45.8s). Historical85% coverage is not a current coverage measurement. Raw Actions log downloads get managed403; use job/step metadata without bypassing policy.
 
-## Exact next work
+## Backend backlog — resume after the visual transformation
 
 1. Implementation e73405d is fully verified in Actions48753220221. Check git status/recent history and preserve any newer edits. Commit/push continuation documentation if still uncommitted. Preserve draft PR and main, then continue the next functional milestone below.
 2. Audit remaining P0 permission/reconnect/failure acceptance without repeating proven cases. Pool exhaustion, broad role/browser edges, migration-failure and representative packet-loss/load acceptance remain partial. Controlled transport loss, lease expiry and actual review-worker SIGKILL recovery are already tested.

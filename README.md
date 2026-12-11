@@ -4,6 +4,14 @@ Build together. Ship smarter.
 
 DevCollab is a developer collaboration application with project/issue/sprint planning, persistent team discussion, notifications, repository search, AI review and a source-cited assistant. It is under active development with AI assistance. [SPEC.md](SPEC.md) defines the product; the [feature matrix](docs/FEATURE_MATRIX.md) distinguishes implementation, executed evidence and remaining acceptance.
 
+## DevCollab Liquid — in progress
+
+The first visual checkpoint introduces floating navigation, intentional mobile controls, readable solid content and device-level transparency/motion preferences. Existing application workflows remain real and tested. Dedicated page redesigns are still underway; see [UI progress](docs/UI_UX_PROGRESS.md) and the [design system](docs/DESIGN_SYSTEM.md).
+
+![Actual DevCollab Liquid workspace with synthetic audit data](docs/assets/liquid/after/overview-light-1440.jpg)
+
+[Dark workspace](docs/assets/liquid/after/overview-dark-1440.jpg) · [Mobile](docs/assets/liquid/after/responsive-overview-dark-390.jpg) · [Before audit](docs/UI_UX_AUDIT.md)
+
 ## Working features
 
 - Accounts, Argon2 passwords, rotating refresh cookies, revocable sessions, profile/password controls and development recovery capture.

@@ -27,7 +27,7 @@ test("assistant streams demo output, cancels and retries one durable request", a
           headers,
           data: {
             title: "Deployment " + i,
-            body: "Deployment health checks use isolated synthetic fixtures. ".repeat(
+            body: `Deployment guide ${i}: health checks use isolated synthetic fixtures. `.repeat(
               20,
             ),
           },
@@ -151,7 +151,7 @@ test("request-data erasure stops generation and clears retained partial output",
       headers,
       data: {
         title: "Retention " + i,
-        body: "Retention privacy cleanup uses private synthetic fixtures. ".repeat(
+        body: `Retention guide ${i}: privacy cleanup uses private synthetic fixtures. `.repeat(
           20,
         ),
       },

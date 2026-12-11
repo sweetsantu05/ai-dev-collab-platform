@@ -453,59 +453,72 @@ function Assistant({
           <p>
             {generation.status} · attempt {generation.attempt}
           </p>
-          <SafeMarkdown body={partial} />
-          <label>
-            <input
-              type="checkbox"
-              checked={retryConsent}
-              onChange={(event) => setRetryConsent(event.target.checked)}
-            />
-            Allow configured external AI processing when recovering or retrying
-            this request
-          </label>
-          <button
-            onClick={() =>
-              void cancelGeneration().catch(() => recover.mutate(false))
-            }
+          <div
+            className="generation-toolbar"
+            role="group"
+            aria-label="Generation controls"
           >
-            Cancel generation
-          </button>
-          <button
-            disabled={ask.isPending || recover.isPending}
-            onClick={() => recover.mutate(false)}
-          >
-            Recover response
-          </button>
-          <button
-            disabled={ask.isPending || recover.isPending}
-            onClick={() => recover.mutate(true)}
-          >
-            Retry stopped generation
-          </button>
-          <button
-            disabled={erase.isPending}
-            onClick={() => {
-              if (
-                window.confirm(
-                  "Remove saved request input and partial output? Completed answers remain in conversation history.",
+            <label>
+              <input
+                type="checkbox"
+                checked={retryConsent}
+                onChange={(event) => setRetryConsent(event.target.checked)}
+              />
+              Allow configured external AI processing when recovering or
+              retrying this request
+            </label>
+            <button
+              onClick={() =>
+                void cancelGeneration().catch(() => recover.mutate(false))
+              }
+            >
+              Cancel generation
+            </button>
+            <button
+              disabled={ask.isPending || recover.isPending}
+              onClick={() => recover.mutate(false)}
+            >
+              Recover response
+            </button>
+            <button
+              disabled={ask.isPending || recover.isPending}
+              onClick={() => recover.mutate(true)}
+            >
+              Retry stopped generation
+            </button>
+            <button
+              disabled={erase.isPending}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    "Remove saved request input and partial output? Completed answers remain in conversation history.",
+                  )
                 )
-              )
-                erase.mutate();
-            }}
+                  erase.mutate();
+              }}
+            >
+              Delete request data
+            </button>
+            <button
+              disabled={ask.isPending || recover.isPending}
+              onClick={() => {
+                setGeneration(null);
+                setPartial("");
+                submission.current = null;
+                sessionStorage.removeItem(storageKey);
+              }}
+            >
+              Dismiss generation
+            </button>
+          </div>
+          <div
+            className="generation-output"
+            role="region"
+            aria-label="Streaming answer"
+            tabIndex={0}
           >
-            Delete request data
-          </button>
-          <button
-            disabled={ask.isPending || recover.isPending}
-            onClick={() => {
-              setGeneration(null);
-              setPartial("");
-              submission.current = null;
-              sessionStorage.removeItem(storageKey);
-            }}
-          >
-            Dismiss generation
-          </button>
+            <SafeMarkdown body={partial} />
+          </div>
         </section>
       )}
       {recover.error && <ErrorNotice error={recover.error} />}

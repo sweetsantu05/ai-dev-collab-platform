@@ -51,9 +51,47 @@ test('command palette supports keyboard navigation, deep links, theme and tenant
   await page.setViewportSize({width,height:900});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  }
+ // Native top-layer controls require a real browser; jsdom does not model
+ // popover light-dismiss/focus, so verify persistence and focus here.
+ await page.setViewportSize({width:1440,height:900});
+ await page.getByRole('button',{name:'Appearance settings',exact:true}).click();
+ await page.getByRole('checkbox',{name:/Reduce transparency/}).check();
+ await page.getByRole('checkbox',{name:/Reduce motion/}).check();
+ await expect(page.locator('html')).toHaveAttribute('data-transparency','reduced');
+ await page.keyboard.press('Escape');
+ await page.getByRole('button',{name:'Toggle sidebar',exact:true}).click();
+ await expect(page.locator('.shell')).toHaveClass(/compact/);
+ await page.reload();
+ await expect(page.locator('.shell')).toHaveClass(/compact/);
+ await expect(page.locator('html')).toHaveAttribute('data-transparency','reduced');
+ await expect(page.locator('html')).toHaveAttribute('data-motion','reduced');
+ expect(await page.locator('.sidebar').evaluate(el=>getComputedStyle(el).backdropFilter)).toBe('none');
+ await page.getByRole('button',{name:'User menu',exact:true}).click();
+ await expect(page.getByRole('region',{name:'Your account'}).getByRole('link',{name:'My profile',exact:true})).toBeVisible();
+ await page.keyboard.press('Escape');
+ await page.getByRole('button',{name:'Notifications',exact:true}).click();
+ await expect(page.getByRole('region',{name:'Notification center'})).toBeVisible();
+ await page.keyboard.press('Escape');
+ await page.setViewportSize({width:390,height:844});
+ await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+ const navigation=page.getByRole('dialog',{name:'Workspace navigation',exact:true});
+ await expect(navigation).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(navigation).not.toBeVisible();
+ await expect(page.getByRole('button',{name:'Open navigation',exact:true})).toBeFocused();
+ await expect(page.getByRole('navigation',{name:'Mobile navigation'})).toBeVisible();
+ if(process.env.VISUAL_REGRESSION==='1'){
+  await page.setViewportSize({width:1440,height:900});
+  await page.evaluate(()=>document.fonts.ready);
+  await expect(page.locator('.topbar')).toHaveScreenshot('liquid-topbar-dark.png',{animations:'disabled',maxDiffPixelRatio:0.002});
+  await page.getByRole('button',{name:'Switch to light theme',exact:true}).click();
+  await expect(page.locator('.topbar')).toHaveScreenshot('liquid-topbar-light.png',{animations:'disabled',maxDiffPixelRatio:0.002});
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.locator('.mobile-dock')).toHaveScreenshot('liquid-mobile-dock-light.png',{animations:'disabled',maxDiffPixelRatio:0.002});
+ }
  if(process.env.SCREENSHOT_DIR){
   await mkdir(process.env.SCREENSHOT_DIR,{recursive:true});
-  await page.screenshot({path:join(process.env.SCREENSHOT_DIR,'workspace-dark-desktop.png'),fullPage:true});
+  await page.screenshot({path:join(process.env.SCREENSHOT_DIR,'workspace-'+await page.locator('html').getAttribute('data-theme')+'-desktop.png'),fullPage:true});
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('button',{name:'Search workspace and commands'}).click();
   await page.screenshot({path:join(process.env.SCREENSHOT_DIR,'command-palette-mobile.png'),fullPage:true});

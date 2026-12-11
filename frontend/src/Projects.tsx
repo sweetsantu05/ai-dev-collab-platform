@@ -455,10 +455,10 @@ function Board({
                     if (issue) void move(issue, s);
                   }}
                 >
-                  <h3>
+                  <h2 className="lane-title">
                     {readable(s)}{" "}
                     <small>{list.filter((i) => i.status === s).length}</small>
-                  </h3>
+                  </h2>
                   {list
                     .filter((i) => i.status === s)
                     .map((i) => (

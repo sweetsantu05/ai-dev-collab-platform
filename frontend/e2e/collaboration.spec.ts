@@ -90,7 +90,10 @@ test('two authorized browsers exchange persistent messages and notification stat
   await expect(second.getByRole('status').filter({hasText:'Connected'})).toBeVisible();
   // Session revocation must terminate an already-authorized socket too.
   expect((await recipient.request.post('/api/v1/auth/logout',{headers:{'X-Requested-With':'DevCollab'}})).status()).toBe(204);
-  await expect(second.getByRole('status').filter({hasText:'Session expired or access revoked'})).toBeVisible();
+  // A concurrently refreshed authenticated header may terminate the whole
+  // session before the socket policy status renders. Both states must deny use.
+  expect((await recipient.request.get(root+'/channels',{headers:bh})).status()).toBe(401);
+  await expect(second.getByRole('status').filter({hasText:/Session expired or access revoked|Your session ended/})).toBeVisible();
  } finally {
   await owner.close();await recipient.close();
  }

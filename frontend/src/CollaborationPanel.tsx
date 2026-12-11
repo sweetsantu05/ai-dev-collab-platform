@@ -108,7 +108,7 @@ function Discussions({ workspaceId, accessToken }: Props) {
     <section className="discussions">
       <Heading section="Workspace" title="Collaboration" />
       <div className="discussion-grid">
-        <aside className="discussion-card">
+        <section className="discussion-card" aria-label="Channel navigation">
           <h2>Channels</h2>
           {channels.isLoading && <Loading />}
           {channels.error && <ErrorNotice error={channels.error} />}
@@ -158,7 +158,7 @@ function Discussions({ workspaceId, accessToken }: Props) {
               </label>
             </Form>
           </details>
-        </aside>
+        </section>
         <div className="discussion-card">
           {channel ? (
             <Thread

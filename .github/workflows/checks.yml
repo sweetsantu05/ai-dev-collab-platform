@@ -1,0 +1,107 @@
+name: Development checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: devcollab-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - run: pip install uv==0.13.9
+      - run: uv sync --frozen
+        working-directory: backend
+      - run: uv run ruff check app tests migrations
+        working-directory: backend
+      - run: uv run mypy app --ignore-missing-imports
+        working-directory: backend
+      - run: uv run pytest -q
+        working-directory: backend
+      - run: uvx --from pip-audit==2.10.1 pip-audit --path .venv/lib/python3.12/site-packages
+        working-directory: backend
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+      - run: npm ci
+        working-directory: frontend
+      - run: npm test
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - run: npm audit --omit=dev
+        working-directory: frontend
+  integration:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+      - name: Scan tracked patch history
+        shell: bash
+        run: |
+          set -o pipefail
+          git log -p -- . ':!docs/screenshots' | docker run --rm -i zricethezav/gitleaks@sha256:e1b35e12a8c6fa8901f060459cfb6b2fc4c484d3afbe3b029733a3bbfab07055 stdin --redact --no-banner
+      - run: python scripts/init_env.py
+      - name: Start fresh development services
+        run: docker compose -f compose.yaml -f infrastructure/embedding-test.yaml -f infrastructure/test-mail.yaml --profile monitoring up -d --build --wait
+      - name: Verify durable service workflows
+        shell: bash
+        run: |
+          docker compose exec -T backend python - < scripts/verify_transactions.py
+          docker compose exec -T backend python - < scripts/verify_identity_races.py
+          docker compose exec -T backend python - < scripts/verify_private_channels.py
+          docker compose exec -T backend python - < scripts/verify_worker.py
+          docker compose exec -T backend python - < scripts/verify_vectors.py
+          docker compose exec -T backend python - < scripts/verify_tools.py
+          docker compose exec -T backend python - < scripts/verify_assistant.py
+          docker compose exec -T backend python - < scripts/verify_reconciliation.py
+          docker compose exec -T backend python - < scripts/verify_worker_termination.py
+      - run: pip install uv==0.13.9
+      - run: uv sync --frozen --project backend
+      - run: backend/.venv/bin/python scripts/verify_backup_restore.py --project devcollab
+      - run: npm ci
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Browser regression with synthetic mail and embeddings
+        run: npx playwright test --workers=2 --reporter=line,github
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://localhost:8080
+          TEST_VECTORS: "1"
+          TEST_MAIL_CAPTURE_DOCKER: "1"
+      - run: backend/.venv/bin/python scripts/verify_monitoring.py
+      - name: Collect container diagnostics
+        if: failure()
+        run: docker compose logs --no-color > container-diagnostics.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
+        with:
+          name: integration-failure-evidence
+          path: |
+            frontend/test-results
+            container-diagnostics.log
+          retention-days: 7
+      - name: Stop isolated services
+        if: always()
+        run: docker compose down

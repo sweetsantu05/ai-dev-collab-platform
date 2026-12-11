@@ -1,0 +1,48 @@
+"""Exercise actual pgvector through the explicitly configured deterministic provider."""
+from uuid import uuid4
+
+import httpx
+from sqlalchemy import func, select, update
+
+from app import auth  # noqa: F401 -- identity metadata
+from app.db import SessionLocal
+from app.embeddings import ChunkVector
+
+with httpx.Client(base_url="http://localhost:8000/api/v1",timeout=20) as client:
+    result=client.post("/auth/register",json={"name":"Vector fixture","email":f"vector-{uuid4()}@example.org","password":str(uuid4())})
+    result.raise_for_status()
+    account=result.json()
+    client.headers["Authorization"]="Bearer "+account["access_token"]
+    workspace=client.post("/workspaces",json={"name":"Vector test"})
+    workspace.raise_for_status()
+    wid=workspace.json()["id"]
+    base=f"/workspaces/{wid}/github"
+    connected=client.post(base,json={"mode":"fixture","slug":"example/compass"})
+    connected.raise_for_status()
+    cid=connected.json()["id"]
+    client.post(base+"/"+cid+"/index",json={"branch":"main"}).raise_for_status()
+    embedded=client.post(base+"/"+cid+"/embeddings",json={})
+    embedded.raise_for_status()
+    assert embedded.json()["provider"]=="demo" and embedded.json()["dimensions"]==64
+    matches=client.post(base+"/vector-search",json={"query":"route normalization"})
+    matches.raise_for_status()
+    assert matches.json()["mode"]=="deterministic_test_vectors"
+    assert matches.json()["sources"][0]["title"]=="README.md"
+    grounded=client.post(f"/workspaces/{wid}/intel/ask",json={"question":"route normalization","retrieval_mode":"vector"})
+    grounded.raise_for_status()
+    message=grounded.json()["messages"][0]
+    assert message["retrieval_mode"]=="deterministic_test_vectors"
+    assert message["sources"][0]["title"]=="README.md"
+    with SessionLocal.begin() as db:
+        count=db.scalar(select(func.count()).select_from(ChunkVector).where(ChunkVector.workspace_id==wid))
+        assert count==2
+        db.execute(update(ChunkVector).where(ChunkVector.workspace_id==wid).values(model="incompatible-model"))
+    assert client.post(base+"/vector-search",json={"query":"route normalization"}).json()["sources"]==[]
+    with SessionLocal.begin() as db:
+        db.execute(update(ChunkVector).where(ChunkVector.workspace_id==wid).values(model="hash-bag-of-words-v1"))
+    other=client.post("/workspaces",json={"name":"Other vector scope"}).json()["id"]
+    assert client.post(f"/workspaces/{other}/github/vector-search",json={"query":"route normalization"}).json()["sources"]==[]
+    client.delete(base+"/"+cid).raise_for_status()
+    with SessionLocal() as db:
+        assert db.scalar(select(func.count()).select_from(ChunkVector).where(ChunkVector.workspace_id==wid))==0
+    print("PASS: actual pgvector distance, model separation, tenant scope and cascading cleanup (test embeddings)")

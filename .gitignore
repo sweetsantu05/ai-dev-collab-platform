@@ -221,3 +221,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.sqlite
+*.db
+.env
+.env.*
+!.env.example
+
+container-diagnostics.log

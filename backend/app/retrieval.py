@@ -1,0 +1,220 @@
+"""Permission checks belong to the caller; every query still requires a workspace."""
+
+import hashlib
+import re
+from collections import Counter
+from pathlib import PurePosixPath
+
+from sqlalchemy import delete, func, or_, select
+from sqlalchemy.orm import Session
+
+from .intel_models import Knowledge, SourceChunk
+
+SECRET = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|sk-(?:proj-)?|AKIA)[A-Za-z0-9_-]{16,}|(?:password|api[_-]?key|token|secret)\s*[:=]\s*['\"][^'\"\s]{8,}",
+    re.IGNORECASE,
+)
+SKIP = {
+    ".git",
+    "node_modules",
+    "vendor",
+    "dist",
+    "build",
+    "target",
+    ".venv",
+    "__pycache__",
+    "credentials",
+    "secrets",
+    "coverage",
+}
+EXT = {
+    ".py",
+    ".ts",
+    ".tsx",
+    ".js",
+    ".jsx",
+    ".md",
+    ".rst",
+    ".txt",
+    ".go",
+    ".rs",
+    ".java",
+    ".css",
+    ".sql",
+    ".rb",
+}
+STOP = {
+    "what",
+    "does",
+    "that",
+    "with",
+    "this",
+    "have",
+    "where",
+    "which",
+    "from",
+    "there",
+    "the",
+    "how",
+    "and",
+    "for",
+    "are",
+    "can",
+    "about",
+    "please",
+    "explain",
+}
+
+
+def remove_snapshot(db: Session, workspace_id: str, repository_id: str):
+    db.execute(
+        delete(SourceChunk).where(
+            SourceChunk.workspace_id == workspace_id,
+            SourceChunk.repository_id == repository_id,
+        )
+    )
+
+
+def eligible_path(path: str) -> bool:
+    """Share the same path boundary before download and before durable indexing."""
+    name = PurePosixPath(path)
+    parts = {part.lower() for part in name.parts}
+    return not (
+        len(path) > 500
+        or name.is_absolute()
+        or ".." in parts
+        or "\\" in path
+        or any(part.startswith(".") for part in parts)
+        or parts & SKIP
+        or name.suffix.lower() not in EXT
+        or any(
+            term in name.stem.lower()
+            for term in ("credential", "secret", "private_key")
+        )
+    )
+
+
+def index_snapshot(
+    db: Session,
+    workspace_id: str,
+    repository_id: str,
+    branch: str,
+    commit_sha: str,
+    files: dict[str, str],
+) -> int:
+    """Replace a small, explicitly authorized text snapshot in the caller's transaction."""
+    if len(files) > 100 or sum(len(t.encode()) for t in files.values()) > 1024 * 1024:
+        raise ValueError("Snapshot exceeds indexing budget")
+    if (
+        not repository_id
+        or len(repository_id) > 200
+        or len(branch) > 200
+        or len(commit_sha) > 64
+    ):
+        raise ValueError("Invalid source identifiers")
+    remove_snapshot(db, workspace_id, repository_id)
+    count = 0
+    for path, body in sorted(files.items()):
+        if (
+            not eligible_path(path)
+            or "\x00" in body
+            or SECRET.search(body)
+            or len(body.encode()) > 64000
+        ):
+            continue
+        lines = body.splitlines()
+        for start in range(0, len(lines), 35):
+            chunk = "\n".join(lines[start : start + 35])
+            if not chunk.strip() or len(chunk) > 6000:
+                continue
+            db.add(
+                SourceChunk(
+                    workspace_id=workspace_id,
+                    repository_id=repository_id,
+                    branch=branch,
+                    commit_sha=commit_sha,
+                    path=path,
+                    first_line=start + 1,
+                    last_line=min(start + 35, len(lines)),
+                    content_hash=hashlib.sha256(chunk.encode()).hexdigest(),
+                    body=chunk,
+                )
+            )
+            count += 1
+    return count
+
+
+def tokens(text: str) -> list[str]:
+    return re.findall(r"[\w]{2,64}", text.casefold())
+
+
+def retrieve(db: Session, workspace_id: str, query: str, k: int = 5) -> list[dict]:
+    terms = list(dict.fromkeys(w for w in tokens(query) if w not in STOP))[:12]
+    if not terms:
+        return []
+
+    def matches(column):
+        return or_(*(func.lower(column).contains(t, autoescape=True) for t in terms))
+
+    docs = db.scalars(
+        select(Knowledge)
+        .where(
+            Knowledge.workspace_id == workspace_id,
+            Knowledge.archived.is_(False),
+            or_(matches(Knowledge.body), matches(Knowledge.title)),
+        )
+        .order_by(Knowledge.updated_at.desc(), Knowledge.id)
+        .limit(120)
+    )
+    chunks = db.scalars(
+        select(SourceChunk)
+        .where(
+            SourceChunk.workspace_id == workspace_id,
+            or_(matches(SourceChunk.path), matches(SourceChunk.body)),
+        )
+        .order_by(SourceChunk.path, SourceChunk.first_line, SourceChunk.id)
+        .limit(120)
+    )
+    candidates: list[dict] = []
+    for doc in docs:
+        candidates.append(
+            {
+                "kind": "knowledge",
+                "id": doc.id,
+                "title": doc.title,
+                "text": doc.body[:6000],
+                "version": doc.version,
+            }
+        )
+    for chunk in chunks:
+        candidates.append(
+            {
+                "kind": "source",
+                "id": chunk.id,
+                "title": chunk.path,
+                "text": chunk.body,
+                "repository_id": chunk.repository_id,
+                "branch": chunk.branch,
+                "commit": chunk.commit_sha,
+                "first_line": chunk.first_line,
+                "last_line": chunk.last_line,
+            }
+        )
+
+    def score(item):
+        counts = Counter(tokens(item["text"]))
+        return sum(
+            min(3, counts[t]) + (3 if t in tokens(item["title"]) else 0) for t in terms
+        )
+
+    result = []
+    seen = set()
+    for item in sorted(candidates, key=score, reverse=True):
+        if not score(item) or item["text"] in seen:
+            continue
+        seen.add(item["text"])
+        item["text"] = item["text"][:1500]
+        result.append(item)
+        if len(result) == k:
+            break
+    return result

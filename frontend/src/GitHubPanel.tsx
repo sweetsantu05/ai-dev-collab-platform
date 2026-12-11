@@ -1,0 +1,422 @@
+import { useEffect, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { request, json } from "./api";
+import { useSearchParams } from "react-router-dom";
+
+interface Repo {
+  id: string;
+  slug: string;
+  mode: "fixture" | "public" | "configured";
+  branch: string;
+  description: string;
+  embedded_provider?: string;
+  embedded_model?: string;
+  embedded_chunks?: number;
+  indexed_commit?: string;
+  indexed_branch?: string;
+  indexed_chunks?: number;
+  indexed_mode?: string;
+  sync_required?: boolean;
+  synced_at: string;
+  branches: string[];
+  commits: { sha: string; title: string }[];
+  pulls: { number: number; title: string; state: string }[];
+}
+interface Detail {
+  title: string;
+  files: { path: string; patch: string }[];
+}
+export function GitHubPanel({
+  workspaceId,
+  accessToken,
+}: {
+  workspaceId: string;
+  accessToken: string;
+}) {
+  const [params] = useSearchParams();
+  const selectedRepo = params.get("repository");
+  const base = "/workspaces/" + workspaceId + "/github";
+  const cache = useQueryClient();
+  const key = ["github", workspaceId, accessToken];
+  const [mode, setMode] = useState<"fixture" | "public" | "configured">(
+    "fixture",
+  );
+  const integration = useQuery({
+    queryKey: [...key, "integration-status"],
+    queryFn: () =>
+      request<{
+        configured_available: boolean;
+        can_connect_configured: boolean;
+        webhooks_configured: boolean;
+        oauth_supported: boolean;
+      }>(base + "/integration-status", {}, accessToken),
+  });
+  const [slug, setSlug] = useState("");
+  const [branches, setBranches] = useState<Record<string, string>>({});
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [searchMode, setSearchMode] = useState("keyword");
+  const [consent, setConsent] = useState(false);
+  const embedding = useQuery({
+    queryKey: [...key, "embedding-capabilities"],
+    queryFn: () =>
+      request<{ provider: string; model: string; database_supported: boolean }>(
+        base + "/embedding-capabilities",
+        {},
+        accessToken,
+      ),
+  });
+  const [selected, setSelected] = useState<{
+    id: string;
+    number: number;
+  } | null>(null);
+  useEffect(() => {
+    setSelected(null);
+  }, [workspaceId]);
+  const repos = useQuery({
+    queryKey: key,
+    queryFn: ({ signal }) => request<Repo[]>(base, { signal }, accessToken),
+  });
+  const repository = useQuery({
+    queryKey: [...key, selectedRepo],
+    enabled: !!selectedRepo,
+    queryFn: ({ signal }) =>
+      request<Repo>(base + "/" + selectedRepo, { signal }, accessToken),
+  });
+  const change = useMutation({
+    mutationFn: ({ path, options }: { path: string; options: RequestInit }) =>
+      request(base + path, options, accessToken),
+    onSuccess: async () => {
+      setSelected(null);
+      await cache.invalidateQueries({ queryKey: key });
+      await cache.invalidateQueries({
+        queryKey: [workspaceId, accessToken, "source-search"],
+      });
+    },
+  });
+  const detail = useQuery({
+    queryKey: [...key, selected],
+    enabled: !!selected && !!repos.data?.some((r) => r.id === selected.id),
+    queryFn: ({ signal }) =>
+      request<Detail>(
+        base + "/" + selected!.id + "/pulls/" + selected!.number,
+        { signal },
+        accessToken,
+      ),
+  });
+  const sources = useQuery({
+    queryKey: [
+      workspaceId,
+      accessToken,
+      "source-search",
+      query,
+      searchMode,
+      consent,
+    ],
+    enabled: !!query,
+    queryFn: ({ signal }) =>
+      request<{
+        mode: string;
+        sources: {
+          id: string;
+          title: string;
+          text: string;
+          first_line?: number;
+          last_line?: number;
+          commit?: string;
+        }[];
+      }>(
+        searchMode === "vector"
+          ? base + "/vector-search"
+          : "/workspaces/" +
+              workspaceId +
+              "/intel/search?q=" +
+              encodeURIComponent(query),
+        searchMode === "vector"
+          ? { ...json("POST", { query, allow_external: consent }), signal }
+          : { signal },
+        accessToken,
+      ),
+  });
+  return (
+    <section aria-label="Repository browser">
+      <h1>Repository browser</h1>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          change.mutate({
+            path: "",
+            options: json("POST", {
+              mode,
+              slug: mode === "fixture" ? "example/compass" : slug,
+            }),
+          });
+        }}
+      >
+        <label>
+          Repository source{" "}
+          <select
+            value={mode}
+            onChange={(e) => setMode(e.target.value as typeof mode)}
+          >
+            <option value="fixture">Synthetic example</option>
+            <option value="public">Public GitHub repository</option>
+            <option
+              value="configured"
+              disabled={
+                !integration.data?.configured_available ||
+                !integration.data?.can_connect_configured
+              }
+            >
+              Configured GitHub access (administrator)
+            </option>
+          </select>
+        </label>
+        {mode !== "fixture" && (
+          <label>
+            Owner/repository{" "}
+            <input
+              required
+              maxLength={140}
+              value={slug}
+              onChange={(e) => setSlug(e.target.value)}
+            />
+          </label>
+        )}
+        <button disabled={change.isPending}>Connect repository</button>
+      </form>
+      {change.isPending && (
+        <p role="status">Repository operation in progress…</p>
+      )}
+      {change.error && <p role="alert">{change.error.message}</p>}
+      {repos.isLoading && <p role="status">Loading repositories…</p>}
+      {repos.error && (
+        <p role="alert">
+          {repos.error.message}{" "}
+          <button onClick={() => repos.refetch()}>Retry</button>
+        </p>
+      )}
+      {repos.data?.length === 0 && <p>No repositories connected.</p>}
+      {selectedRepo && repository.isPending && (
+        <p role="status">Loading repository…</p>
+      )}
+      {repository.error && <p role="alert">{repository.error.message}</p>}
+      {(selectedRepo
+        ? repository.data
+          ? [repository.data]
+          : []
+        : repos.data
+      )?.map((repo) => (
+        <article key={repo.id}>
+          <h2>{repo.slug}</h2>
+          <p>
+            {repo.mode === "fixture"
+              ? "Synthetic example"
+              : repo.mode === "configured"
+                ? "Configured GitHub access"
+                : "Public GitHub"}{" "}
+            · {repo.branch}
+          </p>
+          <p>{repo.description}</p>
+          <label>
+            Index branch for {repo.slug}
+            <select
+              value={branches[repo.id] ?? repo.branch}
+              onChange={(e) =>
+                setBranches({ ...branches, [repo.id]: e.target.value })
+              }
+            >
+              {repo.branches.map((branch) => (
+                <option key={branch}>{branch}</option>
+              ))}
+            </select>
+          </label>
+          <button
+            disabled={change.isPending || repo.branches.length === 0}
+            onClick={() =>
+              change.mutate({
+                path: "/" + repo.id + "/index",
+                options: json("POST", {
+                  branch: branches[repo.id] ?? repo.branch,
+                }),
+              })
+            }
+          >
+            Index source snapshot
+          </button>
+          {repo.indexed_commit && (
+            <p>
+              Keyword index · {repo.indexed_chunks} chunks ·{" "}
+              {repo.indexed_branch} · commit {repo.indexed_commit.slice(0, 7)}
+            </p>
+          )}
+          <button
+            disabled={change.isPending}
+            onClick={() =>
+              change.mutate({
+                path: "/" + repo.id + "/sync",
+                options: json("POST"),
+              })
+            }
+          >
+            {repo.sync_required ? "Sync required" : "Sync"}
+          </button>{" "}
+          <button
+            disabled={change.isPending}
+            onClick={() => {
+              if (window.confirm("Disconnect " + repo.slug + "?"))
+                change.mutate({
+                  path: "/" + repo.id,
+                  options: json("DELETE"),
+                });
+            }}
+          >
+            Disconnect
+          </button>
+          <button
+            disabled={
+              change.isPending ||
+              !repo.indexed_commit ||
+              !embedding.data?.database_supported ||
+              embedding.data?.provider === "disabled"
+            }
+            onClick={() =>
+              change.mutate({
+                path: "/" + repo.id + "/embeddings",
+                options: json("POST", { allow_external: consent }),
+              })
+            }
+          >
+            Generate embeddings
+          </button>
+          {repo.embedded_model && (
+            <p>
+              Vectors: {repo.embedded_chunks} chunks · {repo.embedded_provider}{" "}
+              · {repo.embedded_model}
+            </p>
+          )}
+          <details>
+            <summary>Branches ({repo.branches.length})</summary>
+            <ul>
+              {repo.branches.map((b) => (
+                <li key={b}>{b}</li>
+              ))}
+            </ul>
+          </details>
+          <details>
+            <summary>Recent commits ({repo.commits.length})</summary>
+            <ul>
+              {repo.commits.map((c) => (
+                <li key={c.sha}>
+                  <code>{c.sha.slice(0, 7)}</code> {c.title}
+                </li>
+              ))}
+            </ul>
+          </details>
+          <h3>Pull requests</h3>
+          {!repo.pulls.length && <p>No recent pull requests.</p>}
+          {repo.pulls.map((p) => (
+            <button
+              key={p.number}
+              onClick={() => setSelected({ id: repo.id, number: p.number })}
+            >
+              #{p.number} {p.title} ({p.state})
+            </button>
+          ))}
+          {selected?.id === repo.id && (
+            <div>
+              {detail.isLoading && <p>Loading changes…</p>}
+              {detail.error && <p role="alert">{detail.error.message}</p>}
+              {detail.data?.files.map((f) => (
+                <details key={f.path} open>
+                  <summary>{f.path}</summary>
+                  <pre style={{ overflowX: "auto" }}>
+                    {f.patch || "Diff unavailable"}
+                  </pre>
+                </details>
+              ))}
+            </div>
+          )}
+        </article>
+      ))}
+      <h2>Workspace code and knowledge search</h2>
+      <p>
+        Embedding provider: {embedding.data?.provider ?? "loading"} ·{" "}
+        {embedding.data?.model}
+      </p>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={consent}
+          onChange={(e) => setConsent(e.target.checked)}
+        />
+        Allow selected source and queries to be sent to the configured external
+        embedding provider
+      </label>
+      <label>
+        Search mode
+        <select
+          value={searchMode}
+          onChange={(e) => {
+            setSearchMode(e.target.value);
+            setQuery("");
+          }}
+        >
+          <option value="keyword">Keyword</option>
+          <option
+            value="vector"
+            disabled={
+              !embedding.data?.database_supported ||
+              embedding.data?.provider === "disabled"
+            }
+          >
+            {embedding.data?.provider === "demo"
+              ? "Deterministic test vectors"
+              : "Semantic vectors"}
+          </option>
+        </select>
+      </label>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          setQuery(search.trim());
+        }}
+      >
+        <label>
+          Search indexed source
+          <input
+            required
+            minLength={1}
+            maxLength={300}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+        <button>Search sources</button>
+      </form>
+      {query && sources.isPending && <p role="status">Searching…</p>}
+      {sources.error && <p role="alert">{sources.error.message}</p>}
+      {sources.data && (
+        <>
+          <p>{sources.data.mode} retrieval</p>
+          {sources.data.sources.length === 0 ? (
+            <p>No matching sources.</p>
+          ) : (
+            sources.data.sources.map((source) => (
+              <article key={source.id}>
+                <h3>{source.title}</h3>
+                {source.first_line && (
+                  <p>
+                    Lines {source.first_line}–{source.last_line} · commit{" "}
+                    {source.commit}
+                  </p>
+                )}
+                <pre>{source.text}</pre>
+              </article>
+            ))
+          )}
+        </>
+      )}
+    </section>
+  );
+}

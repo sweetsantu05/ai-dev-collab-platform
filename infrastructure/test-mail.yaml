@@ -1,0 +1,6 @@
+# Isolated synthetic browser tests only. No mail files are exposed through HTTP.
+services:
+  backend:
+    environment:
+      APP_ENV: test
+      MAIL_CAPTURE_DIR: /tmp/devcollab-test-mail

@@ -1,0 +1,44 @@
+# Continue DevCollab AI
+
+Use `/workspace/ai-dev-collab-platform`, branch `feature/devcollab-initial-platform`. Preserve commits and uncommitted edits. Read AGENTS.md, this file, FEATURE_MATRIX.md, SPEC_AUDIT.md and the latest DEVELOPMENT_PROGRESS.md entry. Read only relevant SPEC sections; section55 defines priority. Do not restart working features.
+
+## Immediate priority: DevCollab Liquid frontend
+
+The uploaded LIQUID_GLASS_BRIEF.md supersedes prior visual instructions. Frontend transformation now takes priority over the backend notification/indexing backlog. Read UI_UX_AUDIT.md, DESIGN_SYSTEM.md and UI_UX_PROGRESS.md before continuing. Preserve all working APIs, permissions, assistant idempotency/streaming and data. Foundations/shell checkpoint4ba45de has green Actions48763560115. Public landing/authentication checkpoint now has ten frontend tests/build, all15 Docker workflows and38 sampled public/theme/width captures without detected axe/overflow/broken-resource failures. Lighthouse mobile lab sample97/100/96 (performance/accessibility/best practices), not field data. See UI_UX_PROGRESS.md for exact evidence and limits. Check latest git SHA/remote CI after this checkpoint. Next implement guided onboarding and actual-data dashboard; then dedicated task workspaces. The full redesign is not complete.
+
+
+## Backend continuity baseline
+
+Latest pushed implementation: **e73405d** (migration130, monotonic channel read state and current-permission revalidation). Local verification: **91 backend tests**, Ruff/mypy22 modules, **ten frontend tests**, production build, **all14 rebuilt Docker Chromium workflows**, actual PostgreSQL grant/revoke/read-cursor/workspace-removal races. Remote run **48753220221** is fully green across backend/frontend/integration, including service races, isolated restore, the14-workflow browser step and monitoring. The following documentation-only commit records this result; e73405d is the verified implementation SHA.
+
+Preceding **38a5249** is fully green in Actions48752164118; **c0532b2** in48750541903; recovered assistant/privacy **1efb905** in48732800786. Earlier de3a3fb/31a364d/f9ce5b5/5f60166 history is preserved. Baseline83 tests were independently rerun after recovery before extending to91. No paid AI calls. Main is unchanged. Draft PR: https://github.com/sweetsantu05/ai-dev-collab-platform/pull/1 (never merge automatically).
+
+Already implemented: durable assistant idempotency and fenced progressive streaming; cancel/retry/interruption recovery; private saved requests; renewed external-processing consent; request erasure/tombstones; private channel grants across REST/socket/search/activity/inbox; permission-lock revalidation; persistent per-user read watermarks. Do not regenerate these features. Legacy `/intel/ask` retains its older non-keyed contract.
+
+## Runtime and checks
+
+This replacement machine initially contained only the initial checkout and no uncommitted edits. The development branch was recovered by fetch/switch, without resetting history. Old environment logs/volumes were not available. The **current fresh** `devcollab-acceptance` stack is healthy on localhost18080 through migration130, using synthetic mail and deterministic embeddings. Preserve its volumes. Native8010/5174 are not running. Cloud ports8000–8002/8080 are reserved.
+
+- Backend cwd `backend`: `.venv/bin/ruff check app tests migrations`; `.venv/bin/mypy app --ignore-missing-imports`; `.venv/bin/pytest -q`. Dependencies: `UV_CACHE_DIR=/tmp/devcollab-uv-cache UV_PYTHON_INSTALL_DIR=/tmp/devcollab-python uv sync --frozen`.
+- Frontend cwd `frontend`: `npm test`; `npm run build`. Install with `npm_config_cache=/tmp/devcollab-npm-cache npm ci` if needed.
+- Root build: `WEB_PORT=18080 docker compose -p devcollab-acceptance -f compose.yaml -f infrastructure/cloud-build.yaml -f infrastructure/embedding-test.yaml -f infrastructure/test-mail.yaml build migrate frontend`. Use `set -e` before dependent start/test commands. Keep proxy/TLS trust; BuildKit mounts the configured CA as a secret.
+- Root start: `WEB_PORT=18080 docker compose -p devcollab-acceptance -f compose.yaml -f infrastructure/embedding-test.yaml -f infrastructure/test-mail.yaml up -d --wait`.
+- Frontend browser: `TEST_MAIL_CAPTURE_DOCKER=1 TEST_COMPOSE_PROJECT=devcollab-acceptance TEST_VECTORS=1 E2E_BASE_URL=http://localhost:18080 CHROMIUM_PATH=/usr/bin/chromium npx --no-install playwright test --workers=2`.
+- Registration is intentionally15 per5min per peer; the full15-browser suite uses15 users (the public test registers none). Wait for a fresh bucket or use a fresh isolated stack before repeating; never weaken throttles. Backend service smoke registrations are a different peer.
+- Root PostgreSQL smoke: `WEB_PORT=18080 docker compose -p devcollab-acceptance exec -T backend python - < scripts/verify_private_channels.py`. It tests actual blocked writers via pg_blocking_pids, not timing guesses. Other service/restore checks are listed in `.github/workflows/checks.yml`.
+- Replacement checkout file modes required755 on infrastructure/postgres and644 on its nonsecret SQL/Nginx config for container readers. Secrets/.env remain private. No blanket permission change.
+- Latest logs: `/tmp/devcollab-cursors-backend.log` (91 passed,56.96s), `/tmp/devcollab-cursors-all-browser.log` (14 passed,45.8s). Historical85% coverage is not a current coverage measurement. Raw Actions log downloads get managed403; use job/step metadata without bypassing policy.
+
+## Backend backlog — resume after the visual transformation
+
+1. Implementation e73405d is fully verified in Actions48753220221. Check git status/recent history and preserve any newer edits. Commit/push continuation documentation if still uncommitted. Preserve draft PR and main, then continue the next functional milestone below.
+2. Audit remaining P0 permission/reconnect/failure acceptance without repeating proven cases. Pool exhaustion, broad role/browser edges, migration-failure and representative packet-loss/load acceptance remain partial. Controlled transport loss, lease expiry and actual review-worker SIGKILL recovery are already tested.
+3. Implement remaining notification events/navigation (SPEC18). `work.event` currently notifies an assignee; subscriptions/reporters, invitation delivery before workspace membership, repo/sprint events and complete destination links need explicit design/tests. Do not expose private-channel events through broader feeds.
+4. Implement durable asynchronous repository indexing (SPEC23/34); current bounded snapshot indexing is synchronous. Add job progress/cancel/retry/fencing with fixture-based tests and real UI before marking it verified.
+5. Continue retention/performance budgets, analytics/exports, assistant code highlighting/copy, accessibility/UI, production rehearsal and remaining learning/interview material in audit priority order. All25 milestone-group statuses are conservative; sentence-level reconciliation and release acceptance remain unfinished.
+
+## Security and operational caveats
+
+Never purchase services, make paid calls, expose credentials/mail content, execute submitted/retrieved code, delete original data/volumes or bypass managed networking. Real provider quality, external email/OAuth and live private GitHub acceptance are not proven. Local managed Grafana datasource previously got upstream403; fresh local monitoring has not been revalidated here, while prior remote integration monitoring is green. Production TLS/off-host/PITR/RPO/RTO and representative capacity remain unverified.
+
+Private channels require explicit grants even for administrators. Creator and already-granted owner/admin manage access; creator self-removal is refused, orphan-manager recovery/transfer is incomplete. Migration120 refuses privacy-destructive downgrade while private channels exist. Read cursors acknowledge only explicit displayed-message actions, exclude own/deleted messages and refresh across devices within30 seconds; no large-channel performance claim.

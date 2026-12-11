@@ -178,3 +178,8 @@ Navigation regression correction: the combined native suite initially had 6 pass
 - Actual PostgreSQL concurrent grants, revoke-vs-blocked-write, simultaneous first read acknowledgements, delayed older acknowledgement and workspace removal vs blocked writer all pass. Updated the existing CI smoke without adding accounts, preserving production throttles.
 - Frozen-source full91 backend tests pass(56.96s), Ruff/mypy22 modules pass, ten frontend tests/build pass. All14 rebuilt Docker Chromium workflows pass(45.8s), including private grant/revoke, unread persistence across reload, offline catch-up, assistant recovery/privacy and existing planning/vector/review workflows. No paid calls.
 - Remaining: full notification events/navigation, durable asynchronous indexing, retention/performance, analytics/exports, assistant code UX and broader QA/deployment/learning acceptance. The all25-group audit remains conservative; no product-complete claim.
+
+### Review and continuation checkpoint (2026-12-11)
+- Read-state implementation e73405d is pushed; remote Actions48753220221 is confirmed fully green across backend/frontend/integration, including fresh stack/service workflows, isolated backup/restore, configured14-workflow browser step and monitoring. Raw log download remains managed403; this remote assertion uses successful job/step metadata, backed by exact-source local91/ten/all14 evidence.
+- Draft PR#1 created against main for review only: https://github.com/sweetsantu05/ai-dev-collab-platform/pull/1. No merge/main changes.
+- Replaced accumulated stale continuation fragments with exact current checkpoint/runtime/commands, verified evidence and prioritized next actions. Preserved historical results in this log and TEST_RESULTS.md.

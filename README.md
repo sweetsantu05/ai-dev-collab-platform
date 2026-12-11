@@ -8,6 +8,8 @@ DevCollab is a developer collaboration application with project/issue/sprint pla
 
 The first visual checkpoint introduces floating navigation, intentional mobile controls, readable solid content and device-level transparency/motion preferences. Existing application workflows remain real and tested. Dedicated page redesigns are still underway; see [UI progress](docs/UI_UX_PROGRESS.md) and the [design system](docs/DESIGN_SYSTEM.md).
 
+Original public product and secure forms now accompany the shell. [Public screenshots and scoped lab evidence](docs/UI_UX_PROGRESS.md) document the current checkpoint; guided onboarding and dedicated feature workspaces remain in progress.
+
 ![Actual DevCollab Liquid workspace with synthetic audit data](docs/assets/liquid/after/overview-light-1440.jpg)
 
 [Dark workspace](docs/assets/liquid/after/overview-dark-1440.jpg) · [Mobile](docs/assets/liquid/after/responsive-overview-dark-390.jpg) · [Before audit](docs/UI_UX_AUDIT.md)

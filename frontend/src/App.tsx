@@ -1,4 +1,12 @@
-import { Component, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Component,
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Link,
   Navigate,
@@ -10,7 +18,10 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { Activity } from "lucide-react";
 import { Auth } from "./Auth";
-import { WorkspaceShell } from "./WorkspaceShell";
+const Landing = lazy(() => import("./Landing"));
+const WorkspaceShell = lazy(() =>
+  import("./WorkspaceShell").then((m) => ({ default: m.WorkspaceShell })),
+);
 import { useAppearance } from "./Appearance";
 import { Recovery } from "./Recovery";
 import {
@@ -23,11 +34,24 @@ import {
   type Workspace,
 } from "./api";
 import { Account, Onboarding, Overview, Team, useRead } from "./Workspace";
-import { Projects, ProjectPage } from "./Projects";
+const Projects = lazy(() =>
+  import("./Projects").then((m) => ({ default: m.Projects })),
+);
+const ProjectPage = lazy(() =>
+  import("./Projects").then((m) => ({ default: m.ProjectPage })),
+);
 import { ErrorNotice, Loading } from "./ui";
-import { IntelPanel } from "./IntelPanel";
-import { CollaborationPanel } from "./CollaborationPanel";
-import { GitHubPanel } from "./GitHubPanel";
+const IntelPanel = lazy(() =>
+  import("./IntelPanel").then((m) => ({ default: m.IntelPanel })),
+);
+const CollaborationPanel = lazy(() =>
+  import("./CollaborationPanel").then((m) => ({
+    default: m.CollaborationPanel,
+  })),
+);
+const GitHubPanel = lazy(() =>
+  import("./GitHubPanel").then((m) => ({ default: m.GitHubPanel })),
+);
 export class Boundary extends Component<
   { children: ReactNode },
   { failed: boolean }
@@ -82,6 +106,14 @@ export function App() {
   const { preferences, update } = useAppearance();
   const theme = preferences.theme;
   const setTheme = (theme: "light" | "dark") => update({ theme });
+  // Marketing contains public captures only. It can render while the existing
+  // cookie refresh runs; private routes still wait for verified session state.
+  if (location.pathname === "/" && !session)
+    return (
+      <Suspense fallback={<Loading />}>
+        <Landing />
+      </Suspense>
+    );
   if (!ready) return <Loading />;
   if (
     ["/forgot-password", "/reset-password", "/verify-email"].includes(
@@ -104,7 +136,14 @@ export function App() {
           />
         )}
         <Routes>
-          <Route path="/" element={<Auth onSession={acceptSession} />} />
+          <Route
+            path="/"
+            element={
+              <Suspense fallback={<Loading />}>
+                <Landing />
+              </Suspense>
+            }
+          />
           <Route path="/login" element={<Auth onSession={acceptSession} />} />
           <Route
             path="/register"
@@ -115,19 +154,21 @@ export function App() {
       </>
     );
   return (
-    <Shell
-      session={session}
-      signout={async () => {
-        await request("/auth/logout", json("POST"), session.access_token);
-        cancelRefresh();
-        hadSession.current = false;
-        setExpired(false);
-        cache.clear();
-        setSession(null);
-      }}
-      theme={theme}
-      toggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
-    />
+    <Suspense fallback={<Loading />}>
+      <Shell
+        session={session}
+        signout={async () => {
+          await request("/auth/logout", json("POST"), session.access_token);
+          cancelRefresh();
+          hadSession.current = false;
+          setExpired(false);
+          cache.clear();
+          setSession(null);
+        }}
+        theme={theme}
+        toggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
+      />
+    </Suspense>
   );
 }
 function Shell({
@@ -180,59 +221,61 @@ function Shell({
         ) : q.error ? (
           <ErrorNotice error={q.error} retry={q.refetch} />
         ) : (
-          <Routes>
-            <Route
-              path="/workspaces"
-              element={<Onboarding session={session} />}
-            />
-            <Route path="/account" element={<Account session={session} />} />
-            {ctx && panel ? (
-              <>
-                <Route path="/overview" element={<Overview {...ctx} />} />
-                <Route path="/projects" element={<Projects {...ctx} />} />
-                <Route
-                  path="/projects/:id"
-                  element={<ProjectPage {...ctx} />}
-                />
-                <Route path="/team" element={<Team {...ctx} />} />
-                <Route
-                  path="/intelligence/*"
-                  element={<IntelPanel {...panel} />}
-                />
-                <Route
-                  path="/repositories/*"
-                  element={<GitHubPanel {...panel} />}
-                />
-                <Route
-                  path="/collaboration/*"
-                  element={<CollaborationPanel {...panel} />}
-                />
-              </>
-            ) : null}
-            {["/", "/login", "/register"].map((p) => (
+          <Suspense fallback={<Loading />}>
+            <Routes>
               <Route
-                path={p}
-                key={p}
+                path="/workspaces"
+                element={<Onboarding session={session} />}
+              />
+              <Route path="/account" element={<Account session={session} />} />
+              {ctx && panel ? (
+                <>
+                  <Route path="/overview" element={<Overview {...ctx} />} />
+                  <Route path="/projects" element={<Projects {...ctx} />} />
+                  <Route
+                    path="/projects/:id"
+                    element={<ProjectPage {...ctx} />}
+                  />
+                  <Route path="/team" element={<Team {...ctx} />} />
+                  <Route
+                    path="/intelligence/*"
+                    element={<IntelPanel {...panel} />}
+                  />
+                  <Route
+                    path="/repositories/*"
+                    element={<GitHubPanel {...panel} />}
+                  />
+                  <Route
+                    path="/collaboration/*"
+                    element={<CollaborationPanel {...panel} />}
+                  />
+                </>
+              ) : null}
+              {["/", "/login", "/register"].map((p) => (
+                <Route
+                  path={p}
+                  key={p}
+                  element={
+                    <Navigate to={ctx ? "/overview" : "/workspaces"} replace />
+                  }
+                />
+              ))}
+              <Route
+                path="*"
                 element={
-                  <Navigate to={ctx ? "/overview" : "/workspaces"} replace />
+                  ctx ? (
+                    <section>
+                      <Activity />
+                      <h1>Page not found</h1>
+                      <Link to="/overview">Return to overview</Link>
+                    </section>
+                  ) : (
+                    <Navigate to="/workspaces" replace />
+                  )
                 }
               />
-            ))}
-            <Route
-              path="*"
-              element={
-                ctx ? (
-                  <section>
-                    <Activity />
-                    <h1>Page not found</h1>
-                    <Link to="/overview">Return to overview</Link>
-                  </section>
-                ) : (
-                  <Navigate to="/workspaces" replace />
-                )
-              }
-            />
-          </Routes>
+            </Routes>
+          </Suspense>
         )}
       </main>
     </WorkspaceShell>

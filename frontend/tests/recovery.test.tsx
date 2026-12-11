@@ -3,11 +3,12 @@ import {cleanup,render,screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {MemoryRouter} from 'react-router-dom';
 import {Recovery} from '../src/Recovery';
+import {AppearanceProvider} from '../src/Appearance';
 afterEach(()=>{cleanup();vi.unstubAllGlobals()});
 test('recovery gives a generic confirmation and never displays a secret',async()=>{
  const fetch=vi.fn().mockResolvedValue({ok:true,status:202,json:async()=>({})});
  vi.stubGlobal('fetch',fetch);
- render(<MemoryRouter initialEntries={['/forgot-password']}><Recovery/></MemoryRouter>);
+ render(<MemoryRouter initialEntries={['/forgot-password']}><AppearanceProvider><Recovery/></AppearanceProvider></MemoryRouter>);
  const user=userEvent.setup();
  await user.type(screen.getByLabelText('Email'),'someone@example.org');
  await user.click(screen.getByRole('button',{name:'Send recovery instructions'}));
@@ -16,7 +17,7 @@ test('recovery gives a generic confirmation and never displays a secret',async()
 });
 test('expired reset token preserves form values and displays safe API error',async()=>{
  vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:false,status:400,json:async()=>({detail:'Token invalid or expired'})}));
- render(<MemoryRouter initialEntries={['/reset-password']}><Recovery/></MemoryRouter>);
+ render(<MemoryRouter initialEntries={['/reset-password']}><AppearanceProvider><Recovery/></AppearanceProvider></MemoryRouter>);
  const user=userEvent.setup();
  await user.type(screen.getByLabelText('One-time token'),'expired-synthetic-token');
  await user.type(screen.getByLabelText('New password'),'a long new password');

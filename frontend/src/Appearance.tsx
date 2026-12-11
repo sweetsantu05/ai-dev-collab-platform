@@ -38,6 +38,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = preferences.theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',preferences.theme==='dark'?'#0c0e17':'#f4f6fc');
     root.dataset.transparency = preferences.transparency;
     root.dataset.motion = preferences.motion;
     // Preference storage is optional in restricted/private browsing contexts.

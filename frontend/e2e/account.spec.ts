@@ -11,6 +11,10 @@ test("profile edit, password change, session revoke and recovery navigation", as
   await page.goto("/register");
   await page.getByLabel("Name", { exact: true }).fill("Security engineer");
   await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByRole("button",{name:"Show password",exact:true}).click();
+  await expect(page.getByLabel("Password",{exact:true})).toHaveAttribute("type","text");
+  await page.getByRole("button",{name:"Hide password",exact:true}).click();
+  await expect(page.getByLabel("Password",{exact:true})).toHaveAttribute("type","password");
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
   await page.getByRole("link", { name: "Profile", exact: true }).click();
@@ -58,7 +62,7 @@ test("profile edit, password change, session revoke and recovery navigation", as
   );
   await page.getByRole("link", { name: "I have a recovery token" }).click();
   await page.getByLabel("One-time token").fill("invalid-synthetic-token");
-  await page.getByLabel("New password").fill(randomUUID());
+  await page.getByLabel("New password", {exact:true}).fill(randomUUID());
   await page.getByRole("button", { name: "Reset password" }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Invalid or expired token",
@@ -66,7 +70,7 @@ test("profile edit, password change, session revoke and recovery navigation", as
   if(process.env.TEST_MAIL_CAPTURE_DIR || process.env.TEST_MAIL_CAPTURE_DOCKER==='1'){
     const reset=await syntheticMailToken(email,'reset'), finalPassword=randomUUID();
     await page.getByLabel("One-time token").fill(reset);
-    await page.getByLabel("New password").fill(finalPassword);
+    await page.getByLabel("New password", {exact:true}).fill(finalPassword);
     await page.getByRole("button",{name:"Reset password",exact:true}).click();
     await expect(page.getByRole("status")).toContainText("Password updated");
     await page.getByRole("link",{name:"Return to sign in"}).click();

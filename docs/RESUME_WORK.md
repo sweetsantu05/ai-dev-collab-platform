@@ -4,10 +4,9 @@ Use branch `feature/devcollab-initial-platform`. Preserve commits and uncommitte
 
 ## Current checkpoint
 
-efe32df is pushed after documentation a311739, security/recovery d276c2a, board 0a83c6b and security 6a8ae4c. History is preserved. Backend 69 tests, Ruff/mypy and frontend production build pass. Five frontend tests passed at the board checkpoint. All nine Docker browser workflows pass at migration100, including knowledge revisions/project links and full private-mail recovery. Actual PostgreSQL issue allocation/CAS/rollback/tenant and move races, broker/worker, vectors, tools, Redis outage, scheduler and logical restore smokes pass. No paid AI calls.
+Latest verified starting checkpoint: de3a3fb (branch feature/devcollab-initial-platform). Git history and clean working tree confirmed. Recorded local evidence: 69 backend tests, Ruff/mypy, five frontend tests, production build, all nine Docker browser workflows, actual PostgreSQL concurrency and isolated logical backup/restore passed. Remote Actions run48539612907 at de3a3fb is confirmed green for backend/frontend/integration, resolving the prior recovery-navigation test failure. Earlier failed runs remain historical evidence.
 
-Remote expanded Actions 48523829004 passed native/clean-stack/service checks and eight browser workflows; account recovery success UI failed. Artifact/log downloads received managed network403. New d276c2a run adds direct recovery response assertions and full private-mail reset/sign-in/reuse coverage, plus guarded backup rehearsal. Inspect its status/check annotations; do not mark CI green from local success.
-
+Current work adds durable streaming assistant requests and migration110_assistant_requests. 75 backend tests, Ruff/mypy, five frontend tests/build, PostgreSQL stream race and full10-case Docker browser run plus targeted lost-response case pass. No paid AI calls.
 Architecture/API/security/test/deployment/learning/interview docs and README are added in the current documentation checkpoint. They describe actual symbols/limitations, not completed production acceptance.
 
 ## Runtime and exact commands
@@ -25,8 +24,8 @@ Architecture/API/security/test/deployment/learning/interview docs and README are
 
 ## Next work
 
-1. CI efe32df exposed a navigation race: Email fill hit the outgoing login form before recovery mounted. Destination heading/URL assertions now precede fill. Push and inspect the next Actions run; resolve any remaining failure and obtain a fully green expanded run; preserve gates. Document actual status.
-2. Continue useful independent P1 work: knowledge history/project association/author metadata now implemented and verified locally with migration100; next assistant retry idempotency/streaming; large asynchronous indexing and GitHub OAuth remain substantial gaps. Read only relevant SPEC sections (25/22/23/19) and current code.
+1. Inspect remote Actions for the new assistant checkpoint after push; repair any failures. Durable requests/streaming are implemented and locally verified. New endpoints live under /workspaces/{workspace}/assistant/requests; old /intel/ask is retained for legacy compatibility and does not provide the new key-based contract. The React assistant uses the new endpoints.
+2. After checkpointing, audit all25 milestones against SPEC requirements using VERIFIED/PARTIALLY_VERIFIED/IMPLEMENTED_UNVERIFIED/NOT_IMPLEMENTED/BLOCKED; continue remaining work by priority. No whole-product completion claim.
 3. Complete remaining P0 acceptance edges (ownership/session races, current worker OS-kill/reconnect failure checks) and full regression at major checkpoints. Never weaken permissions/throttles to pass tests.
 4. Keep matrix/progress/results accurate, update this file after commits and push verified checkpoints. A focused learning/interview handbook now exists; do not regenerate it. A final audit/report/draft PR remains work, not release certification.
 

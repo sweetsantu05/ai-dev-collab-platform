@@ -108,3 +108,7 @@ Use the OpenAPI request/response models for exact fields and bounds. Updates to 
 The channel WebSocket route is registered in `collab_socket.py` and is not in OpenAPI. It accepts bearer authorization in its first bounded JSON frame, then only heartbeat/typing controls. It does not accept a URL token or replace REST message persistence.
 
 External AI/embeddings require explicit consent and configured capability. Fixture GitHub data and demo vectors/providers are labeled; successful fixture responses do not establish live service verification.
+
+## Durable assistant streaming
+
+POST `/api/v1/workspaces/{workspace}/assistant/requests` accepts question, UUID submission_key, optional conversation_id, retrieval_mode and allow_external. Same user/workspace/key plus identical input returns the existing request; changed input returns409. GET `/{id}` returns status/attempt/partial/error/conversation_id. POST `/{id}/stream`, `/{id}/cancel`, `/{id}/retry` accept `{attempt: integer}`. Stream returns NDJSON start/delta/done/stopped/error frames. Retry is explicit for stopped or stale attempts; it can start another provider call. All operations require current membership and request ownership. See ASSISTANT_STREAMING.md for state/retention limits.

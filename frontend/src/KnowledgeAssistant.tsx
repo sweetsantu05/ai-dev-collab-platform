@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ToolsPanel } from "./ToolsPanel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { request, json } from "./api";
+import { request, json, streamRequest } from "./api";
 import { Form, field, Loading, ErrorNotice } from "./ui";
 
 interface Props {
@@ -164,25 +164,161 @@ function Assistant({
     queryFn: () =>
       request<Thread>(path + "/conversations/" + selected, {}, token),
   });
+  const requestPath = path.replace(/\/intel$/, "/assistant/requests");
+  const storageKey = "assistant-request:" + path;
+  const [generation, setGeneration] = useState<{
+    id: string;
+    attempt: number;
+    status: string;
+    partial: string;
+    conversation_id?: string | null;
+  } | null>(null);
+  const [partial, setPartial] = useState("");
+  const [streamProvider, setStreamProvider] = useState("");
+  const controller = useRef<AbortController | null>(null);
+  const submission = useRef<{ signature: string; key: string } | null>(null);
+  useEffect(() => {
+    const id = sessionStorage.getItem(storageKey);
+    if (id)
+      request<NonNullable<typeof generation>>(requestPath + "/" + id, {}, token)
+        .then((row) => {
+          setGeneration(row);
+          setPartial(row.partial);
+        })
+        .catch(() => sessionStorage.removeItem(storageKey));
+    return () => controller.current?.abort();
+  }, [requestPath, token, storageKey]);
+  async function consume(row: NonNullable<typeof generation>) {
+    setGeneration(row);
+    setPartial(row.partial);
+    sessionStorage.setItem(storageKey, row.id);
+    const abort = new AbortController();
+    controller.current = abort;
+    const response = await streamRequest(
+      requestPath + "/" + row.id + "/stream",
+      { attempt: row.attempt },
+      token,
+      abort.signal,
+    );
+    setGeneration({ ...row, status: "running" });
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error("Streaming unavailable");
+    const decoder = new TextDecoder();
+    let pending = "",
+      done = false;
+    try {
+      while (true) {
+        const item = await reader.read();
+        if (item.done) break;
+        pending += decoder.decode(item.value, { stream: true });
+        if (pending.length > 250000) throw new Error("Invalid stream size");
+        let end;
+        while ((end = pending.indexOf("\n")) >= 0) {
+          const frame = JSON.parse(pending.slice(0, end));
+          pending = pending.slice(end + 1);
+          if (frame.type === "start") setStreamProvider(frame.provider);
+          if (frame.type === "delta") setPartial((text) => text + frame.text);
+          if (frame.type === "error" || frame.type === "stopped")
+            throw new Error(frame.message ?? "Generation stopped");
+          if (frame.type === "done") {
+            done = true;
+            setSelected(frame.conversation_id);
+            setParams({ conversation: frame.conversation_id });
+            setGeneration(null);
+            setPartial("");
+            submission.current = null;
+            sessionStorage.removeItem(storageKey);
+            await cache.invalidateQueries({ queryKey: key });
+          }
+        }
+      }
+      if (!done)
+        throw new Error(
+          "Connection interrupted. Recover request status before retrying.",
+        );
+    } finally {
+      reader.releaseLock();
+      controller.current = null;
+    }
+  }
   const ask = useMutation({
-    mutationFn: (data: FormData) =>
-      request<Thread>(
-        path + "/ask",
+    mutationFn: async (data: FormData) => {
+      const payload = {
+        question: field(data, "question"),
+        conversation_id: selected || null,
+        retrieval_mode: field(data, "retrieval_mode"),
+        allow_external: data.get("external") === "on",
+      };
+      const signature = JSON.stringify(payload);
+      if (submission.current?.signature !== signature)
+        submission.current = { signature, key: crypto.randomUUID() };
+      const row = await request<NonNullable<typeof generation>>(
+        requestPath,
         json("POST", {
-          question: field(data, "question"),
-          conversation_id: selected || null,
-          retrieval_mode: field(data, "retrieval_mode"),
-          allow_external: data.get("external") === "on",
+          ...payload,
+          submission_key: submission.current.key,
         }),
         token,
-      ),
-    onSuccess: async (result) => {
-      cache.setQueryData([...key, result.id], result);
-      setSelected(result.id);
-      setParams({ conversation: result.id });
-      await cache.invalidateQueries({ queryKey: key, exact: true });
+      );
+      if (row.status === "completed") {
+        if (!row.conversation_id) throw new Error("Conversation was deleted");
+        setGeneration(null);
+        setPartial("");
+        submission.current = null;
+        sessionStorage.removeItem(storageKey);
+        setSelected(row.conversation_id);
+        setParams({ conversation: row.conversation_id });
+        await cache.invalidateQueries({ queryKey: key });
+        return;
+      }
+      if (row.status !== "queued") {
+        setGeneration(row);
+        setPartial(row.partial);
+        throw new Error("Recover or explicitly retry the existing generation");
+      }
+      await consume(row);
     },
   });
+  const recover = useMutation({
+    mutationFn: async (retry: boolean) => {
+      if (!generation) return;
+      const row = await request<NonNullable<typeof generation>>(
+        requestPath + "/" + generation.id,
+        {},
+        token,
+      );
+      setGeneration(row);
+      setPartial(row.partial);
+      if (row.status === "completed") {
+        if (row.conversation_id) {
+          setSelected(row.conversation_id);
+          setParams({ conversation: row.conversation_id });
+          await cache.invalidateQueries({ queryKey: key });
+        }
+        setGeneration(null);
+        sessionStorage.removeItem(storageKey);
+        return;
+      }
+      if (retry) {
+        const next = await request<NonNullable<typeof generation>>(
+          requestPath + "/" + row.id + "/retry",
+          json("POST", { attempt: row.attempt }),
+          token,
+        );
+        await consume(next);
+      } else if (row.status === "queued") await consume(row);
+    },
+  });
+  async function cancelGeneration() {
+    if (!generation) return;
+    const row = await request<NonNullable<typeof generation>>(
+      requestPath + "/" + generation.id + "/cancel",
+      json("POST", { attempt: generation.attempt }),
+      token,
+    );
+    setGeneration(row);
+    controller.current?.abort();
+  }
   const remove = useMutation({
     mutationFn: () =>
       request(path + "/conversations/" + selected, json("DELETE"), token),
@@ -196,7 +332,53 @@ function Assistant({
   return (
     <div className="panel">
       <h3>Conversations</h3>
+      {(ask.isPending || recover.isPending) && (
+        <p role="status">
+          Generating {streamProvider || "assistant"} response…
+        </p>
+      )}
+      {generation && (
+        <section aria-label="Current generation">
+          <p>
+            {generation.status} · attempt {generation.attempt}
+          </p>
+          <SafeMarkdown body={partial} />
+          <button
+            onClick={() =>
+              void cancelGeneration().catch(() => recover.mutate(false))
+            }
+          >
+            Cancel generation
+          </button>
+          <button
+            disabled={ask.isPending || recover.isPending}
+            onClick={() => recover.mutate(false)}
+          >
+            Recover response
+          </button>
+          <button
+            disabled={ask.isPending || recover.isPending}
+            onClick={() => recover.mutate(true)}
+          >
+            Retry stopped generation
+          </button>
+          <button
+            disabled={ask.isPending || recover.isPending}
+            onClick={() => {
+              setGeneration(null);
+              setPartial("");
+              submission.current = null;
+              sessionStorage.removeItem(storageKey);
+            }}
+          >
+            Dismiss generation
+          </button>
+        </section>
+      )}
+      {recover.error && <ErrorNotice error={recover.error} />}
+
       <button
+        disabled={ask.isPending || recover.isPending}
         onClick={() => {
           setSelected("");
           setParams({});
@@ -213,6 +395,7 @@ function Assistant({
           {history.data.map((item) => (
             <li key={item.id}>
               <button
+                disabled={ask.isPending || recover.isPending}
                 onClick={() => {
                   setSelected(item.id);
                   setParams({ conversation: item.id });
@@ -227,7 +410,7 @@ function Assistant({
       )}
       {selected && (
         <button
-          disabled={remove.isPending}
+          disabled={remove.isPending || ask.isPending || recover.isPending}
           onClick={() => {
             if (window.confirm("Delete this conversation?")) remove.mutate();
           }}
@@ -300,7 +483,8 @@ function Assistant({
       </Form>
       {ask.error && (
         <p>
-          Check conversation history before retrying after a network failure.
+          Recover the saved request after a network failure. Retrying a stopped
+          attempt starts a new provider call.
         </p>
       )}
     </div>
@@ -372,7 +556,9 @@ function Knowledge({ path, token }: Props) {
       setParams({ view: "knowledge" });
       await Promise.all([
         cache.invalidateQueries({ queryKey: key }),
-        cache.invalidateQueries({ queryKey: [path, token, "document-history"] }),
+        cache.invalidateQueries({
+          queryKey: [path, token, "document-history"],
+        }),
       ]);
     },
   });

@@ -1,0 +1,15 @@
+# Durable assistant streaming
+
+`assistant.py` owns request identity and state; migration110 persists a unique workspace/user/submission-key constraint. The payload fingerprint rejects key reuse with changed inputs. Creation commits before streaming. A conditional queued→running update grants one stream consumer; repeated stream claims return409 rather than calling the provider again. No generation broker job is emitted.
+
+The browser POSTs a request then POSTs its stream endpoint using bearer auth. Frames are newline-delimited JSON: start(provider/sources), delta(text), done(conversation ID), stopped or error. Nginx buffering is disabled. Demo yields deterministic labeled chunks; OpenAI uses actual provider SSE with bounded bytes, required completion marker and no automatic provider retry after partial output. Paid integration is not live-verified.
+
+Every chunk checks current session/workspace authorization, persists partial output in a short transaction, then sends the delta. Finalization atomically changes running→completed and appends one conversation message. Cancel changes state; retry increments the attempt and clears partial output. Every write/finalization checks the attempt, fencing late old consumers. Partial/failed/cancelled output is retained on its request but never inserted as a completed conversation message.
+
+A disconnected generator marks interrupted when it closes. Process loss can leave running state: after90 seconds without progress, explicit retry may claim a new attempt. A connection may disappear after completion commits but before done arrives; status recovery returns the committed conversation, avoiding regeneration. Retry of a failed/stale/cancelled attempt is explicit and may incur a new external call; exactly-once provider billing is not promised. Provider cancellation is cooperative and observed at the next chunk or network timeout.
+
+The browser retains only the request ID in sessionStorage, not credentials. It preserves a submission key across failed unchanged form submissions, displays progressive safe Markdown, and provides cancel/recover/explicit retry. A request ID is not authority: server ownership and tenant checks still apply. Deleting a completed conversation leaves its request completed with a null conversation link, preventing replay from silently regenerating it.
+
+Legacy `/intel/ask` remains compatible and has no key-based retry guarantee. New clients should use the durable request interface. Current retention has no automatic request purge; production requires a policy covering payloads and partial content. Streaming currently writes on every provider delta; load tuning/batching is remaining performance work.
+
+Interview exercise: draw the race between cancellation and final commit, then identify the SQL predicate preventing both a cancelled state and a completed message from winning. Test a dropped response after commit using the same key and verify one conversation, rather than assuming an HTTP failure means the server rolled back.

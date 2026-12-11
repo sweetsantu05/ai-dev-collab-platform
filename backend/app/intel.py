@@ -245,7 +245,7 @@ def capabilities(workspace_id: str, db: DB, user: Actor):
         if os.getenv("AI_PROVIDER") == "openai"
         else "local rules",
         "retrieval": "keyword",
-        "streaming": False,
+        "streaming": True,
         "job_mode": os.getenv("INTEL_JOB_MODE", "local"),
     }
 

@@ -152,3 +152,11 @@ Navigation regression correction: the combined native suite initially had 6 pass
 - Actions48732800786 reports green backend/frontend/integration, including browser regression with mail/vector prerequisites. Local collection confirms14 browser workflows. Raw log download is blocked by managed403; no bypass attempted.
 - Restored locked dependencies with writable /tmp caches. Six frontend tests and production build pass again on recovered source. Corrected stale top-level continuation/matrix/audit checkpoint details; prior chronological evidence remains historical.
 - Fresh recovered-source backend regression:83 passed(40.26s), with one existing Starlette/httpx deprecation warning. This independently confirms the saved83-test checkpoint.
+
+### Reconnect and authorization failure acceptance (2026-12-11)
+- Recovered-source documentation checkpoint b9a3eca is green in Actions48749547395.
+- Added bounded live-state parsing; malformed frames close the transport and clear stale presence through the existing recovery path. Three real-hook tests verify unchanged-revision resync, reauthentication, heartbeat cleanup, 30-second capped backoff and policy-close terminal state.
+- Added deterministic backend lease expiry/viewer typing denial and invalid-control cleanup acceptance. Full86 backend tests pass(78.05s); Ruff/mypy pass. Nine frontend tests and production build pass.
+- Expanded the existing two-browser Docker workflow without extra registrations: controlled transport close while offline, durable message sent during downtime, catch-up exactly once on reconnect, then session revocation terminates the live connection. Passed(10.7s;13.4s runner). This is not a packet-loss/load benchmark.
+- Fresh Compose startup/migrations succeeded after fixing replacement-checkout host permissions only for nonsecret PostgreSQL initialization directory/SQL and Nginx config. No credentials, application authorization or TLS policy changed. Full14-case exact-source browser regression remains for remote CI; targeted local collaboration case passed.
+- Next: private channel ACLs and read cursors, including search/activity/notification authorization, then notification event completeness and durable indexing.

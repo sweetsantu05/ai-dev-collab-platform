@@ -4,7 +4,7 @@ Use branch `feature/devcollab-initial-platform`. Preserve commits and uncommitte
 
 ## Current checkpoint
 
-Latest verified pushed implementation checkpoint: **1efb905**. Recovery confirmed its remote SHA and green Actions run **48732800786** (backend, frontend and integration). The browser-regression step passed; collection at that SHA contains14 workflows with mail/vector prerequisites enabled by CI. Raw Actions log downloads are blocked by managed-network403, so this evidence is job/step metadata plus suite collection, not a newly downloaded count log. Earlier31a364d/f9ce5b5/5f60166/de3a3fb history is preserved.
+Latest verified pushed implementation checkpoint: **1efb905**, followed by green documentation checkpoint **b9a3eca** (Actions48749547395). Recovery confirmed its remote SHA and green Actions run **48732800786** (backend, frontend and integration). The browser-regression step passed; collection at that SHA contains14 workflows with mail/vector prerequisites enabled by CI. Raw Actions log downloads are blocked by managed-network403, so this evidence is job/step metadata plus suite collection, not a newly downloaded count log. Earlier31a364d/f9ce5b5/5f60166/de3a3fb history is preserved.
 
 Assistant idempotency, genuine demo/configurable streaming, private request recovery, data erasure and renewed external-processing consent are already implemented. Do not regenerate them. Saved evidence:83 backend tests, Ruff/mypy, six frontend tests/build, PostgreSQL request/stream/erasure races, previous full14 Docker browsers and four targeted recovery cases. No paid calls.
 
@@ -38,7 +38,9 @@ Prometheus authenticated scrape is up, config/alert validation and Grafana datab
 
 Prior environment used acceptance Docker18080 through migration110. This replacement environment needs fresh service initialization; no local running-stack or preserved-volume claim is made. Native8010/5174 are not running.
 
-1. Assistant follow-up1efb905 is pushed and green. Commit/push this recovery documentation checkpoint, then implement remaining reconnect/permission/failure acceptance before private channel authorization/read cursors. Inspect next checkpoint CI before proceeding.
+1. Reconnect acceptance checkpoint being prepared:86 backend tests, Ruff/mypy, nine frontend tests/build and targeted real Docker interruption/catch-up/revocation browser pass. Commit/push if still uncommitted; inspect its CI. Then implement private channel authorization/read cursors across REST/socket/search/activity/notifications, with migration and frontend controls.
 2. Continue outstanding P0 failure/permission acceptance, then P1 private-channel ACLs/read cursors, notification completeness and durable asynchronous indexing. See SPEC_AUDIT.md for all25 groups; it is conservative and not complete sentence-level release certification.
 3. Assistant code copy/highlighting, retention scheduling/load budgets, analytics/exports, full accessibility/manual QA and production rehearsal remain incomplete. Do not repeat working implementations or claim the application complete.
 4. Keep progress/matrix/results and this current checkpoint section synchronized. No open PR existed at last check; an authorized draft PR may be created for review, never merged automatically.
+
+Current runtime: fresh acceptance stack18080 is healthy through migration110. Replacement checkout permissions required chmod755 infrastructure/postgres and644 its SQL/Nginx config; secrets remain private. No original environment volumes were available to delete.

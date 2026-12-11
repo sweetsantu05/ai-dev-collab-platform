@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect,type WebSocketRoute} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
 import {syntheticMailToken} from './mail';
 
@@ -21,6 +21,10 @@ test('two authorized browsers exchange persistent messages and notification stat
   expect((await recipient.request.post('/api/v1/auth/verify',{data:{token}})).status()).toBe(204);
   expect((await recipient.request.post('/api/v1/invitations/'+invitation.id+'/accept',{headers:bh})).status()).toBe(200);
   expect((await owner.request.post(root+'/channels',{headers:ah,data:{name:'engineering'}})).status()).toBe(201);
+  let liveRoute: WebSocketRoute | undefined;
+  await recipient.routeWebSocket('**/channels/*/live', route => {
+   liveRoute=route; route.connectToServer();
+  });
   const first=await owner.newPage(),second=await recipient.newPage();
   await first.goto('/collaboration');await second.goto('/collaboration');
   await expect(first.getByRole('status').filter({hasText:'Connected'})).toContainText('Owner live');
@@ -38,6 +42,20 @@ test('two authorized browsers exchange persistent messages and notification stat
   await second.getByLabel('Message',{exact:true}).fill('Review received');
   await second.getByRole('button',{name:'Send message'}).click();
   await expect(first.getByText('Review received',{exact:true})).toBeVisible();
+  // Persist while the recipient cannot receive any frames, then require SQL
+  // catch-up after reconnect. No extra users or relaxed registration limits.
+  await recipient.setOffline(true);
+  liveRoute!.close({code:1012,reason:'Synthetic transport interruption'});
+  await expect(second.getByRole('status').filter({hasText:'Reconnecting'})).toBeVisible();
+  await first.getByLabel('Message',{exact:true}).fill('Persisted during disconnect');
+  await first.getByRole('button',{name:'Send message'}).click();
+  await expect(first.getByText('Persisted during disconnect',{exact:true})).toBeVisible();
+  await recipient.setOffline(false);
+  await expect(second.getByRole('status').filter({hasText:'Connected'})).toBeVisible();
+  await expect(second.getByText('Persisted during disconnect',{exact:true})).toHaveCount(1);
+  // Session revocation must terminate an already-authorized socket too.
+  expect((await recipient.request.post('/api/v1/auth/logout',{headers:{'X-Requested-With':'DevCollab'}})).status()).toBe(204);
+  await expect(second.getByRole('status').filter({hasText:'Session expired or access revoked'})).toBeVisible();
  } finally {
   await owner.close();await recipient.close();
  }

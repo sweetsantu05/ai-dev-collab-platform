@@ -153,3 +153,67 @@ def test_mentions_preferences_and_duplicate_delivery(client, alice, workspace_id
         ).status_code
         == 403
     )
+
+
+def test_presence_expiry_and_viewer_cannot_publish_typing(
+    client, alice, workspace_id, session_factory, monkeypatch
+):
+    from types import SimpleNamespace
+
+    from app.auth import Membership
+    from app.collab_models import Lease
+
+    monkeypatch.setattr(collab_socket, "SessionLocal", session_factory)
+    clock = SimpleNamespace(time=lambda: 1000)
+    monkeypatch.setattr(collab_socket, "time", clock)
+    path = channel(client, alice, workspace_id)
+    channel_id = path.split("/")[-1]
+    with session_factory.begin() as db:
+        db.get(Membership, (workspace_id, alice["user"]["id"])).role = "viewer"
+        db.add(
+            Lease(
+                id="expired",
+                channel_id=channel_id,
+                user_id=alice["user"]["id"],
+                until=999,
+                typing_until=1100,
+            )
+        )
+    state = collab_socket.snapshot(
+        workspace_id, channel_id, alice["access_token"], "current", True, True
+    )
+    assert state["online"] == ["Alice"] and state["typing"] == []
+    with session_factory() as db:
+        assert db.get(Lease, "expired") is None
+        assert db.get(Lease, "current").typing_until == 0
+    clock.time = lambda: 1046
+    state = collab_socket.snapshot(
+        workspace_id, channel_id, alice["access_token"], "current", False, False
+    )
+    assert state["online"] == []
+    collab_socket.release("current")
+    with session_factory() as db:
+        assert db.get(Lease, "current") is None
+
+
+@pytest.mark.parametrize(
+    "control", [{"type": "typing", "body": "unapproved"}, {"type": "x" * 100}]
+)
+def test_invalid_live_controls_close_and_release_presence(
+    client, alice, workspace_id, session_factory, monkeypatch, control
+):
+    from sqlalchemy import func, select
+
+    from app.collab_models import Lease
+
+    monkeypatch.setattr(collab_socket, "SessionLocal", session_factory)
+    path = channel(client, alice, workspace_id)
+    with client.websocket_connect(path + "/live") as socket:
+        socket.send_json({"token": alice["access_token"]})
+        socket.receive_json()
+        socket.send_json(control)
+        with pytest.raises(WebSocketDisconnect) as closed:
+            socket.receive_json()
+        assert closed.value.code == 1008
+    with session_factory() as db:
+        assert db.scalar(select(func.count()).select_from(Lease)) == 0

@@ -4,7 +4,7 @@ Baseline: SPEC.md sections01–60; milestone ordering in55. Pushed source checkp
 
 Statuses: VERIFIED means the stated bounded behavior has executed evidence. PARTIALLY_VERIFIED means some acceptance is proven with stated remaining scope. IMPLEMENTED_UNVERIFIED means source exists but the relevant acceptance has not run. NOT_IMPLEMENTED means the requested capability is absent. BLOCKED identifies an external prerequisite, not a euphemism for unfinished code.
 
-Evidence: backend pytest (83 after recovery hardening), six Vitest cases, production TypeScript/Vite build, Docker Chromium regression (14 collected workflows; green remote browser step at1efb905; raw log download blocked by managed403), real PostgreSQL/Redis/broker/vector/tool/recovery/restore smokes. Historical green remote run48539612907 applies to de3a3fb; runs48725336680(31a364d),48726689300(f9ce5b5) and48727913123(5f60166) are confirmed green across all three jobs. Run48732800786(1efb905) is also confirmed green, including the configured14-workflow browser step. No paid calls. Coverage85% belongs to the earlier security measurement and is not a current streaming coverage claim.
+Evidence: backend pytest (86 after reconnect acceptance), nine Vitest cases, production TypeScript/Vite build, Docker Chromium regression (14 collected workflows; green remote browser step at1efb905; raw log download blocked by managed403), real PostgreSQL/Redis/broker/vector/tool/recovery/restore smokes. Historical green remote run48539612907 applies to de3a3fb; runs48725336680(31a364d),48726689300(f9ce5b5) and48727913123(5f60166) are confirmed green across all three jobs. Run48732800786(1efb905) is also confirmed green, including the configured14-workflow browser step. No paid calls. Coverage85% belongs to the earlier security measurement and is not a current streaming coverage claim.
 
 ## P0 milestones
 
@@ -58,7 +58,7 @@ Evidence: backend pytest (83 after recovery hardening), six Vitest cases, produc
 |---|---|---|---|
 |11 / 17|Workspace/project channels, persistent paginated messages, edit/delete/mentions|PARTIALLY_VERIFIED|API and two-user browser exchange; project-channel browser and full pagination UI acceptance pending|
 |11 / 17|Socket bearer first frame, bounded frames/rate, current tenant/session checks|VERIFIED|collab_socket tests incl revocation and nested tenant mismatch|
-|11 / 17|Presence leases, typing, heartbeat/revision resync/reconnect backoff|PARTIALLY_VERIFIED|SQL leases and socket/browser cases; forced network loss and expiry timing acceptance pending|
+|11 / 17|Presence leases, typing, heartbeat/revision resync/reconnect backoff|PARTIALLY_VERIFIED|SQL leases and socket/browser cases; controlled offline/transport-close reconnect/catch-up and live revocation browser pass; lease expiry/viewer typing/control cleanup tests pass; representative packet-loss/load remains pending|
 |11 / 17|Per-channel unread/read cursor state|NOT_IMPLEMENTED|Mention notifications have unread state; channel message read cursors are absent|
 |11 / 17|Private per-channel membership/access management|NOT_IMPLEMENTED|Current channels inherit workspace access, no private ACL model|
 |12 / 18|Persistent notices/preferences/unread/read/read-all/idempotency/scoping|VERIFIED|Collaboration API and two-browser unread/reload cases|

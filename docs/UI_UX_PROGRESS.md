@@ -159,3 +159,7 @@ Completed and failed review notices now include an authorized review link while 
 Chromium sampled 25 public and protected views in both themes at nine widths, with axe at 320 and 1440 pixels. The 450 page-width checks and 100 axe scans found no issues in the sampled states. See [release acceptance evidence](testing/RELEASE_ACCEPTANCE.md) for the dataset, route list, lab timings and coverage limits.
 
 Opening panels now keep their text opaque during the existing entrance movement. The hosted push isolated a timing-dependent contrast failure in the collaboration notification helper text. Local Chromium verified opening opacity and the original contrast assertions in the focused Compose collaboration and landing cases.
+
+### Engineering analytics
+
+Workspace and project analytics use the existing light and dark surfaces. The completion chart has equivalent daily totals, and managers can export the scoped report. The focused browser path checked project filtering, CSV download and axe at desktop light and 320 px dark, with no 320 px page overflow. See [desktop](assets/liquid/analytics/light-1440.png) and [mobile](assets/liquid/analytics/dark-320.png) synthetic fixture captures.

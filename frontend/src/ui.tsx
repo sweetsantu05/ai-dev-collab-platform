@@ -64,12 +64,14 @@ export function Form({
   submit,
   className = "",
   reset = true,
+  successMessage = "Saved.",
 }: {
   onSave: (data: FormData) => Promise<void>;
   children: ReactNode;
   submit: string;
   className?: string;
   reset?: boolean;
+  successMessage?: string;
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>(null),
@@ -104,7 +106,7 @@ export function Form({
         </button>
       </fieldset>
       {error != null && <ErrorNotice error={error} />}{" "}
-      {success && <small role="status">Saved.</small>}
+      {success && <small role="status">{successMessage}</small>}
     </form>
   );
 }

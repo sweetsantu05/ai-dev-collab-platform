@@ -57,4 +57,35 @@ test('issue filters search beyond the first page and navigation preserves page b
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
  expect((await new AxeBuilder({page}).include('.my-work').analyze()).violations).toEqual([]);
  await page.screenshot({path:'/tmp/devcollab-my-work-dark-mobile.png'});
+ const created=await page.request.post(base+'/'+project.id+'/issues',{
+  headers,data:{title:'=Synthetic export formula',status:'done'},
+ });
+ expect(created.status()).toBe(201);
+ await page.setViewportSize({width:1440,height:900});
+ await page.getByRole('link',{name:'Analytics',exact:true}).click();
+ const trend=page.getByRole('region',{name:'Issue completion trend'});
+ await expect(trend).toContainText('1 completed');
+ await page.getByLabel('Project',{exact:true}).selectOption(project.id);
+ await page.getByRole('button',{name:'Apply filters'}).click();
+ await expect(page).toHaveURL(/project_id=/);
+ await expect(trend).toContainText('1 completed');
+ await expect(page.getByRole('heading',{name:'Code reviews submitted'})).toHaveCount(0);
+ await page.getByLabel('Report',{exact:true}).selectOption('issues');
+ const download=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Download report'}).click();
+ const result=await download;
+ expect(result.suggestedFilename()).toBe('issues.csv');
+ const stream=await result.createReadStream();
+ const contents: Buffer[]=[];
+ for await (const chunk of stream) contents.push(Buffer.from(chunk));
+ expect(Buffer.concat(contents).toString()).toContain("'=Synthetic export formula");
+ await page.getByRole('button',{name:'Switch to light theme',exact:true}).click();
+ expect((await new AxeBuilder({page}).include('.analytics-page').analyze()).violations).toEqual([]);
+ await page.evaluate(()=>window.scrollTo(0,0));
+ await page.screenshot({path:'/tmp/devcollab-analytics-light.png'});
+ await page.getByRole('button',{name:'Switch to dark theme',exact:true}).click();
+ await page.setViewportSize({width:320,height:800});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+ expect((await new AxeBuilder({page}).include('.analytics-page').analyze()).violations).toEqual([]);
+ await page.screenshot({path:'/tmp/devcollab-analytics-dark-mobile.png'});
 });

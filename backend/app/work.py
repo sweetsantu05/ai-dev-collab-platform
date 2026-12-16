@@ -297,13 +297,15 @@ def persist_issue(
     )
     if number is None:
         raise HTTPException(409, "Project changed; reload before creating an issue")
+    created_at = now()
     issue = Issue(
         **fields,
         project_id=project.id,
         reporter_id=user.id,
         identifier=f"{project.key}-{number}",
         position=number * 1024,
-        completed_at=now() if data.status == "done" else None,
+        created_at=created_at,
+        completed_at=created_at if data.status == "done" else None,
     )
     db.add(issue)
     db.flush()

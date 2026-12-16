@@ -61,6 +61,7 @@ async function raw<T>(
   path: string,
   options: RequestInit = {},
   token?: string,
+  read?: (response: Response) => Promise<T>,
 ): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set("X-Requested-With", "DevCollab");
@@ -84,15 +85,16 @@ async function raw<T>(
   }
   return response.status === 204
     ? (undefined as T)
-    : ((await response.json()) as T);
+    : read ? await read(response) : ((await response.json()) as T);
 }
 export async function request<T>(
   path: string,
   options: RequestInit = {},
   token?: string,
+  read?: (response: Response) => Promise<T>,
 ): Promise<T> {
   try {
-    return await raw<T>(path, options, token);
+    return await raw<T>(path, options, token, read);
   } catch (error) {
     if (
       !token ||
@@ -102,7 +104,7 @@ export async function request<T>(
     )
       throw error;
     const session = await refresh();
-    return raw<T>(path, options, session.access_token);
+    return raw<T>(path, options, session.access_token, read);
   }
 }
 export function json(method: string, body?: unknown): RequestInit {

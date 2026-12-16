@@ -46,6 +46,7 @@ const Projects = lazy(() =>
   import("./Projects").then((m) => ({ default: m.Projects })),
 );
 const MyWork = lazy(() => import("./MyWork"));
+const Analytics = lazy(() => import("./Analytics"));
 const ProjectPage = lazy(() =>
   import("./Projects").then((m) => ({ default: m.ProjectPage })),
 );
@@ -248,6 +249,7 @@ function Shell({
                 <>
                   <Route path="/overview" element={<Dashboard {...ctx} />} />
                   <Route path="/my-work" element={<MyWork {...ctx} />} />
+                  <Route path="/analytics" element={<Analytics {...ctx} />} />
                   <Route
                     path="/onboarding"
                     element={<GuidedOnboarding {...ctx} />}

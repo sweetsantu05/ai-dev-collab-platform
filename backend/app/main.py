@@ -7,6 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from . import (
+    analytics,
     assistant,
     auth,
     collab,
@@ -34,6 +35,7 @@ install_observability(app)
 for api in (
     auth.router,
     assistant.router,
+    analytics.router,
     work.router,
     collab.router,
     github_routes.router,

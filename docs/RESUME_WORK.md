@@ -114,3 +114,9 @@ Baseline push 49855638305 and PR 49855658070 passed all jobs. Work notifications
 ### Repository indexing after 4fabed0
 
 Work notification checkpoint is pushed at `4fabed02e2433f237c3e6818f248fa502e760ae3` (push 49860011709, PR 49860029120). Migration `150_repository_index_jobs` adds an idempotent durable queue. The repository UI uses it, while the bounded synchronous compatibility endpoint remains available when no queued job conflicts. Local tests and the real PostgreSQL/RabbitMQ/Celery crash recovery fixture passed. Run `scripts/verify_index_worker_recovery.py` from the backend directory with its virtualenv on PATH and explicitly isolated development/test service settings. It provisions a random disposable database and queue and terminates only its own worker. Browser tests use the synthetic repository. Live external repositories and large incremental indexing remain unverified. Next implement bounded date-filtered engineering analytics and authorization-checked reporting.
+
+### Analytics and exports after f21470f
+
+Repository queue source is pushed at `f21470f5c5b26e7150aaf373f1e1ae0a8abad27b`. Its push run 49861370768 was green including hosted Chromium, PostgreSQL and RabbitMQ/Celery. Its PR run 49861389454 exposed a sprint test race: the submit button name disappeared while the PATCH was still pending. The test now waits for the successful response before asserting committed fields. The notification checkpoint's knowledge revision race is also fixed, with a deterministic response gate in the browser regression.
+
+Engineering analytics and manager exports are available from **Analytics**. See [definitions and limits](ENGINEERING_ANALYTICS.md). Next add reliable historical issue-cycle and finding-resolution events, administrative audit/retention views, and the complete idempotent synthetic demo. Continue the specification audit and final acceptance with exact-SHA CI.

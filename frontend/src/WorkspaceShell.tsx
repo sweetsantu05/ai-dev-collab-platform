@@ -5,6 +5,7 @@ import {
   ArrowLeftToLine,
   ArrowUpRight,
   Bell,
+  ChartNoAxesColumnIncreasing,
   BookOpen,
   Boxes,
   ChevronRight,
@@ -33,6 +34,7 @@ const groups = [
       { path: "/overview", label: "Overview", Icon: LayoutDashboard },
       { path: "/my-work", label: "My work", Icon: ListTodo },
       { path: "/projects", label: "Projects", Icon: Boxes },
+      { path: "/analytics", label: "Analytics", Icon: ChartNoAxesColumnIncreasing },
     ],
   },
   {

@@ -101,7 +101,7 @@ export function Dashboard({ workspace, session }: Context) {
       <section className="dashboard-panel" aria-labelledby="activity-title"><PanelHeading eyebrow="Across your workspace" title="Recent activity" id="activity-title" link="/collaboration" linkText="Open activity"/>
         {data.recent_activity.length ? <ol className="activity-list">{data.recent_activity.slice(0, 6).map((event) => <li key={event.id}><span className="activity-marker"><Activity size={14}/></span><span className="activity-copy"><b>{event.summary}</b><small>{projectById.get(event.project_id)?.name ? projectById.get(event.project_id)!.name + " · " : ""}{dateTimeLabel(event.created_at)}</small></span></li>)}</ol> : <EmptyState icon={<Activity size={19}/>} title="Your team activity will show up here" detail="Project and issue changes appear here as your team works."/>}
       </section>
-    </div><aside className="dashboard-side-column">
+    </div><div className="dashboard-side-column">
       <section className="dashboard-panel" aria-labelledby="sprint-title"><PanelHeading eyebrow="In motion" title="Active sprints" id="sprint-title"/>
         {data.active_sprints.length ? <div className="sprint-list">{data.active_sprints.map((sprint, index) => {
           const progress = sprintProgress[index]?.data;
@@ -127,7 +127,7 @@ export function Dashboard({ workspace, session }: Context) {
       <section className="dashboard-panel" aria-labelledby="inbox-title"><PanelHeading eyebrow="Team pulse" title="Notifications" id="inbox-title" icon={<Users size={17}/>}/>
         {inbox.isPending ? <Loading/> : inbox.error ? <ErrorNotice error={inbox.error} retry={inbox.refetch}/> : <><div className="inbox-count">{inbox.data.unread}</div><p>unread {inbox.data.unread === 1 ? "update" : "updates"} in your workspace</p><Link className="dashboard-bottom-link" to="/collaboration">Open collaboration <ArrowUpRight size={14}/></Link></>}
       </section>
-    </aside></div>
+    </div></div>
   </section>;
 }
 

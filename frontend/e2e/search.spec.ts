@@ -14,7 +14,7 @@ test('command palette supports keyboard navigation, deep links, theme and tenant
  await page.request.post(root+'/projects/'+project.id+'/issues',{headers,data:{title:'Orchid issue'}});
  await page.request.post(root+'/intel/knowledge',{headers,data:{title:'Orchid handbook',body:'Orchid deployment guidance.'}});
  await page.goto('/overview');
- await expect(page.getByRole('heading',{name:'Workspace overview'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Good to see you, Navigation'})).toBeVisible();
  const audit=await new AxeBuilder({page}).analyze();
  expect(audit.violations).toEqual([]);
  await page.keyboard.press('Control+k');

@@ -297,3 +297,9 @@ Navigation regression correction: the combined native suite initially had 6 pass
 ### Cross-route acceptance fixes (2026-12-16)
 
 Collaboration read-action disabled styling now preserves dark-mode text contrast; its two-browser workflow passes. The pagination E2E now navigates to the Issues tab and asserts the real total count plus 50/4 rows across pages, preserving its filtering and boundary checks. Focused browser flows pass; frontend 11 unit tests and production build pass. A broader run passed 13/15; the two later tests encountered the documented registration cap after earlier local runs. A clean isolated stack attempt was blocked by Docker filesystem exhaustion. Assertions/security controls and registration limits were not weakened.
+
+### Release integration diagnosis and theme correction
+
+- The integration job for `776d2af` failed in the landing-page axe check. GitHub check annotations identify the two mismatched button foreground/background pairs during a theme change. Applying shared button backgrounds immediately keeps contrast aligned with the text while preserving the border, shadow and press transitions.
+- The landing test retains its accessibility, focus and signup checks and now exercises both themes at all requested widths. The review workflow reports synthetic account and workspace creation status before opening the review UI.
+- Baseline Docker Chromium run on the existing healthy stack after the registration window cleared passed 15/15 in 1.4 minutes. The rebuilt landing workflow passed in 5.8 seconds. Backend 92 pytest cases, Ruff, mypy and frontend 11 unit tests and production build passed.

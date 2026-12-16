@@ -45,8 +45,8 @@ button,
   color: var(--ink);
   font-size: 13px;
   font-weight: 550;
+  /* Theme changes must apply foreground and background colors together. */
   transition:
-    background var(--duration-fast),
     border-color var(--duration-fast),
     box-shadow var(--duration-fast),
     transform var(--duration-fast) var(--ease);

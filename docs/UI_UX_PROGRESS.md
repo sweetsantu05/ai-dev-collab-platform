@@ -141,3 +141,7 @@ Lighthouse13.8.0 mobile simulation, localhost/shared Cloud, one sample before/af
 - A broader browser run exposed disabled action buttons whose default opacity reduced dark-theme contrast below WCAG AA. Scoped the disabled-state opacity correction to collaboration read actions; collaboration two-browser access/reconnect assertions remain unchanged and pass.
 - Repaired the pagination journey to select its Issues view explicitly after opening a project (projects default to Overview). It now asserts the API-reported total of 54 matches on both pages, verifies 50 then 4 rendered rows, and continues to check priority/search filtering and page bounds.
 - Focused Docker Chromium collaboration and pagination flows pass. Frontend unit tests (5 files/11 tests) and production build pass. The 15-test suite had 13 passes; two later cases were impacted by the documented 15 registrations/5 minutes limit after prior runs. A clean isolated stack could not start because Docker ran out of filesystem space. No throttles, retries or security assertions were relaxed.
+
+### Release acceptance: theme switch contrast
+
+The landing workflow now checks page width in light and dark at 320, 360, 375, 390, 430, 768, 1024, 1280, 1440 and 1920 px. The rebuilt app passed, including the original dark axe and keyboard focus checks. Shared button backgrounds now apply with their foreground colors on theme change. This is landing and shared control coverage; the full route and interaction matrix remains open.

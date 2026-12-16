@@ -2,9 +2,13 @@ import {test,expect} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
 
 test('review language and context persist through a real demo job',async({page})=>{
- const account=await (await page.request.post('/api/v1/auth/register',{data:{name:'Review engineer',email:'review-controls-'+randomUUID()+'@example.org',password:randomUUID()}})).json();
+ const registration=await page.request.post('/api/v1/auth/register',{data:{name:'Review engineer',email:'review-controls-'+randomUUID()+'@example.org',password:randomUUID()}});
+ expect(registration.status(),'Register the synthetic review engineer').toBe(201);
+ const account=await registration.json();
  const headers={Authorization:'Bearer '+account.access_token};
- const workspace=await (await page.request.post('/api/v1/workspaces',{headers,data:{name:'Review controls'}})).json();
+ const creation=await page.request.post('/api/v1/workspaces',{headers,data:{name:'Review controls'}});
+ expect(creation.status(),'Create the synthetic review workspace').toBe(201);
+ const workspace=await creation.json();
  const root='/api/v1/workspaces/'+workspace.id+'/intel/reviews';
  await page.goto('/intelligence');
  await page.getByRole('combobox',{name:'Review language',exact:true}).selectOption('go');

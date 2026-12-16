@@ -65,6 +65,12 @@ test("public product previews, theme controls and signup navigation work without
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(preview).toBeFocused();
+  const widths = [320, 360, 375, 390, 430, 768, 1024, 1280, 1440, 1920];
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page
     .getByRole("button", { name: "Appearance settings", exact: true })
     .click();
@@ -72,7 +78,7 @@ test("public product previews, theme controls and signup navigation work without
   await page.keyboard.press("Escape");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  for (const width of [320, 360, 390, 430, 768, 1024, 1280, 1440, 1920]) {
+  for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),

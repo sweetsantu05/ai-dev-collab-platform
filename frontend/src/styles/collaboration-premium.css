@@ -29,6 +29,7 @@
 .inbox-card ul,.activity-card ul { display: grid; gap: 8px; padding: 0; list-style: none; }
 .inbox-card li,.activity-card li { padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-alt); color: var(--ink); font-size: 12px; line-height: 1.5; }
 .inbox-card li button { margin-left: 8px; }
+.inbox-card button:disabled,.channel-thread > button:disabled { opacity: 1; }
 @media (max-width: 767px) {
   .collaboration-workspace-grid,.discussion-bottom-grid { grid-template-columns: minmax(0,1fr); }
   .channel-sidebar { max-height: 170px; overflow-y: auto; padding: 14px; }

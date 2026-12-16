@@ -293,3 +293,7 @@ Navigation regression correction: the combined native suite initially had 6 pass
 - Polished profile/security settings while retaining current account APIs and flows. Added active workspace name and role, with owner/admin rename gated in the UI and sent through the existing authorized workspace endpoint. Workspace creation and invitation flows remain intact.
 - Focused Docker Chromium account and workspace journeys pass; workspace journey includes onboarding, project, issue/review, accessibility, and mobile overflow coverage. Frontend tests/build pass. Fixed the review status badge contrast discovered by axe without changing assertions.
 - Captures: `assets/liquid/settings/`. Remaining visual transformation and full acceptance are still in progress.
+
+### Cross-route acceptance fixes (2026-12-16)
+
+Collaboration read-action disabled styling now preserves dark-mode text contrast; its two-browser workflow passes. The pagination E2E now navigates to the Issues tab and asserts the real total count plus 50/4 rows across pages, preserving its filtering and boundary checks. Focused browser flows pass; frontend 11 unit tests and production build pass. A broader run passed 13/15; the two later tests encountered the documented registration cap after earlier local runs. A clean isolated stack attempt was blocked by Docker filesystem exhaustion. Assertions/security controls and registration limits were not weakened.

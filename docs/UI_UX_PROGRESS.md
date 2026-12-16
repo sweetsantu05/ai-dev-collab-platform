@@ -135,3 +135,9 @@ Lighthouse13.8.0 mobile simulation, localhost/shared Cloud, one sample before/af
 - Axe exposed a low-contrast review status badge during the broader workspace journey; it now uses a theme-aware readable pill. Browser assertions remain unchanged.
 - Docker Chromium account flow passes profile edit, password change, session revoke and recovery navigation. Workspace flow passes onboarding/project/review coverage, role-gated workspace rename, desktop-light and mobile-dark axe checks, and 390px overflow checks. Frontend unit tests and production build pass.
 - Reviewed captures: `assets/liquid/settings/account-settings-light-1440.png`, `account-settings-light-mobile-390.png`, `workspace-settings-light-1440.png`, and `workspace-settings-dark-mobile-390.png`. The complete redesign and all-route acceptance remain unfinished.
+
+### Cross-route acceptance fixes (2026-12-16)
+
+- A broader browser run exposed disabled action buttons whose default opacity reduced dark-theme contrast below WCAG AA. Scoped the disabled-state opacity correction to collaboration read actions; collaboration two-browser access/reconnect assertions remain unchanged and pass.
+- Repaired the pagination journey to select its Issues view explicitly after opening a project (projects default to Overview). It now asserts the API-reported total of 54 matches on both pages, verifies 50 then 4 rendered rows, and continues to check priority/search filtering and page bounds.
+- Focused Docker Chromium collaboration and pagination flows pass. Frontend unit tests (5 files/11 tests) and production build pass. The 15-test suite had 13 passes; two later cases were impacted by the documented 15 registrations/5 minutes limit after prior runs. A clean isolated stack could not start because Docker ran out of filesystem space. No throttles, retries or security assertions were relaxed.

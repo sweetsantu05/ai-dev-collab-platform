@@ -18,16 +18,19 @@ test('issue filters search beyond the first page and navigation preserves page b
   }));
  }
  await page.goto('/projects/'+project.id);
- await expect(page.getByRole('status').filter({hasText:'Page 1'})).toContainText('50 matching issues');
+ await page.getByRole('button',{name:'Issues',exact:true}).click();
+ await expect(page.getByRole('status').filter({hasText:'Page 1'})).toContainText('54 matching issues');
+ await expect(page.locator('button.row.stretch')).toHaveCount(50);
  await expect(page.getByRole('button',{name:'Previous issues',exact:true})).toBeDisabled();
  await page.getByRole('button',{name:'Next issues',exact:true}).click();
- await expect(page.getByRole('status').filter({hasText:'Page 2'})).toContainText('4 matching issues');
+ await expect(page.getByRole('status').filter({hasText:'Page 2'})).toContainText('54 matching issues');
+ await expect(page.locator('button.row.stretch')).toHaveCount(4);
  await expect(page.getByRole('button',{name:'Next issues',exact:true})).toBeDisabled();
  await page.getByLabel('Filter priority').selectOption('urgent');
  await expect(page.getByRole('status').filter({hasText:'Page 1'})).toContainText('1 matching issues');
- await expect(page.getByRole('button',{name:'Pagination task 53',exact:true})).toBeVisible();
+ await expect(page.getByText('Pagination task 53',{exact:true})).toBeVisible();
  await page.getByLabel('Filter priority').selectOption('');
  await page.getByLabel('Search issues').fill('Pagination task 53');
- await expect(page.locator('.ticket-title')).toHaveCount(1);
- await expect(page.getByRole('button',{name:'Pagination task 53',exact:true})).toBeVisible();
+ await expect(page.locator('button.row.stretch')).toHaveCount(1);
+ await expect(page.getByText('Pagination task 53',{exact:true})).toBeVisible();
 });

@@ -201,6 +201,37 @@ test("guided setup creates a real workspace and project work persists", async ({
   await expect(
     page.getByRole("button", { name: "Reopen", exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Review history" }),
+  ).toBeVisible();
+  await expect(page.locator(".review-history-item")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.locator(".review-workspace").screenshot({
+    path: "/tmp/devcollab-review-workspace-light.png",
+  });
+  expect(
+    (await new AxeBuilder({ page }).include(".review-workspace").analyze())
+      .violations,
+  ).toEqual([]);
+  await page
+    .getByRole("button", { name: "Switch to dark theme", exact: true })
+    .click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .locator(".review-history-item")
+    .evaluate((item) => item.scrollIntoView({ block: "center" }));
+  await page.screenshot({
+    path: "/tmp/devcollab-review-workspace-dark-mobile.png",
+  });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  expect(
+    (await new AxeBuilder({ page }).include(".review-workspace").analyze())
+      .violations,
+  ).toEqual([]);
   await page.goBack();
   await expect(move).toHaveValue("in_progress");
   await page.setViewportSize({ width: 390, height: 844 });

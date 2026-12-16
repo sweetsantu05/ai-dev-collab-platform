@@ -91,3 +91,10 @@ Lighthouse13.8.0 mobile simulation, localhost/shared Cloud, one sample before/af
 - Added language-labeled fenced code blocks with copy feedback and expand/collapse controls to assistant and knowledge Markdown. Rendering stays escaped/text-only; unsafe HTML/images remain excluded.
 - Verified copy, language, and expand/collapse in unit tests and in the saved knowledge-document browser workflow. Clipboard contents were read back, and the 1440px block capture is `docs/assets/liquid/assistant/assistant-codeblock-1440.png`.
 - Frontend suite (5 files/11 tests), production build, and Docker Chromium knowledge workflow pass. Further assistant and route work remains.
+
+### AI code review workspace (2026-12-16)
+
+- Reorganized the real review form and jobs into a responsive split workspace: source/context composer, provider disclosure, recent job history and one focused result pane. New submissions open their returned review; history choices remain URL-addressable and replace the query so browser Back still leaves the page normally.
+- Kept asynchronous job polling, request idempotency, explicit external-processing consent, cancel/retry, versioned finding resolution/dismissal, severity filtering and remediation copy behavior. The source remains explicitly unexecuted. No review API or permission changes.
+- Docker Chromium project workflow verifies a completed deterministic demo finding, resolved/reopen controls, history selection, axe in both light desktop and dark mobile, and 390px no-overflow. Reviewed screenshots are `docs/assets/liquid/reviews/review-workspace-light-1440.png` and `review-workspace-dark-mobile-390.png`.
+- Frontend 5-file/11-test suite and production build pass. Remote Actions for `0c60dc5` report backend/frontend success and the integration Browser regression step failed; test-level logs are inaccessible via the managed log endpoint. The local workspace flow passes; keep assertions/security unchanged and continue investigating.

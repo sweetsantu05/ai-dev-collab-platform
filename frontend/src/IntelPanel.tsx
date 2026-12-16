@@ -1,4 +1,4 @@
-import { useState, useRef, lazy, Suspense } from "react";
+import { useState, useRef, useEffect, lazy, Suspense } from "react";
 import { useSearchParams } from "react-router-dom";
 const KnowledgeAssistant = lazy(() =>
   import("./KnowledgeAssistant").then((module) => ({
@@ -7,6 +7,7 @@ const KnowledgeAssistant = lazy(() =>
 );
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { request, json } from "./api";
+import "./styles/review-premium.css";
 export function IntelPanel({
   workspaceId,
   accessToken,
@@ -14,7 +15,7 @@ export function IntelPanel({
   workspaceId: string;
   accessToken: string;
 }) {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const selectedReview = params.get("review");
   const path = "/workspaces/" + workspaceId + "/intel",
     cache = useQueryClient();
@@ -42,20 +43,36 @@ export function IntelPanel({
       ),
     refetchInterval: 3000,
   });
+  useEffect(() => {
+    if (!selectedReview && reviews.data?.length) {
+      const latest = reviews.data[0].id;
+      setParams((current) => {
+        if (current.has("review")) return current;
+        const next = new URLSearchParams(current);
+        next.set("review", latest);
+        return next;
+      }, { replace: true });
+    }
+  }, [selectedReview, reviews.data, setParams]);
   const submit = useMutation({
     mutationFn: () => {
       const payload = { language, code, context, allow_external: consent };
       const signature = JSON.stringify(payload);
       if (identity.current?.signature !== signature)
         identity.current = { signature, key: crypto.randomUUID() };
-      return request(
+      return request<{ id: string }>(
         path + "/reviews",
         json("POST", { ...payload, submission_key: identity.current.key }),
         accessToken,
       );
     },
-    onSuccess: () => {
+    onSuccess: (created: { id: string }) => {
       identity.current = null;
+      setParams((current) => {
+        const next = new URLSearchParams(current);
+        next.set("review", created.id);
+        return next;
+      }, { replace: true });
       return cache.invalidateQueries({ queryKey: [path, "reviews"] });
     },
   });
@@ -65,98 +82,118 @@ export function IntelPanel({
       <Suspense fallback={<p role="status">Loading knowledge tools…</p>}>
         <KnowledgeAssistant path={path} token={accessToken} />
       </Suspense>
-      <h2>AI code reviews</h2>
-      <p>
-        {capabilities.data?.provider === "demo"
-          ? "Demo provider produces deterministic observations."
-          : capabilities.data
-            ? "Configured provider: " +
-              capabilities.data.provider +
-              " · " +
-              capabilities.data.model
-            : "Loading provider status…"}{" "}
-        Submitted code is never executed.
-      </p>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!submit.isPending) submit.mutate();
-        }}
+      <section
+        className="review-workspace"
+        aria-labelledby="review-workspace-title"
       >
-        <label>
-          Review language
-          <select
-            value={language}
-            disabled={submit.isPending}
-            onChange={(event) => setLanguage(event.target.value)}
-          >
-            {[
-              "python",
-              "javascript",
-              "typescript",
-              "go",
-              "rust",
-              "java",
-              "sql",
-              "other",
-            ].map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {language === "python" ? "Python source" : "Source code"}
-          <textarea
-            required
-            maxLength={30000}
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-          />
-        </label>
-        <label>
-          Review context
-          <textarea
-            maxLength={1500}
-            value={context}
-            disabled={submit.isPending}
-            onChange={(event) => setContext(event.target.value)}
-          />
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={consent}
-            disabled={submit.isPending}
-            onChange={(event) => setConsent(event.target.checked)}
-          />
-          Allow this source and context to be sent to the configured external
-          review provider
-        </label>
-        <button disabled={submit.isPending}>Submit review</button>
-      </form>
-      {submit.error && <p role="alert">{submit.error.message}</p>}
-      {reviews.error && <p role="alert">{reviews.error.message}</p>}
-      {selectedReview && (
-        <section>
-          <h2>Selected review</h2>
-          <Review
-            path={path + "/reviews/" + selectedReview}
-            token={accessToken}
-          />
-        </section>
-      )}
-      {reviews.data
-        ?.filter((r) => r.id !== selectedReview)
-        .map((r) => (
-          <article key={r.id}>
+        <header className="review-workspace-header">
+          <div>
+            <span className="eyebrow">INTELLIGENCE / CODE REVIEW</span>
+            <h2 id="review-workspace-title">AI code reviews</h2>
             <p>
-              {r.provider} · {r.status}
+              {capabilities.data?.provider === "demo"
+                ? "Demo provider produces deterministic observations."
+                : capabilities.data
+                  ? "Configured provider: " + capabilities.data.provider + " · " + capabilities.data.model
+                  : "Loading provider status…"} Submitted code is never executed.
             </p>
-            <Review path={path + "/reviews/" + r.id} token={accessToken} />
-          </article>
-        ))}
+          </div>
+          <span className="review-provider-pill">
+            {capabilities.data?.provider ?? "Checking provider"}
+          </span>
+        </header>
+        <div className="review-workspace-grid">
+          <section className="review-composer-pane" aria-label="Submit code for review">
+            <div className="review-pane-heading">
+              <span className="eyebrow">NEW REVIEW</span>
+              <span className="review-limit">Up to 30,000 characters</span>
+            </div>
+            <form
+              className="review-composer"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!submit.isPending) submit.mutate();
+              }}
+            >
+              <label>
+                Review language
+                <select value={language} disabled={submit.isPending} onChange={(event) => setLanguage(event.target.value)}>
+                  {["python", "javascript", "typescript", "go", "rust", "java", "sql", "other"].map((value) => <option key={value} value={value}>{value}</option>)}
+                </select>
+              </label>
+              <label>
+                {language === "python" ? "Python source" : "Source code"}
+                <textarea required maxLength={30000} value={code} onChange={(e) => setCode(e.target.value)} placeholder="Paste a focused code sample for review…" />
+              </label>
+              <label>
+                Review context
+                <textarea maxLength={1500} value={context} disabled={submit.isPending} onChange={(event) => setContext(event.target.value)} />
+              </label>
+              <label>
+                <input type="checkbox" checked={consent} disabled={submit.isPending} onChange={(event) => setConsent(event.target.checked)} />
+                Allow this source and context to be sent to the configured external review provider
+              </label>
+              <button disabled={submit.isPending}>{submit.isPending ? "Submitting review…" : "Submit review"}</button>
+            </form>
+            {submit.error && (
+              <p className="review-error" role="alert">
+                {submit.error.message}
+              </p>
+            )}
+          </section>
+          <section className="review-results-pane" aria-label="Review history and results">
+            <div className="review-pane-heading">
+              <div>
+                <span className="eyebrow">RECENT ACTIVITY</span>
+                <h3>Review history</h3>
+              </div>
+              <span className="review-count">{reviews.data?.length ?? "—"}</span>
+            </div>
+            {reviews.error && <p role="alert">{reviews.error.message}</p>}
+            {reviews.isLoading && <p role="status">Loading review history…</p>}
+            {reviews.data?.length === 0 && (
+              <p className="review-empty">
+                Submitted reviews will appear here with their findings and job status.
+              </p>
+            )}
+            {!!reviews.data?.length && (
+              <nav className="review-history" aria-label="Recent code reviews">
+                {reviews.data.map((review) => (
+                  <button
+                    key={review.id}
+                    type="button"
+                    className={selectedReview === review.id ? "review-history-item is-selected" : "review-history-item"}
+                    aria-pressed={selectedReview === review.id}
+                    onClick={() => setParams((current) => {
+                      const next = new URLSearchParams(current);
+                      next.set("review", review.id);
+                      return next;
+                    }, { replace: true })}
+                  >
+                    <span className="review-history-mark" aria-hidden="true">
+                      {review.status === "completed" ? "✓" : review.status === "failed" ? "!" : "·"}
+                    </span>
+                    <span className="review-history-copy">
+                      <strong>{review.provider} review</strong>
+                      <small>{review.id.slice(0, 8)}</small>
+                    </span>
+                    <span className={`review-state review-state-${review.status}`}>
+                      {review.status}
+                    </span>
+                  </button>
+                ))}
+              </nav>
+            )}
+            {selectedReview ? (
+              <section className="review-selected" aria-label="Selected review">
+                <Review key={selectedReview} path={path + "/reviews/" + selectedReview} token={accessToken} />
+              </section>
+            ) : !!reviews.data?.length ? (
+              <p className="review-selection-hint">Choose a review to inspect its findings.</p>
+            ) : null}
+          </section>
+        </div>
+      </section>
     </section>
   );
 }
@@ -225,6 +262,7 @@ function Review({ path, token }: { path: string; token: string }) {
       </p>
     );
   if (!q.data) return <p role="status">Loading results…</p>;
+  const findings = q.data.findings ?? [];
   return (
     <div>
       <p>Job status: {q.data.status}</p>
@@ -261,13 +299,13 @@ function Review({ path, token }: { path: string; token: string }) {
       </label>
       {clipboard && <p role="status">{clipboard}</p>}
       {update.error && <p role="alert">{update.error.message}</p>}
-      {q.data.status === "completed" && q.data.findings.length === 0 && (
+      {q.data.status === "completed" && findings.length === 0 && (
         <p>
           No observations were returned by this provider. This limited review
           cannot establish code safety.
         </p>
       )}
-      {q.data.findings.map((f, index) =>
+      {findings.map((f, index) =>
         !severity || severity === f.severity ? (
           <article key={index}>
             <h3>{f.title}</h3>

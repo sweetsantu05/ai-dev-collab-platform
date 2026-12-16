@@ -149,3 +149,7 @@ The landing workflow now checks page width in light and dark at 320, 360, 375, 3
 ### Dedicated My Work
 
 The workspace navigation and command palette open a dedicated list of the signed-in user's assignments. The list uses workspace-authorized data and keeps status and paging in the URL. Issue links open the existing drawer. Chromium on the native test stack verified desktop light and 320 px dark axe, narrow-screen overflow, refresh, and Back from the issue detail. Reviewed synthetic captures are in `assets/liquid/my-work/`.
+
+### Review notification destinations
+
+Completed and failed review notices now include an authorized review link while the review exists. Chromium verified the completion-to-review navigation and no axe findings scoped to the open notification panel. Reviewed synthetic capture in `assets/liquid/notifications/review-notification-light.png`.

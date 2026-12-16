@@ -359,6 +359,7 @@ interface Inbox {
     kind: string;
     summary: string;
     channel_id: string | null;
+    review_id: string | null;
   }[];
 }
 function NotificationCenter({
@@ -486,6 +487,17 @@ function NotificationCenter({
                           }
                         >
                           Open related conversation
+                        </Link>
+                      )}
+                      {n.review_id && (
+                        <Link
+                          className="notice-context-link"
+                          to={"/intelligence?review=" + encodeURIComponent(n.review_id)}
+                          onClick={() =>
+                            document.getElementById("notification-menu")?.hidePopover()
+                          }
+                        >
+                          Open code review
                         </Link>
                       )}
                     </span>

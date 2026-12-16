@@ -309,3 +309,11 @@ Collaboration read-action disabled styling now preserves dark-mode text contrast
 Added a workspace-scoped assignment query with bounded paging. It returns the current user's assignments ordered by due date, with explicit open, completed and cancelled views in the UI. The browser journey covers 25/1 rows over two pages, reload, issue drawer navigation and Back, status reset, and desktop-light and 320 px dark axe checks. The API test covers isolation, archived issues and projects, due date ordering, completed filtering and nonmember denial. All fixtures are synthetic.
 
 The full test rerun on the deployed theme-fix source `f3defe5` passed all 15 browser workflows in 1.6 minutes using two Chromium workers and the existing PostgreSQL, Redis, RabbitMQ, deterministic embeddings and synthetic mail stack. The My Work tree separately passed all 93 backend tests, Ruff, mypy, all 11 frontend tests and the production build. The PowerShell guide now covers fast-forward updates, module launches, dependency locks and port selection. Windows commands were reviewed in Linux and were not executed on Windows.
+
+### Review notification outcomes
+
+Review completion and failure notices open the corresponding review. The inbox resolves IDs in one bounded query and checks the recipient, workspace and review existence before returning a destination. Existing message visibility checks still govern private-channel notices. A broker rejection or invalid execution mode now records a failure outcome only if the queued version still matches. Recovery exhaustion records the outcome in the same transaction as its fenced update. Existing per-review, per-outcome deduplication and workspace preferences apply.
+
+Focused Intel, collaboration and private-channel regressions passed (18 tests). Chromium on the migrated SQLite test stack verified a completed demo review and notification deep link, with axe on the notification panel. The API test verifies duplicate submission produces one notice, another workspace has none, and a deleted review has no destination. Frontend 11 unit tests and production build passed.
+
+The review notification checkpoint also passed the full 93-test backend suite, Ruff and mypy. Added a release checklist documenting the current evidence and remaining gates.

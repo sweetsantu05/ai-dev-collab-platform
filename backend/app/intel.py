@@ -143,6 +143,18 @@ def summary(row: Review):
     }
 
 
+def record_review_outcome(db: Session, review: Review, status: str) -> None:
+    record_activity(
+        db,
+        review.workspace_id,
+        None,
+        "review." + status,
+        "Code review " + status,
+        [review.user_id],
+        "review:" + review.id + ":" + status,
+    )
+
+
 def close_job(db: Session, review: Review, status: str, error=None, findings=None):
     result = db.execute(
         update(Review)
@@ -159,15 +171,7 @@ def close_job(db: Session, review: Review, status: str, error=None, findings=Non
         )
     )
     if cast(CursorResult, result).rowcount:
-        record_activity(
-            db,
-            review.workspace_id,
-            None,
-            "review." + status,
-            "Code review " + status,
-            [review.user_id],
-            "review:" + review.id + ":" + status,
-        )
+        record_review_outcome(db, review, status)
     db.commit()
 
 
@@ -318,13 +322,27 @@ def schedule_review(row: Review, tasks: BackgroundTasks, db: Session) -> None:
         try:
             process_review.apply_async(args=[row.id], retry=False)
         except OperationalError:
-            row.status = "failed"
-            row.error = "Job broker unavailable. Retry with a new submission."
-            db.commit()
+            fail_queued_review(
+                db, row, "Job broker unavailable. Retry with a new submission."
+            )
     else:
-        row.status = "failed"
-        row.error = "Unknown job execution mode."
-        db.commit()
+        fail_queued_review(db, row, "Unknown job execution mode.")
+
+
+def fail_queued_review(db: Session, row: Review, error: str) -> None:
+    changed = db.execute(
+        update(Review)
+        .where(
+            Review.id == row.id,
+            Review.version == row.version,
+            Review.status == "queued",
+        )
+        .values(status="failed", error=error, version=Review.version + 1)
+    )
+    if cast(CursorResult, changed).rowcount:
+        record_review_outcome(db, row, "failed")
+    db.commit()
+    db.refresh(row)
 
 
 @celery_app.task(name="devcollab.reconcile_reviews")
@@ -362,8 +380,11 @@ def reconcile_reviews():
                     else None,
                 )
             )
+            won = bool(cast(CursorResult, changed).rowcount)
+            if won and exhausted:
+                record_review_outcome(db, row, "failed")
             db.commit()
-            if not cast(CursorResult, changed).rowcount:
+            if not won:
                 continue
             if exhausted:
                 failed += 1

@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
+import AxeBuilder from '@axe-core/playwright';
 
 test('review language and context persist through a real demo job',async({page})=>{
  const registration=await page.request.post('/api/v1/auth/register',{data:{name:'Review engineer',email:'review-controls-'+randomUUID()+'@example.org',password:randomUUID()}});
@@ -24,4 +25,13 @@ test('review language and context persist through a real demo job',async({page})
  expect(review.context).toBe('Review error handling without executing source');
  expect(review.code).toBe('package main');
  expect(review.provider).toBe('demo');
+ await page.goto('/overview');
+ await page.getByRole('button',{name:'Notifications',exact:true}).click();
+ const center=page.getByRole('region',{name:'Notification center'});
+ await expect(center.getByText('Code review completed',{exact:true})).toBeVisible();
+ expect((await new AxeBuilder({page}).include('#notification-menu').analyze()).violations).toEqual([]);
+ await center.screenshot({path:'/tmp/devcollab-review-notification.png'});
+ await center.getByRole('link',{name:'Open code review',exact:true}).click();
+ await expect(page).toHaveURL(new RegExp('/intelligence\\?review='+reviews[0].id+'$'));
+ await expect(page.getByText('Job status: completed',{exact:true})).toBeVisible();
 });

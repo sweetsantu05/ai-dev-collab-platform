@@ -25,6 +25,10 @@ def test_durable_demo_review_and_idempotent_submission(
     assert result["findings"][0]["line"] == 3
     assert client.post(path, headers=h, json=body).json()["id"] == identifier
     assert len(client.get(path, headers=h).json()) == 1
+    inbox_path = f"/api/v1/workspaces/{workspace_id}/notifications"
+    notices = client.get(inbox_path, headers=h).json()
+    assert notices["unread"] == 1
+    assert [item["review_id"] for item in notices["items"]] == [identifier]
     conflict = client.post(path, headers=h, json={**body, "code": "different()"})
     assert conflict.status_code == 409
     resolved = client.patch(
@@ -51,6 +55,16 @@ def test_durable_demo_review_and_idempotent_submission(
         ).status_code
         == 404
     )
+    assert (
+        client.get(inbox_path.replace(workspace_id, other), headers=h).json()["items"]
+        == []
+    )
+    with session_factory() as db:
+        db.delete(db.get(intel.Review, identifier))
+        db.commit()
+    previous_notice = client.get(inbox_path, headers=h).json()["items"][0]
+    assert previous_notice["id"] == notices["items"][0]["id"]
+    assert previous_notice["review_id"] is None
 
 
 def test_broker_failure_is_persisted_and_does_not_report_completion(
@@ -82,6 +96,12 @@ def test_broker_failure_is_persisted_and_does_not_report_completion(
     ).json()
     assert detail["status"] == "failed"
     assert detail["error"] == "Job broker unavailable. Retry with a new submission."
+    items = client.get(
+        f"/api/v1/workspaces/{workspace_id}/notifications", headers=alice["headers"]
+    ).json()["items"]
+    assert [(item["kind"], item["review_id"]) for item in items] == [
+        ("review.failed", response.json()["id"])
+    ]
 
 
 def test_retry_is_versioned_and_old_worker_cannot_overwrite_new_attempt(

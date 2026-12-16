@@ -379,6 +379,31 @@ def notices(workspace_id: str, db: DB, user: Viewer, before: int | None = None):
     )
     if before is not None:
         query = query.where(Notice.id < before)
+    rows = db.execute(query.order_by(Notice.id.desc()).limit(50)).all()
+    review_by_event: dict[int, str] = {}
+    for _, event in rows:
+        if event.kind not in {"review.completed", "review.failed"}:
+            continue
+        parts = (event.event_key or "").split(":")
+        if (
+            len(parts) == 3
+            and parts[0] == "review"
+            and event.kind == f"review.{parts[2]}"
+        ):
+            review_by_event[event.id] = parts[1]
+    visible_reviews: set[str] = set()
+    if review_by_event:
+        from .intel_models import Review
+
+        visible_reviews = set(
+            db.scalars(
+                select(Review.id).where(
+                    Review.id.in_(set(review_by_event.values())),
+                    Review.workspace_id == workspace_id,
+                    Review.user_id == user.id,
+                )
+            )
+        )
     pref = db.get(Preference, (workspace_id, user.id))
     return {
         "enabled": pref.enabled if pref else True,
@@ -394,8 +419,11 @@ def notices(workspace_id: str, db: DB, user: Viewer, before: int | None = None):
                 "kind": e.kind,
                 "summary": e.summary,
                 "channel_id": e.channel_id if e.kind.startswith("message.") else None,
+                "review_id": review_by_event[e.id]
+                if review_by_event.get(e.id) in visible_reviews
+                else None,
             }
-            for n, e in db.execute(query.order_by(Notice.id.desc()).limit(50))
+            for n, e in rows
         ],
     }
 

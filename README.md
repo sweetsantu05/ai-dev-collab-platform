@@ -64,6 +64,8 @@ Captured from the running application with synthetic data:
 
 ## Deployment, security and learning
 
+The [release checklist](docs/RELEASE_CHECKLIST.md) records what has been verified and what is still needed before a merge.
+
 No production deployment is claimed. Read [production preparation](docs/deployment/PRODUCTION_DEPLOYMENT.md), [backup/recovery](docs/deployment/BACKUP_AND_RECOVERY.md), [threat model](docs/security/THREAT_MODEL.md), [permission matrix](docs/security/PERMISSION_MATRIX.md) and [security review](docs/security/SECURITY_REVIEW.md). Report vulnerabilities privately to the repository owner through GitHub private reporting if available; do not post credentials or exploit details publicly.
 
 Known gaps include OAuth/live private GitHub acceptance, real mail, large asynchronous/incremental indexing, autonomous model tool selection, advanced analytics and complete load/accessibility/security acceptance. Managed Cloud Grafana datasource queries currently receive upstream403; scrape/config/provisioning checks pass separately. A local logical backup restore rehearsal does not certify production off-host/PITR recovery.

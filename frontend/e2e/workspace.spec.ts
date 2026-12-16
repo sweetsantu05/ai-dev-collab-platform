@@ -60,25 +60,48 @@ test("guided setup creates a real workspace and project work persists", async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole("button", { name: "Board", exact: true }).click();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  const todoLane = page.locator(".lane").filter({ has: page.getByRole("heading", { name: /todo/i }) });
+  const collapseTodo = todoLane.locator(".lane-collapse");
+  await collapseTodo.click();
+  await expect(collapseTodo).toHaveAttribute("aria-expanded", "false");
+  await expect(todoLane.locator(".lane-body")).toBeHidden();
+  await collapseTodo.click();
+  await page.getByRole("button", { name: "Create issue in in progress" }).click();
+  const issueCreateForm = page.locator("form").filter({ has: page.getByRole("button", { name: "Create issue", exact: true }) });
+  await expect(issueCreateForm.locator("select[name=status]")).toHaveValue("in_progress");
+  await page.getByRole("button", { name: "Close form" }).click();
   await page.getByRole("button", { name: "New issue" }).click();
+  await expect(issueCreateForm.locator("select[name=status]")).toHaveValue("todo");
   await page.getByLabel("Issue title").fill("Verify the rollout");
   await page
     .locator("select[name=assignee]")
     .selectOption({ label: "Browser engineer" });
-  await page.getByRole("button", { name: "Create issue" }).click();
+  await page.getByRole("button", { name: "Create issue", exact: true }).click();
+  await page.screenshot({ path: "/tmp/devcollab-kanban-light-1440.png", fullPage: true });
+  await page.getByRole("button", { name: "Switch to dark theme", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.screenshot({ path: "/tmp/devcollab-kanban-dark-1440.png", fullPage: true });
   const issueOpener = page.getByRole("button", { name: "Verify the rollout", exact: true });
   await issueOpener.click();
   await expect(page.getByRole("dialog", { name: "Issue details" })).toBeVisible();
-  await page.screenshot({ path: "/tmp/devcollab-issue-drawer.png" });
+  await page.screenshot({ path: "/tmp/devcollab-issue-drawer-dark.png" });
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await expect(page).toHaveURL(/issue=/);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(issueOpener).toBeFocused();
   await expect(page).not.toHaveURL(/issue=/);
+  await page.getByRole("button", { name: "Switch to light theme", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   const move = page.getByLabel("Move REL-2");
+  await expect(todoLane.locator(".lane-collapse small")).toHaveText("2");
+  await expect(page.getByRole("status").filter({ hasText: "matching issues" })).toContainText("2 matching issues");
   await page.getByLabel("Filter priority").selectOption("urgent");
   await expect(move).toHaveCount(0);
+  await expect(todoLane.locator(".lane-collapse small")).toHaveText("0");
+  await expect(page.getByRole("status").filter({ hasText: "matching issues" })).toContainText("0 matching issues");
   await page.getByLabel("Filter priority").selectOption("medium");
   await expect(move).toHaveValue("todo");
   await page.route("**/issues/*/move", async (route) => {
@@ -98,6 +121,12 @@ test("guided setup creates a real workspace and project work persists", async ({
   await expect(move).toBeEnabled();
   await page.reload();
   await expect(move).toHaveValue("in_progress");
+  const firstTicket = page.locator(".ticket").filter({ hasText: "Verify the first release" });
+  const backlogLane = page.locator(".lane").filter({ has: page.getByRole("heading", { name: /backlog/i }) });
+  await firstTicket.dragTo(backlogLane, { steps: 8 });
+  await expect(page.getByLabel("Move REL-1")).toHaveValue("backlog");
+  await page.reload();
+  await expect(page.getByLabel("Move REL-1")).toHaveValue("backlog");
   await page.getByRole("button", { name: "New issue" }).click();
   await page.getByLabel("Issue title").fill("Second rollout task");
   await page
@@ -107,7 +136,7 @@ test("guided setup creates a real workspace and project work persists", async ({
     })
     .locator("select[name=status]")
     .selectOption("in_progress");
-  await page.getByRole("button", { name: "Create issue" }).click();
+  await page.getByRole("button", { name: "Create issue", exact: true }).click();
   await page.getByRole("button", { name: "Reorder earlier REL-3" }).click();
   const lane = page
     .locator(".lane")

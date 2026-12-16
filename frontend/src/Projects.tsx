@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowUpRight, FolderGit2, Plus, Search } from "lucide-react";
+import { ArrowUpRight, ChevronDown, FolderGit2, Plus, Search } from "lucide-react";
 import {
   base,
   useRead,
@@ -198,6 +198,7 @@ function Board({
   const tab = params.get("tab") ?? "Overview",
     selected = params.get("issue");
   const [adding, setAdding] = useState(false),
+    [createStatus, setCreateStatus] = useState("todo"),
     [search, setSearch] = useState(""),
     [priority, setPriority] = useState(""),
     [statusFilter, setStatusFilter] = useState(""),
@@ -208,7 +209,9 @@ function Board({
     [label, setLabel] = useState(""),
     [assignee, setAssignee] = useState(""),
     [moving, setMoving] = useState(false),
-    [moveError, setMoveError] = useState<unknown>(null);
+    [moveError, setMoveError] = useState<unknown>(null),
+    [dropTarget, setDropTarget] = useState<string | null>(null),
+    [collapsed, setCollapsed] = useState<string[]>([]);
   const [pageState, setPageState] = useState({ signature: "", offset: 0 });
   const filters = new URLSearchParams({ limit: "51", sort });
   if (search) filters.set("q", search);
@@ -226,6 +229,14 @@ function Board({
   filters.set("offset", String(offset));
   const issuePath = path + "/issues?" + filters.toString();
   const issues = useRead<Issue[]>(issuePath, session);
+  const countFilters = new URLSearchParams(filters);
+  countFilters.delete("limit");
+  countFilters.delete("offset");
+  countFilters.delete("sort");
+  const issueCounts = useRead<Record<string, number>>(
+    path + "/issues/counts?" + countFilters.toString(),
+    session,
+  );
   const editable = workspace.role !== "viewer" && !archived,
     client = useQueryClient();
   async function move(
@@ -275,9 +286,8 @@ function Board({
       setMoving(false);
     }
   }
-  const list = (issues.data ?? [])
-    .slice(0, 50)
-    .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
+  const list = (issues.data ?? []).slice(0, 50);
+  if (sort === "position") list.sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
   const open = (id: string) => setParams((current) => {
     const next = new URLSearchParams(current);
     next.set("tab", tab);
@@ -299,14 +309,14 @@ function Board({
           ))}
         </nav>
         {editable && tab !== "Sprints" && (
-          <button className="primary" onClick={() => setAdding(!adding)}>
+        <button className="primary" onClick={() => { setCreateStatus("todo"); setAdding(!adding); }}>
             <Plus size={16} />
             {adding ? "Close form" : "New issue"}
           </button>
         )}
       </div>
       {tab === "Sprints" ? (
-        <Sprints {...{ workspace, session, path }} readOnly={archived} />
+        <Sprints {...{ workspace, session, path }} readOnly={archived} onOpenIssue={open} />
       ) : tab === "Overview" ? (
         <ProjectOverview {...{ workspace, session, path }} archived={archived} onOpenIssue={open} />
       ) : (
@@ -342,9 +352,9 @@ function Board({
                       <Options values={["low", "medium", "high", "urgent"]} />
                     </select>
                   </label>
-                  <label>
-                    Status
-                    <select name="status" defaultValue="todo">
+          <label>
+            Status
+            <select name="status" value={createStatus} onChange={(e) => setCreateStatus(e.target.value)}>
                       <Options values={statuses} />
                     </select>
                   </label>
@@ -363,7 +373,7 @@ function Board({
               </Form>
             </div>
           )}
-          <div className="toolbar">
+          <div className="toolbar issue-filter-toolbar">
             <div className="filter">
               <Search size={16} />
               <input
@@ -447,8 +457,7 @@ function Board({
               Previous issues
             </button>
             <span role="status">
-              Page {Math.floor(offset / 50) + 1} · {list.length} matching issues
-              on this page
+              Page {Math.floor(offset / 50) + 1} · {issueCounts.isPending ? `${list.length} loaded` : issueCounts.error ? `${list.length} loaded; total unavailable` : `${Object.values(issueCounts.data ?? {}).reduce((sum, count) => sum + count, 0)} matching issues`}
             </span>
             <button
               disabled={
@@ -460,32 +469,38 @@ function Board({
             </button>
           </nav>
           {moveError != null && <ErrorNotice error={moveError} />}
+          {issueCounts.error && <ErrorNotice error={issueCounts.error} retry={issueCounts.refetch} />}
           {issues.isPending ? (
             <Loading />
           ) : issues.error ? (
             <ErrorNotice error={issues.error} retry={issues.refetch} />
           ) : tab === "Board" ? (
-            <div className="board">
+            <div className="board board-premium" role="region" aria-label="Kanban board" tabIndex={0}>
               {statuses.map((s) => (
                 <section
-                  className="lane"
+                  className={`lane${dropTarget === s ? " lane-target" : ""}${collapsed.includes(s) ? " lane-collapsed" : ""}`}
                   key={s}
+                  onDragEnter={() => { if (editable) setDropTarget(s); }}
                   onDragOver={(e) => {
                     if (editable) e.preventDefault();
                   }}
+                  onDragLeave={(e) => {
+                    if (e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) setDropTarget(null);
+                  }}
                   onDrop={(e) => {
                     e.preventDefault();
+                    setDropTarget(null);
                     const issue = list.find(
                       (i) => i.id === e.dataTransfer.getData("text/plain"),
                     );
                     if (issue) void move(issue, s);
                   }}
                 >
-                  <h2 className="lane-title">
-                    {readable(s)}{" "}
-                    <small>{list.filter((i) => i.status === s).length}</small>
-                  </h2>
-                  {list
+                  <div className="lane-header">
+                    <h2 className="lane-title"><button className="lane-collapse" aria-expanded={!collapsed.includes(s)} onClick={() => setCollapsed((current) => current.includes(s) ? current.filter((item) => item !== s) : [...current, s])}><ChevronDown size={15} aria-hidden="true"/><span>{readable(s)}</span><small title={issueCounts.data ? `${issueCounts.data[s] ?? 0} matching issues` : "Matching issues on the loaded page"}>{issueCounts.data?.[s] ?? list.filter((i) => i.status === s).length}</small></button></h2>
+                    {editable && <button className="lane-add" aria-label={`Create issue in ${readable(s)}`} onClick={() => { setCreateStatus(s); setAdding(true); }}><Plus size={15} aria-hidden="true"/></button>}
+                  </div>
+                  {!collapsed.includes(s) && <div className="lane-body">{list
                     .filter((i) => i.status === s)
                     .map((i) => (
                       <article
@@ -505,18 +520,18 @@ function Board({
                           if (dragged && dragged.id !== i.id)
                             void move(dragged, s, { before_id: i.id });
                         }}
-                        onDragStart={(e) =>
-                          e.dataTransfer.setData("text/plain", i.id)
-                        }
+                        onDragStart={(e) => { e.dataTransfer.setData("text/plain", i.id); setDropTarget(s); }}
+                        onDragEnd={() => setDropTarget(null)}
                       >
-                        <small>{i.identifier}</small>
+                        <div className="ticket-meta"><small>{i.identifier}</small><span className={`issue-type type-${i.type}`}>{readable(i.type)}</span></div>
                         <button
                           className="ticket-title"
                           onClick={() => open(i.id)}
                         >
                           {i.title}
                         </button>
-                        <span className="pill">{i.priority}</span>
+                        <div className="ticket-footer"><span className={`pill priority-${i.priority}`}>{i.priority}</span>{members.data?.find((member) => member.id === i.assignee_id) ? <span className="assignee-badge" title={members.data.find((member) => member.id === i.assignee_id)?.name}>{members.data.find((member) => member.id === i.assignee_id)?.name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}</span> : <span className="unassigned-label">Unassigned</span>}</div>
+                        {!!i.labels.length && <div className="ticket-labels">{i.labels.slice(0, 3).map((tag) => <span key={tag}>{tag}</span>)}</div>}
                         {editable && (
                           <select
                             aria-label={"Move " + i.identifier}
@@ -568,7 +583,7 @@ function Board({
                           </div>
                         )}
                       </article>
-                    ))}
+                    ))}</div>}
                 </section>
               ))}
             </div>
@@ -890,88 +905,121 @@ function Sprints({
   session,
   path,
   readOnly = false,
-}: Context & { path: string; readOnly?: boolean }) {
+  onOpenIssue,
+}: Context & { path: string; readOnly?: boolean; onOpenIssue: (id: string) => void }) {
   const url = path + "/sprints",
     q = useRead<Sprint[]>(url, session),
     write = useWrite(session),
     editable = workspace.role !== "viewer" && !readOnly;
+  const [startDate, setStartDate] = useState("");
   return (
-    <>
+    <section className="sprint-workspace" aria-label="Sprint planning">
       {editable && (
-        <div className="panel">
-          <h2>Create sprint</h2>
+        <div className="project-surface sprint-create">
+          <header><div><span className="eyebrow">PLAN A TIMEBOX</span><h2>Create sprint</h2></div></header>
           <Form
             submit="Create sprint"
-            onSave={(d) =>
-              write(url, "POST", {
-                name: field(d, "name"),
-                goal: field(d, "goal"),
-                start_date: field(d, "start"),
-                end_date: field(d, "end"),
-              })
-            }
+            onSave={async (d) => {
+              const start = field(d, "start"), end = field(d, "end");
+              if (end < start) throw new Error("Sprint end date must be on or after its start date.");
+              await write(url, "POST", { name: field(d, "name"), goal: field(d, "goal"), start_date: start, end_date: end });
+              setStartDate("");
+            }}
           >
             <div className="columns">
               <label>
                 Sprint name
-                <input name="name" required />
+                <input name="name" required maxLength={120} />
               </label>
               <label>
                 Start date
-                <input type="date" name="start" required />
+                <input type="date" name="start" required value={startDate} onChange={(e) => setStartDate(e.target.value)} />
               </label>
               <label>
                 End date
-                <input type="date" name="end" required />
+                <input type="date" name="end" required min={startDate || undefined} />
               </label>
             </div>
             <label>
               Sprint goal
-              <input name="goal" />
+              <input name="goal" maxLength={2000} />
             </label>
           </Form>
         </div>
       )}
-      <div className="panel">
-        <h2>Sprints</h2>
+      <section className="project-surface sprint-list-panel">
+        <header><div><span className="eyebrow">DELIVERY CYCLES</span><h2>Sprints</h2></div></header>
         {q.isPending ? (
           <Loading />
         ) : q.error ? (
           <ErrorNotice error={q.error} retry={q.refetch} />
         ) : q.data.length ? (
           q.data.map((s) => (
-            <article key={s.id} className="row sprint-row">
-              <div>
-                <b>{s.name}</b>
-                <small>
-                  {s.start_date} – {s.end_date}
-                </small>
-                <p>{s.goal}</p>
-              </div>
-              <span className="pill">{s.status}</span>
-              <SprintProgress path={path} session={session} sprint={s} />
-              {editable && s.status !== "completed" && (
-                <Form
-                  submit={
-                    s.status === "active" ? "Complete sprint" : "Start sprint"
-                  }
-                  onSave={() =>
-                    write(url + "/" + s.id, "PATCH", {
-                      status: s.status === "active" ? "completed" : "active",
-                    })
-                  }
-                >
-                  <></>
-                </Form>
-              )}
-            </article>
+            <SprintCard key={s.id} path={path} session={session} sprint={s} sprints={q.data} editable={editable} write={write} onOpenIssue={onOpenIssue} />
           ))
         ) : (
-          <p>No sprints yet.</p>
+          <p className="project-empty">No sprints yet. Create a sprint to plan a delivery cycle.</p>
         )}
-      </div>
-    </>
+      </section>
+      <BacklogPlanner path={path} session={session} sprints={q.data ?? []} editable={editable} write={write} onOpenIssue={onOpenIssue} />
+    </section>
   );
+}
+
+function SprintCard({
+  path, session, sprint, sprints, editable, write, onOpenIssue,
+}: {
+  path: string; session: Context["session"]; sprint: Sprint; sprints: Sprint[]; editable: boolean;
+  write: ReturnType<typeof useWrite>; onOpenIssue: (id: string) => void;
+}) {
+  const issues = useRead<Issue[]>(path + "/issues?sprint_id=" + encodeURIComponent(sprint.id) + "&limit=51&sort=position", session);
+  const [error, setError] = useState<unknown>(null);
+  const changeSprint = async (issue: Issue, nextId: string) => {
+    setError(null);
+    try { await write(path + "/issues/" + issue.id, "PATCH", { version: issue.version, sprint_id: nextId || null }); }
+    catch (reason) { setError(reason); }
+  };
+  return (
+    <article className="sprint-card">
+      <header className="sprint-card-header">
+        <div><span className="eyebrow">{sprint.start_date} — {sprint.end_date}</span><h3>{sprint.name}</h3>{sprint.goal && <p>{sprint.goal}</p>}</div>
+        <span className={`project-status status-${sprint.status}`}>{readable(sprint.status)}</span>
+      </header>
+      <SprintProgress path={path} session={session} sprint={sprint} />
+      {sprint.status === "active" && <p className="sprint-completion-note">Completing this sprint returns unfinished issues to the backlog.</p>}
+      {editable && sprint.status !== "completed" && <Form submit={sprint.status === "active" ? "Complete sprint" : "Start sprint"} onSave={() => write(path + "/sprints/" + sprint.id, "PATCH", { status: sprint.status === "active" ? "completed" : "active" })}><></></Form>}
+      <section className="sprint-issue-section" aria-label={sprint.name + " planned issues"}>
+        <h4>Planned issues</h4>
+        {error != null && <ErrorNotice error={error} />}
+        {issues.isPending ? <Loading /> : issues.error ? <ErrorNotice error={issues.error} retry={issues.refetch} /> : issues.data.length ? <ul className="sprint-issue-list">{issues.data.map((issue) => <li key={issue.id}>
+          <button className="sprint-issue-open" onClick={() => onOpenIssue(issue.id)}><small>{issue.identifier}</small><span>{issue.title}</span><span className="pill">{readable(issue.status)}</span></button>
+          <select aria-label={`Move ${issue.identifier} to sprint`} value={issue.sprint_id ?? ""} disabled={!editable || sprint.status === "completed"} onChange={(e) => void changeSprint(issue, e.target.value)}><option value="">No sprint</option>{sprints.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select>
+        </li>)}</ul> : <p className="project-empty">No issues assigned to this sprint yet.</p>}
+      </section>
+    </article>
+  );
+}
+
+function BacklogPlanner({
+  path, session, sprints, editable, write, onOpenIssue,
+}: {
+  path: string; session: Context["session"]; sprints: Sprint[]; editable: boolean;
+  write: ReturnType<typeof useWrite>; onOpenIssue: (id: string) => void;
+}) {
+  const backlog = useRead<Issue[]>(path + "/issues?status=backlog&limit=51&sort=position", session);
+  const [error, setError] = useState<unknown>(null);
+  const assign = async (issue: Issue, sprintId: string) => {
+    setError(null);
+    try { await write(path + "/issues/" + issue.id, "PATCH", { version: issue.version, sprint_id: sprintId || null }); }
+    catch (reason) { setError(reason); }
+  };
+  return <section className="project-surface backlog-planner"><header><div><span className="eyebrow">SPRINT PLANNING</span><h2>Backlog</h2></div><span className="project-status">{backlog.data?.length ?? 0} shown</span></header>
+    {error != null && <ErrorNotice error={error} />}
+    {backlog.isPending ? <Loading /> : backlog.error ? <ErrorNotice error={backlog.error} retry={backlog.refetch} /> : backlog.data.length ? <ul className="backlog-plan-list">{backlog.data.slice(0, 50).map((issue) => <li key={issue.id}>
+      <button className="sprint-issue-open" onClick={() => onOpenIssue(issue.id)}><small>{issue.identifier}</small><span>{issue.title}</span><span className="pill">{issue.priority}</span></button>
+      <select aria-label={`Assign ${issue.identifier} to sprint`} value={issue.sprint_id ?? ""} disabled={!editable || !sprints.some((sprint) => sprint.status !== "completed")} onChange={(e) => void assign(issue, e.target.value)}><option value="">No sprint</option>{sprints.filter((sprint) => sprint.status !== "completed").map((sprint) => <option key={sprint.id} value={sprint.id}>{sprint.name}</option>)}</select>
+    </li>)}</ul> : <p className="project-empty">Backlog is clear. New backlog issues appear here for planning.</p>}
+  </section>;
 }
 
 function SprintProgress({

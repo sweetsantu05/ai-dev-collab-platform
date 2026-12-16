@@ -247,12 +247,9 @@ def persist_issue(
     return issue
 
 
-@router.get(P + "/issues", response_model=list[s.IssueOut])
-def list_issues(
-    workspace_id: str,
+def filtered_issue_query(
+    db: Session,
     project_id: str,
-    db: DB,
-    user: Actor,
     q: str = "",
     status: s.Status | None = None,
     type: s.Kind | None = None,
@@ -260,11 +257,7 @@ def list_issues(
     assignee_id: str | None = None,
     sprint_id: str | None = None,
     label: str | None = None,
-    sort: Literal["position", "updated", "due"] = "position",
-    limit: Limit = 100,
-    offset: Offset = 0,
 ):
-    project_access(db, workspace_id, project_id, user)
     query = select(Issue).where(Issue.project_id == project_id, ~Issue.archived)
     for col, val in [
         (Issue.status, status),
@@ -288,6 +281,30 @@ def list_issues(
             query = query.where(
                 select(1).select_from(items).where(items.c.value == label).exists()
             )
+    return query
+
+
+@router.get(P + "/issues", response_model=list[s.IssueOut])
+def list_issues(
+    workspace_id: str,
+    project_id: str,
+    db: DB,
+    user: Actor,
+    q: str = "",
+    status: s.Status | None = None,
+    type: s.Kind | None = None,
+    priority: s.Priority | None = None,
+    assignee_id: str | None = None,
+    sprint_id: str | None = None,
+    label: str | None = None,
+    sort: Literal["position", "updated", "due"] = "position",
+    limit: Limit = 100,
+    offset: Offset = 0,
+):
+    project_access(db, workspace_id, project_id, user)
+    query = filtered_issue_query(
+        db, project_id, q, status, type, priority, assignee_id, sprint_id, label
+    )
     ordering: dict[str, ColumnElement] = {
         "position": Issue.position.asc(),
         "updated": Issue.updated_at.desc(),
@@ -296,6 +313,34 @@ def list_issues(
     return db.scalars(
         query.order_by(ordering[sort], Issue.id).limit(limit).offset(offset)
     ).all()
+
+
+@router.get(P + "/issues/counts", response_model=dict[str, int])
+def issue_counts(
+    workspace_id: str,
+    project_id: str,
+    db: DB,
+    user: Actor,
+    q: str = "",
+    status: s.Status | None = None,
+    type: s.Kind | None = None,
+    priority: s.Priority | None = None,
+    assignee_id: str | None = None,
+    sprint_id: str | None = None,
+    label: str | None = None,
+):
+    project_access(db, workspace_id, project_id, user)
+    filtered = filtered_issue_query(
+        db, project_id, q, status, type, priority, assignee_id, sprint_id, label
+    ).subquery()
+    return {
+        status: count
+        for status, count in db.execute(
+            select(filtered.c.status, func.count())
+            .select_from(filtered)
+            .group_by(filtered.c.status)
+        )
+    }
 
 
 @router.get(I, response_model=s.IssueOut)

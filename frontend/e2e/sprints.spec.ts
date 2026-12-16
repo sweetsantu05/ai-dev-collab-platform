@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
 test("sprint creation assignment progress and completion preserve unfinished work", async ({
   page,
 }) => {
@@ -30,7 +31,7 @@ test("sprint creation assignment progress and completion preserve unfinished wor
   for (const title of ["Finished scope", "Unfinished scope"])
     issues.push(
       await (
-        await page.request.post(root + "/issues", { headers, data: { title } })
+        await page.request.post(root + "/issues", { headers, data: { title, status: "backlog" } })
       ).json(),
     );
   await page.goto("/projects/" + project.id + "?tab=Sprints");
@@ -42,13 +43,16 @@ test("sprint creation assignment progress and completion preserve unfinished wor
     })
     .getByLabel("Start date", { exact: true })
     .fill("2026-12-11");
-  await page
+  const endDate = page
     .locator("form")
     .filter({
       has: page.getByRole("button", { name: "Create sprint", exact: true }),
     })
     .getByLabel("End date", { exact: true })
-    .fill("2026-12-18");
+  await expect(endDate).toHaveAttribute("min", "2026-12-11");
+  await endDate.fill("2026-12-10");
+  expect(await endDate.evaluate((input: HTMLInputElement) => input.validity.rangeUnderflow)).toBe(true);
+  await endDate.fill("2026-12-18");
   await page
     .getByLabel("Sprint goal")
     .fill("Verify stored progress and safe completion");
@@ -56,11 +60,13 @@ test("sprint creation assignment progress and completion preserve unfinished wor
     .getByRole("button", { name: "Create sprint", exact: true })
     .click();
   await expect(
-    page.getByText("Release iteration", { exact: true }),
+    page.getByRole("heading", { name: "Release iteration", exact: true }),
   ).toBeVisible();
   const sprint = (
     await (await page.request.get(root + "/sprints", { headers })).json()
   )[0];
+  await page.getByLabel(`Assign ${issues[0].identifier} to sprint`).selectOption(sprint.id);
+  await expect(page.getByLabel(`Move ${issues[0].identifier} to sprint`)).toHaveValue(sprint.id);
   for (let i = 0; i < issues.length; i++) {
     await page.goto("/projects/" + project.id + "?issue=" + issues[i].id);
     const issueForm=page.locator("form").filter({has:page.getByRole("button",{name:"Save issue",exact:true})});
@@ -89,6 +95,8 @@ test("sprint creation assignment progress and completion preserve unfinished wor
   });
   await expect(progress).toContainText("1 of 2 issues completed");
   await expect(progress).toContainText("3 of 8 estimate points completed");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.locator(".sprint-card").screenshot({ path: "/tmp/devcollab-sprint-planning-light-1440.png" });
   await page
     .getByRole("button", { name: "Complete sprint", exact: true })
     .click();

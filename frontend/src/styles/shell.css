@@ -196,7 +196,7 @@
   max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--muted);
+  color: var(--ink);
 }
 .breadcrumbs > svg {
   color: var(--muted);

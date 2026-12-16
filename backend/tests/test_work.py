@@ -171,3 +171,54 @@ def test_reorder_filters_archive_and_readonly_project(client, alice, workspace_i
         == 409
     )
     assert client.get(path, headers=h).json()["name"] == "Renamed"
+
+
+def test_issue_counts_follow_the_same_filters_and_exclude_archived(
+    client, alice, workspace_id
+):
+    h = alice["headers"]
+    root = f"/api/v1/workspaces/{workspace_id}/projects"
+    project = client.post(
+        root, headers=h, json={"name": "Counts", "key": "CNT"}
+    ).json()
+    path = root + "/" + project["id"] + "/issues"
+    created = []
+    for values in [
+        {"title": "Documentation task", "status": "todo", "priority": "low", "type": "task", "labels": ["docs"]},
+        {"title": "Release bug", "status": "backlog", "priority": "urgent", "type": "bug", "labels": ["release"]},
+        {"title": "Release feature", "status": "in_progress", "priority": "urgent", "type": "feature", "labels": ["release"]},
+    ]:
+        response = client.post(path, headers=h, json=values)
+        assert response.status_code == 201, response.text
+        created.append(response.json())
+
+    counts_url = path + "/counts"
+    assert client.get(counts_url, headers=h).json() == {
+        "todo": 1,
+        "backlog": 1,
+        "in_progress": 1,
+    }
+    assert client.get(
+        counts_url, headers=h, params={"priority": "urgent"}
+    ).json() == {"backlog": 1, "in_progress": 1}
+    assert client.get(
+        counts_url, headers=h, params={"label": "release", "type": "bug"}
+    ).json() == {"backlog": 1}
+    archived = created[2]
+    assert client.patch(
+        path + "/" + archived["id"],
+        headers=h,
+        json={"version": archived["version"], "archived": True},
+    ).status_code == 200
+    assert client.get(counts_url, headers=h).json() == {"todo": 1, "backlog": 1}
+
+    outsider = client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "Counts outsider",
+            "email": "counts-outsider@example.org",
+            "password": "another separate secure password",
+        },
+    ).json()
+    oh = {"Authorization": "Bearer " + outsider["access_token"]}
+    assert client.get(counts_url, headers=oh).status_code in {403, 404}

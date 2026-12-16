@@ -52,6 +52,15 @@ test('two authorized browsers exchange persistent messages and notification stat
   await second.setViewportSize({width:1280,height:900});
   await second.getByRole('button',{name:'Switch to light theme',exact:true}).click();
   await expect(second.getByRole('heading',{name:/Notifications/})).toContainText('1 unread');
+  await second.getByRole('button',{name:'Notifications',exact:true}).click();
+  const notificationCenter=second.getByRole('region',{name:'Notification center'});
+  await expect(notificationCenter.getByText('message created',{exact:true})).toBeVisible();
+  await expect(notificationCenter.getByText('Posted in #engineering',{exact:true})).toBeVisible();
+  expect((await new AxeBuilder({page:second}).include('.notification-popover').analyze()).violations).toEqual([]);
+  await second.screenshot({path:'/tmp/devcollab-notification-center-with-event.png'});
+  await notificationCenter.getByRole('link',{name:'Open related conversation'}).click();
+  await expect(second).toHaveURL(/\/collaboration\?channel=/);
+  await expect(second.getByRole('heading',{name:'# engineering',exact:true})).toBeVisible();
   await second.getByRole('button',{name:'Mark all read'}).click();
   await expect(second.getByRole('heading',{name:/Notifications/})).toContainText('0 unread');
   await second.reload();

@@ -507,6 +507,9 @@ kbd {
   background: var(--accent-soft);
   border-color: var(--accent);
 }
+.command-palette [role="option"] small {
+  color: var(--ink);
+}
 .command-palette h2 {
   margin: 0;
 }

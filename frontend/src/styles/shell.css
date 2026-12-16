@@ -313,6 +313,25 @@
 .notification-popover h2 {
   margin: 0;
 }
+.notification-preference {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-alt);
+}
+.notification-preference b {
+  display: block;
+  color: var(--ink);
+  font-size: 11px;
+}
+.notification-preference small {
+  display: block;
+  max-width: 250px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.45;
+}
 .notice-list {
   list-style: none;
   padding: 0;
@@ -328,6 +347,20 @@
 }
 .notice-list li > span:nth-child(2) {
   flex: 1;
+}
+.notice-copy {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.notice-copy > span {
+  overflow-wrap: anywhere;
+}
+.notice-kind {
+  color: var(--ink);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 .notice-list button {
   font-size: 10px;

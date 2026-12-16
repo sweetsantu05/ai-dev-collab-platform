@@ -388,7 +388,13 @@ def notices(workspace_id: str, db: DB, user: Viewer, before: int | None = None):
             )
         ),
         "items": [
-            {"id": n.id, "seen": n.seen, "kind": e.kind, "summary": e.summary}
+            {
+                "id": n.id,
+                "seen": n.seen,
+                "kind": e.kind,
+                "summary": e.summary,
+                "channel_id": e.channel_id if e.kind.startswith("message.") else None,
+            }
             for n, e in db.execute(query.order_by(Notice.id.desc()).limit(50))
         ],
     }

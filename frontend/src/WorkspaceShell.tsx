@@ -350,7 +350,14 @@ export function WorkspaceShell({
 }
 interface Inbox {
   unread: number;
-  items: { id: number; seen: boolean; summary: string }[];
+  enabled: boolean;
+  items: {
+    id: number;
+    seen: boolean;
+    kind: string;
+    summary: string;
+    channel_id: string | null;
+  }[];
 }
 function NotificationCenter({
   workspace,
@@ -377,6 +384,15 @@ function NotificationCenter({
       ),
     onSuccess: () => cache.invalidateQueries({ queryKey: key }),
   });
+  const preferences = useMutation({
+    mutationFn: (enabled: boolean) =>
+      request(
+        path + "/preferences",
+        json("PUT", { enabled }),
+        session.access_token,
+      ),
+    onSuccess: () => cache.invalidateQueries({ queryKey: key }),
+  });
   return (
     <>
       <button
@@ -398,10 +414,10 @@ function NotificationCenter({
         <div className="row">
           <h2>Notifications</h2>
           <span className="badge accent">
-            {notices.data?.unread ?? 0} unread
+            <span aria-live="polite">{notices.data?.unread ?? 0} unread</span>
           </span>
         </div>
-        <div className="segmented">
+        <div className="segmented" role="group" aria-label="Filter notifications">
           {["all", "unread", "read"].map((value) => (
             <button
               key={value}
@@ -418,6 +434,31 @@ function NotificationCenter({
           <ErrorNotice error={notices.error} retry={notices.refetch} />
         ) : (
           <>
+            <label className="notification-preference preference-toggle">
+              <span>
+                <b>Workspace notifications</b>
+                <small>Choose whether this workspace sends alerts to your inbox.</small>
+              </span>
+              <input
+                type="checkbox"
+                aria-label="Receive workspace notifications"
+                checked={notices.data.enabled}
+                disabled={preferences.isPending}
+                onChange={(event) => {
+                  const enabled = event.target.checked;
+                  const previous = notices.data.enabled;
+                  cache.setQueryData<Inbox>(key, (current) =>
+                    current ? { ...current, enabled } : current,
+                  );
+                  preferences.mutate(enabled, {
+                    onError: () =>
+                      cache.setQueryData<Inbox>(key, (current) =>
+                        current ? { ...current, enabled: previous } : current,
+                      ),
+                  });
+                }}
+              />
+            </label>
             <ul className="notice-list">
               {notices.data.items
                 .filter(
@@ -427,12 +468,28 @@ function NotificationCenter({
                 .map((n) => (
                   <li key={n.id}>
                     <span
+                      role="img"
                       className={"notice-state " + (n.seen ? "read" : "")}
                       aria-label={n.seen ? "Read" : "Unread"}
                     />
-                    <span>{n.summary}</span>
+                    <span className="notice-copy">
+                      <small className="notice-kind">{n.kind.replaceAll(".", " ")}</small>
+                      <span>{n.summary}</span>
+                      {n.channel_id && n.kind.startsWith("message.") && (
+                        <Link
+                          className="notice-context-link"
+                          to={"/collaboration?channel=" + encodeURIComponent(n.channel_id)}
+                          onClick={() =>
+                            document.getElementById("notification-menu")?.hidePopover()
+                          }
+                        >
+                          Open related conversation
+                        </Link>
+                      )}
+                    </span>
                     {!n.seen && (
                       <button
+                        aria-label={`Mark notification read: ${n.summary}`}
                         onClick={() => mark.mutate(n.id)}
                         disabled={mark.isPending}
                       >
@@ -466,6 +523,7 @@ function NotificationCenter({
           </>
         )}
         {mark.error && <ErrorNotice error={mark.error} />}
+        {preferences.error && <ErrorNotice error={preferences.error} />}
         <Link className="quick-link" to="/collaboration">
           Open collaboration <ArrowUpRight size={15} />
         </Link>

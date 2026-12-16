@@ -89,6 +89,8 @@ def test_private_channel_content_and_notices_follow_current_grants(
         },
     )
     assert client.get(root + "/notifications", headers=bh).json()["unread"] == 1
+    notice = client.get(root + "/notifications", headers=bh).json()["items"][0]
+    assert notice["channel_id"] == channel["id"]
     assert (
         client.delete(
             path + "/members/" + alice["user"]["id"], headers=alice["headers"]

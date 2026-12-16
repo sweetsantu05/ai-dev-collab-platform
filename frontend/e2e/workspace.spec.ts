@@ -1,9 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
-test("register, plan a project and persist a board move across reload", async ({
+test("guided setup creates a real workspace and project work persists", async ({
   page,
 }) => {
+  page.on("pageerror", (error) => console.error("Browser page error:", error));
   await page.goto("/register");
   await page.getByLabel("Name", { exact: true }).fill("Browser engineer");
   await page
@@ -13,12 +14,38 @@ test("register, plan a project and persist a board move across reload", async ({
   await page.getByRole("button", { name: "Create account" }).click();
   await page.getByLabel("Workspace name").fill("Browser lab");
   await page.getByRole("button", { name: "Create workspace" }).click();
-  await page.getByRole("link", { name: "Overview", exact: true }).click();
-  await page.getByRole("link", { name: "Open projects" }).click();
-  await page.getByRole("button", { name: "New project" }).click();
+  await expect(page).toHaveURL(/\/overview$/);
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page.getByRole("link", { name: "Resume setup" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Build your workspace, one step at a time" }),
+  ).toBeVisible();
   await page.getByLabel("Project name").fill("Release engineering");
   await page.getByLabel("Project key").fill("REL");
   await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByRole("heading", { name: "Add your first issue" })).toBeVisible();
+  await page.getByLabel("Issue title").fill("Verify the first release");
+  await page.getByRole("button", { name: "Create first issue" }).click();
+  await page.getByLabel("Email address").fill("teammate-" + randomUUID() + "@example.org");
+  await page.getByRole("button", { name: "Send invitation" }).click();
+  await expect(page.getByRole("heading", { name: "An invitation was sent" })).toBeVisible();
+  await page.getByRole("button", { name: "Connect synthetic sample" }).click();
+  await expect(page.getByText(/example\/compass · clearly labeled synthetic sample/)).toBeVisible();
+  await page.getByRole("link", { name: "Explore AI studio" }).click();
+  await expect(page.getByRole("heading", { name: "AI studio" })).toBeVisible();
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Make this workspace yours" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Release engineering/ })).toBeVisible();
+  await expect(page.getByText("Verify the first release")).toBeVisible();
+  await expect(page.getByText("No active sprint")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: "/tmp/devcollab-dashboard-mobile.png", fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: "/tmp/devcollab-dashboard.png", fullPage: true });
+  await page.getByRole("link", { name: "All projects" }).click();
   await page.getByRole("link", { name: /Release engineering/ }).click();
   await page.getByRole("button", { name: "New issue" }).click();
   await page.getByLabel("Issue title").fill("Verify the rollout");
@@ -26,7 +53,7 @@ test("register, plan a project and persist a board move across reload", async ({
     .locator("select[name=assignee]")
     .selectOption({ label: "Browser engineer" });
   await page.getByRole("button", { name: "Create issue" }).click();
-  const move = page.getByLabel("Move REL-1");
+  const move = page.getByLabel("Move REL-2");
   await page.route("**/issues/*/move", async (route) => {
     if (route.request().method() === "POST")
       await route.fulfill({
@@ -54,7 +81,7 @@ test("register, plan a project and persist a board move across reload", async ({
     .locator("select[name=status]")
     .selectOption("in_progress");
   await page.getByRole("button", { name: "Create issue" }).click();
-  await page.getByRole("button", { name: "Reorder earlier REL-2" }).click();
+  await page.getByRole("button", { name: "Reorder earlier REL-3" }).click();
   const lane = page
     .locator(".lane")
     .filter({ has: page.getByRole("heading", { name: /in progress/i }) });

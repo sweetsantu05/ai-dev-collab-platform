@@ -32,13 +32,58 @@ def test_generation_scope_and_write_invalidation(
     ).json()
     response = client.get(path + "/dashboard", headers=h)
     assert response.json()["active_projects"] == 1
-    client.post(
+    issue = client.post(
         path + "/projects/" + project["id"] + "/issues",
         headers=h,
-        json={"title": "Invalidate"},
+        json={
+            "title": "Invalidate",
+            "assignee_id": alice["user"]["id"],
+            "due_date": "2030-01-01",
+        },
+    ).json()
+    dashboard = client.get(path + "/dashboard", headers=h).json()
+    assert dashboard["open_issues"] == 1
+    assert dashboard["assigned_to_me"] == 1
+    assert dashboard["assigned_issues"][0]["identifier"] == issue["identifier"]
+    assert dashboard["project_progress"] == [
+        {
+            "id": project["id"],
+            "name": "Cached",
+            "key": "CACHE",
+            "issue_count": 1,
+            "completed_count": 0,
+        }
+    ]
+    assert dashboard["upcoming_deadlines"][0]["id"] == issue["id"]
+    sprint = client.post(
+        path + "/projects/" + project["id"] + "/sprints",
+        headers=h,
+        json={
+            "name": "Sprint one",
+            "goal": "Ship the release",
+            "start_date": "2029-01-01",
+            "end_date": "2029-01-14",
+        },
+    ).json()
+    client.patch(
+        path + "/projects/" + project["id"] + "/sprints/" + sprint["id"],
+        headers=h,
+        json={"status": "active"},
     )
-    assert client.get(path + "/dashboard", headers=h).json()["open_issues"] == 1
-    assert len(storage.items) == 3
+    dashboard = client.get(path + "/dashboard", headers=h).json()
+    assert dashboard["active_sprints"] == [
+        {
+            "id": sprint["id"],
+            "project_id": project["id"],
+            "project_name": "Cached",
+            "project_key": "CACHE",
+            "name": "Sprint one",
+            "goal": "Ship the release",
+            "start_date": "2029-01-01",
+            "end_date": "2029-01-14",
+        }
+    ]
+    assert len(storage.items) == 4
     a = cache.dashboard_key(workspace_id, "user-a", 1, {})
     assert a != cache.dashboard_key(workspace_id, "user-b", 1, {})
     assert a != cache.dashboard_key("other", "user-a", 1, {})

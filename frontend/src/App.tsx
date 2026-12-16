@@ -33,7 +33,15 @@ import {
   type Session,
   type Workspace,
 } from "./api";
-import { Account, Onboarding, Overview, Team, useRead } from "./Workspace";
+import { Account, Onboarding, Team, useRead } from "./Workspace";
+const Dashboard = lazy(() =>
+  import("./Dashboard").then((m) => ({ default: m.Dashboard })),
+);
+const GuidedOnboarding = lazy(() =>
+  import("./GuidedOnboarding").then((m) => ({
+    default: m.GuidedOnboarding,
+  })),
+);
 const Projects = lazy(() =>
   import("./Projects").then((m) => ({ default: m.Projects })),
 );
@@ -225,12 +233,22 @@ function Shell({
             <Routes>
               <Route
                 path="/workspaces"
-                element={<Onboarding session={session} />}
+                element={
+                  <Onboarding
+                    session={session}
+                    workspaces={q.data ?? []}
+                    onSwitch={switchWorkspace}
+                  />
+                }
               />
               <Route path="/account" element={<Account session={session} />} />
               {ctx && panel ? (
                 <>
-                  <Route path="/overview" element={<Overview {...ctx} />} />
+                  <Route path="/overview" element={<Dashboard {...ctx} />} />
+                  <Route
+                    path="/onboarding"
+                    element={<GuidedOnboarding {...ctx} />}
+                  />
                   <Route path="/projects" element={<Projects {...ctx} />} />
                   <Route
                     path="/projects/:id"

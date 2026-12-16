@@ -772,6 +772,53 @@ def dashboard(
         .order_by(Issue.due_date, Issue.id)
         .limit(10)
     )
+    assigned_issues = db.scalars(
+        select(Issue)
+        .join(Project)
+        .where(
+            *scope,
+            ~Issue.archived,
+            Issue.assignee_id == user.id,
+            is_open,
+        )
+        .order_by(
+            Issue.due_date.asc().nulls_last(),
+            Issue.updated_at.desc(),
+            Issue.id,
+        )
+        .limit(8)
+    )
+    project_progress = db.execute(
+        select(
+            Project.id,
+            Project.name,
+            Project.key,
+            func.count(Issue.id),
+            func.coalesce(func.sum(case((Issue.status == "done", 1), else_=0)), 0),
+        )
+        .select_from(Project)
+        .outerjoin(Issue, (Issue.project_id == Project.id) & ~Issue.archived)
+        .where(*scope, Project.status == "active")
+        .group_by(Project.id)
+        .order_by(Project.updated_at.desc(), Project.id)
+        .limit(6)
+    )
+    active_sprints = db.execute(
+        select(
+            Sprint.id,
+            Sprint.project_id,
+            Project.name,
+            Project.key,
+            Sprint.name,
+            Sprint.goal,
+            Sprint.start_date,
+            Sprint.end_date,
+        )
+        .join(Project, Project.id == Sprint.project_id)
+        .where(*scope, Sprint.status == "active")
+        .order_by(Sprint.end_date, Sprint.id)
+        .limit(4)
+    )
     active = db.scalar(
         select(func.count(Project.id)).where(*scope, Project.status == "active")
     )
@@ -784,6 +831,39 @@ def dashboard(
         "status_counts": counts,
         "recent_activity": [s.ActivityOut.model_validate(a) for a in activity],
         "upcoming_deadlines": [s.IssueOut.model_validate(i) for i in deadlines],
+        "assigned_issues": [s.IssueOut.model_validate(i) for i in assigned_issues],
+        "project_progress": [
+            {
+                "id": project_id,
+                "name": name,
+                "key": key,
+                "issue_count": issue_count,
+                "completed_count": completed_count,
+            }
+            for project_id, name, key, issue_count, completed_count in project_progress
+        ],
+        "active_sprints": [
+            {
+                "id": sprint_id,
+                "project_id": project_id,
+                "project_name": project_name,
+                "project_key": project_key,
+                "name": name,
+                "goal": goal,
+                "start_date": sprint_start,
+                "end_date": sprint_end,
+            }
+            for (
+                sprint_id,
+                project_id,
+                project_name,
+                project_key,
+                name,
+                goal,
+                sprint_start,
+                sprint_end,
+            ) in active_sprints
+        ],
     }
     cache.put_json(cache_key, jsonable_encoder(result))
     return result

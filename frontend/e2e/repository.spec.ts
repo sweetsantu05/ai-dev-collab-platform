@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
+import AxeBuilder from '@axe-core/playwright';
 
 test('synthetic repository indexing produces cited sources and disconnect clears them',async({page})=>{
  const response=await page.request.post('/api/v1/auth/register',{data:{name:'Repository engineer',email:'repo-'+randomUUID()+'@example.org',password:randomUUID()}});
@@ -14,6 +15,17 @@ test('synthetic repository indexing produces cited sources and disconnect clears
  await page.getByRole('button',{name:'Search sources'}).click();
  await expect(page.getByRole('heading',{name:'README.md',exact:true})).toBeVisible();
  await expect(page.getByText(/Lines 1–2/)).toBeVisible();
+ expect((await new AxeBuilder({page}).include('.repository-workspace').analyze()).violations).toEqual([]);
+ await page.evaluate(()=>window.scrollTo(0,0));
+ await page.screenshot({path:'/tmp/devcollab-repository-workspace-light.png'});
+ await page.getByRole('button',{name:'Switch to dark theme',exact:true}).click();
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(()=>window.scrollTo(0,0));
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+ expect((await new AxeBuilder({page}).include('.repository-workspace').analyze()).violations).toEqual([]);
+ await page.screenshot({path:'/tmp/devcollab-repository-workspace-dark-mobile.png'});
+ await page.setViewportSize({width:1440,height:900});
+ await page.getByRole('button',{name:'Switch to light theme',exact:true}).click();
  await page.getByRole('link',{name:'AI studio',exact:true}).click();
  await page.getByLabel('Question',{exact:true}).fill('Explain route normalization');
  await page.getByRole('button',{name:'Ask assistant'}).click();

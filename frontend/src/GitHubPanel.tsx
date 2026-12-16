@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { request, json } from "./api";
 import { useSearchParams } from "react-router-dom";
+import "./styles/repository-premium.css";
 
 interface Repo {
   id: string;
@@ -139,9 +140,19 @@ export function GitHubPanel({
       ),
   });
   return (
-    <section aria-label="Repository browser">
-      <h1>Repository browser</h1>
-      <form
+    <section className="repository-workspace" aria-label="Repository browser">
+      <header className="repository-workspace-header">
+        <div>
+          <span className="eyebrow">INTELLIGENCE / SOURCE</span>
+          <h1>Repository browser</h1>
+          <p>Browse connected sources, inspect real snapshots, and search indexed code.</p>
+        </div>
+        <span className="repository-provider-pill">
+          {integration.data?.configured_available && integration.data.can_connect_configured ? "Configured access available" : "Public and synthetic sources"}
+        </span>
+      </header>
+      <section className="repository-connect-card" aria-label="Connect repository">
+      <form className="repository-connect-form"
         onSubmit={(e) => {
           e.preventDefault();
           change.mutate({
@@ -189,6 +200,9 @@ export function GitHubPanel({
         <p role="status">Repository operation in progress…</p>
       )}
       {change.error && <p role="alert">{change.error.message}</p>}
+      </section>
+      <div className="repository-main-grid">
+      <section className="repository-directory" aria-label="Connected repositories">
       {repos.isLoading && <p role="status">Loading repositories…</p>}
       {repos.error && (
         <p role="alert">
@@ -207,7 +221,7 @@ export function GitHubPanel({
           : []
         : repos.data
       )?.map((repo) => (
-        <article key={repo.id}>
+        <article className="repository-card" key={repo.id}>
           <h2>{repo.slug}</h2>
           <p>
             {repo.mode === "fixture"
@@ -339,7 +353,11 @@ export function GitHubPanel({
           )}
         </article>
       ))}
-      <h2>Workspace code and knowledge search</h2>
+      </section>
+      <section className="repository-search-pane" aria-labelledby="repository-search-title">
+      <header className="repository-search-header">
+      <span className="eyebrow">RETRIEVAL</span><h2 id="repository-search-title">Workspace code and knowledge search</h2>
+      </header>
       <p>
         Embedding provider: {embedding.data?.provider ?? "loading"} ·{" "}
         {embedding.data?.model}
@@ -417,6 +435,8 @@ export function GitHubPanel({
           )}
         </>
       )}
+      </section>
+      </div>
     </section>
   );
 }

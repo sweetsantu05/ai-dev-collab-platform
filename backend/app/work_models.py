@@ -7,6 +7,7 @@ from sqlalchemy import (
     JSON,
     CheckConstraint,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     String,
     UniqueConstraint,
@@ -113,3 +114,19 @@ class Activity(Base):
     event: Mapped[str] = mapped_column(String(64))
     summary: Mapped[str] = mapped_column(String(256))
     created_at: Mapped[datetime] = mapped_column(default=now, index=True)
+
+
+class IssueSubscription(Base):
+    __tablename__ = "issue_subscriptions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "user_id"],
+            ["memberships.workspace_id", "memberships.user_id"],
+            ondelete="CASCADE",
+        ),
+    )
+    issue_id: Mapped[str] = mapped_column(
+        ForeignKey("issues.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(36))

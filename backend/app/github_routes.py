@@ -21,7 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from starlette.concurrency import run_in_threadpool
 
-from .auth import User, current_user, require_manager, require_member
+from .auth import Membership, User, current_user, require_manager, require_member
 from .db import Base, get_db
 from .embeddings import configuration, embed_repository, vector_search
 from .retrieval import eligible_path, index_snapshot, remove_snapshot
@@ -219,6 +219,37 @@ def connect(
     return present(row)
 
 
+def notify_repository_managers(
+    db: Session,
+    row: Connection,
+    actor_id: str | None,
+    action: str,
+    occurrence: str,
+) -> None:
+    from .collab import record_activity
+
+    managers = db.scalars(
+        select(Membership.user_id).where(
+            Membership.workspace_id == row.workspace_id,
+            Membership.role.in_(["owner", "admin"]),
+        )
+    )
+    summary = (
+        "Repository synchronized"
+        if action == "synced"
+        else "Repository has updates to synchronize"
+    )
+    record_activity(
+        db,
+        row.workspace_id,
+        actor_id,
+        f"repository.{action}",
+        summary,
+        managers,
+        event_key=f"repository:{row.id}:{action}:{occurrence}",
+    )
+
+
 @router.post("/{cid}/sync")
 def sync(
     workspace_id: str,
@@ -228,11 +259,16 @@ def sync(
 ):
     require_member(workspace_id, db, user, write=True)
     row = connection(db, workspace_id, cid, lock=True)
+    previous = row.snapshot
     row.snapshot = {
-        **{k: v for k, v in row.snapshot.items() if k.startswith("indexed_")},
+        **{k: v for k, v in previous.items() if k.startswith("indexed_")},
         **load_snapshot(row.mode, row.slug),
     }
     row.synced_at = datetime.now(UTC)
+    if previous != row.snapshot:
+        notify_repository_managers(
+            db, row, user.id, "synced", str(int(row.synced_at.timestamp() * 1_000_000))
+        )
     db.commit()
     return present(row)
 
@@ -444,8 +480,9 @@ def apply_webhook(workspace_id, cid, db, body, secret, headers):
             connection_id=row.id, delivery_id=delivery, payload_hash=digest, event=event
         )
     )
-    if event != "ping":
+    if event != "ping" and not row.snapshot.get("sync_required"):
         row.snapshot = {**row.snapshot, "sync_required": True}
+        notify_repository_managers(db, row, None, "sync_required", delivery)
     try:
         db.commit()
     except IntegrityError:

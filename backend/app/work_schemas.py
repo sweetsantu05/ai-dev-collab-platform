@@ -157,6 +157,12 @@ class CommentInput(Schema):
     ]
 
 
+class CommentCreate(CommentInput):
+    mention_ids: list[
+        Annotated[str, StringConstraints(min_length=1, max_length=36)]
+    ] = Field(default_factory=list, max_length=10)
+
+
 class CommentOut(CommentInput):
     id: str
     issue_id: str

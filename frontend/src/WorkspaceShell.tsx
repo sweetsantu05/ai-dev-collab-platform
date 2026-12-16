@@ -267,13 +267,11 @@ export function WorkspaceShell({
               />
             )}
             <span className="top-divider" />
-            {workspace && (
-              <NotificationCenter
-                key={workspace.id}
-                workspace={workspace}
-                session={session}
-              />
-            )}
+            <NotificationCenter
+              key={workspace?.id ?? "without-workspace"}
+              workspace={workspace}
+              session={session}
+            />
             <button
               className="icon theme-toggle"
               onClick={toggleTheme}
@@ -353,12 +351,14 @@ export function WorkspaceShell({
 interface Inbox {
   unread: number;
   enabled: boolean;
+  next_before: number | null;
   items: {
     id: number;
     seen: boolean;
     kind: string;
     summary: string;
     channel_id: string | null;
+    destination: string | null;
     review_id: string | null;
   }[];
 }
@@ -366,16 +366,27 @@ function NotificationCenter({
   workspace,
   session,
 }: {
-  workspace: Workspace;
+  workspace?: Workspace;
   session: Session;
 }) {
   const cache = useQueryClient();
   const [filter, setFilter] = useState("all");
-  const key = ["discussion", workspace.id, session.access_token, "notices"];
-  const path = "/workspaces/" + workspace.id + "/notifications";
+  const [cursors, setCursors] = useState<number[]>([]);
+  const before = cursors.at(-1);
+  const noticeKey = ["discussion", workspace?.id, session.access_token, "notices"];
+  const key = before == null ? noticeKey : [...noticeKey, before];
+  const path = "/workspaces/" + workspace?.id + "/notifications";
+  const invitations = useQuery({
+    queryKey: [session.user.id, "/invitations"],
+    enabled: session.user.verified,
+    queryFn: ({ signal }) => request<{ id: string; name: string }[]>("/invitations", { signal }, session.access_token),
+    refetchInterval: 30000,
+  });
+  const pendingInvites = invitations.data ?? [];
   const notices = useQuery({
     queryKey: key,
-    queryFn: () => request<Inbox>(path, {}, session.access_token),
+    enabled: !!workspace,
+    queryFn: ({ signal }) => request<Inbox>(path + (before == null ? "" : "?before=" + before), { signal }, session.access_token),
     refetchInterval: 30000,
   });
   const mark = useMutation({
@@ -385,7 +396,7 @@ function NotificationCenter({
         json("POST"),
         session.access_token,
       ),
-    onSuccess: () => cache.invalidateQueries({ queryKey: key }),
+    onSuccess: () => cache.invalidateQueries({ queryKey: noticeKey }),
   });
   const preferences = useMutation({
     mutationFn: (enabled: boolean) =>
@@ -394,17 +405,22 @@ function NotificationCenter({
         json("PUT", { enabled }),
         session.access_token,
       ),
-    onSuccess: () => cache.invalidateQueries({ queryKey: key }),
+    onSuccess: () => cache.invalidateQueries({ queryKey: noticeKey }),
   });
+  if (!workspace && !pendingInvites.length) return null;
   return (
     <>
       <button
         className="icon notification-trigger"
         aria-label="Notifications"
         popoverTarget="notification-menu"
+        onClick={() => {
+          if (workspace) void notices.refetch();
+          if (session.user.verified) void invitations.refetch();
+        }}
       >
         <Bell size={18} />
-        {!!notices.data?.unread && (
+        {(!!notices.data?.unread || pendingInvites.length > 0) && (
           <span className="notification-dot" aria-hidden="true" />
         )}
       </button>
@@ -420,6 +436,19 @@ function NotificationCenter({
             <span aria-live="polite">{notices.data?.unread ?? 0} unread</span>
           </span>
         </div>
+        {pendingInvites.length > 0 && (
+          <section aria-label="Workspace invitations" className="notification-preference">
+            <b>{pendingInvites.length === 1 ? "Workspace invitation" : "Workspace invitations"}</b>
+            <ul>
+              {pendingInvites.map(invite => <li key={invite.id}>{invite.name}</li>)}
+            </ul>
+            <Link to="/workspaces#invitations" className="notice-context-link"
+              onClick={() => document.getElementById("notification-menu")?.hidePopover()}>
+              View invitations
+            </Link>
+          </section>
+        )}
+        {workspace && (
         <div className="segmented" role="group" aria-label="Filter notifications">
           {["all", "unread", "read"].map((value) => (
             <button
@@ -431,7 +460,8 @@ function NotificationCenter({
             </button>
           ))}
         </div>
-        {notices.isPending ? (
+        )}
+        {!workspace ? null : notices.isPending ? (
           <Loading />
         ) : notices.error ? (
           <ErrorNotice error={notices.error} retry={notices.refetch} />
@@ -489,6 +519,16 @@ function NotificationCenter({
                           Open related conversation
                         </Link>
                       )}
+                      {n.destination && (
+                        <Link
+                          className="notice-context-link"
+                          to={n.destination}
+                          onClick={() => document.getElementById("notification-menu")?.hidePopover()}
+                        >
+                          {n.kind.startsWith("issue.") ? "Open issue" :
+                            n.kind.startsWith("sprint.") ? "Open sprint" : "Open repository"}
+                        </Link>
+                      )}
                       {n.review_id && (
                         <Link
                           className="notice-context-link"
@@ -524,6 +564,15 @@ function NotificationCenter({
                   latest page.
                 </p>
               </div>
+            )}
+            {(before != null || notices.data.next_before != null) && (
+              <nav aria-label="Notification pages" className="toolbar">
+                <button disabled={before == null} onClick={() => setCursors(values => values.slice(0, -1))}>Newer</button>
+                <button disabled={notices.data.next_before == null} onClick={() => {
+                  const next = notices.data?.next_before;
+                  if (next != null) setCursors(values => [...values, next]);
+                }}>Older</button>
+              </nav>
             )}
             {!!notices.data.unread && (
               <button

@@ -575,12 +575,31 @@ def invite(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
+    db.scalar(
+        select(Workspace.id).where(Workspace.id == workspace_id).with_for_update()
+    )
     actor = require_manager(workspace_id, db, user)
     if data.role == "admin" and actor.role != "owner":
         raise HTTPException(403, "Owner permission required")
+    email = str(data.email).casefold()
+    existing = db.scalar(
+        select(Invitation)
+        .where(
+            Invitation.workspace_id == workspace_id,
+            Invitation.email == email,
+            Invitation.expires > now(),
+        )
+        .order_by(Invitation.expires.desc(), Invitation.id)
+    )
+    if existing:
+        if existing.role != data.role:
+            raise HTTPException(
+                409, "Cancel the pending invitation before changing its role"
+            )
+        return {"id": existing.id, "email": existing.email, "role": existing.role}
     inv = Invitation(
         workspace_id=workspace_id,
-        email=str(data.email).casefold(),
+        email=email,
         role=data.role,
         expires=now() + 7 * 86400,
     )
@@ -607,6 +626,8 @@ def cancel_invite(
 
 @router.get("/invitations")
 def invitations(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if not user.verified:
+        return []
     rows = db.execute(
         select(Invitation, Workspace.name)
         .join(Workspace)

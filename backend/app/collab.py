@@ -24,7 +24,7 @@ from .collab_models import (
 )
 from .collab_socket import router as live_router
 from .db import get_db
-from .work_models import Issue, Project
+from .work_models import Issue, Project, Sprint
 
 router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["collaboration"])
 DB = Annotated[Session, Depends(get_db)]
@@ -370,6 +370,63 @@ def inbox(workspace_id, user):
     )
 
 
+def work_notice_destinations(
+    db: Session, workspace_id: str, events: list[TimelineEvent]
+) -> dict[int, str]:
+    targets: dict[str, dict[int, str]] = {"issue": {}, "sprint": {}, "repository": {}}
+    for event in events:
+        family, _, action = event.kind.partition(".")
+        parts = (event.event_key or "").split(":")
+        if (
+            family in targets
+            and len(parts) == 4
+            and parts[0] == family
+            and parts[2] == action
+        ):
+            targets[family][event.id] = parts[1]
+    urls: dict[int, str] = {}
+    for family, model in (("issue", Issue), ("sprint", Sprint)):
+        ids = targets[family]
+        if not ids:
+            continue
+        query = (
+            select(model.id, Project.id)
+            .join(Project)
+            .where(
+                Project.workspace_id == workspace_id, model.id.in_(set(ids.values()))
+            )
+        )
+        if model is Issue:
+            query = query.where(~Issue.archived)
+        projects = dict(db.execute(query).tuples().all())
+        for event_id, resource_id in ids.items():
+            if project_id := projects.get(resource_id):
+                tab = (
+                    f"Issues&issue={resource_id}"
+                    if family == "issue"
+                    else f"Sprints&sprint={resource_id}"
+                )
+                urls[event_id] = f"/projects/{project_id}?tab={tab}"
+    ids = targets["repository"]
+    if ids:
+        from .github_routes import Connection
+
+        authorized = set(
+            db.scalars(
+                select(Connection.id).where(
+                    Connection.workspace_id == workspace_id,
+                    Connection.id.in_(set(ids.values())),
+                )
+            )
+        )
+        urls.update(
+            (event_id, f"/repositories?repository={resource_id}")
+            for event_id, resource_id in ids.items()
+            if resource_id in authorized
+        )
+    return urls
+
+
 @router.get("/notifications")
 def notices(workspace_id: str, db: DB, user: Viewer, before: int | None = None):
     require_member(workspace_id, db, user)
@@ -379,7 +436,11 @@ def notices(workspace_id: str, db: DB, user: Viewer, before: int | None = None):
     )
     if before is not None:
         query = query.where(Notice.id < before)
-    rows = db.execute(query.order_by(Notice.id.desc()).limit(50)).all()
+    page = db.execute(query.order_by(Notice.id.desc()).limit(51)).all()
+    rows = page[:50]
+    destinations = work_notice_destinations(
+        db, workspace_id, [event for _, event in rows]
+    )
     review_by_event: dict[int, str] = {}
     for _, event in rows:
         if event.kind not in {"review.completed", "review.failed"}:
@@ -407,6 +468,7 @@ def notices(workspace_id: str, db: DB, user: Viewer, before: int | None = None):
     pref = db.get(Preference, (workspace_id, user.id))
     return {
         "enabled": pref.enabled if pref else True,
+        "next_before": rows[-1][0].id if len(page) > 50 else None,
         "unread": db.scalar(
             select(func.count()).select_from(
                 scoped.where(Notice.seen.is_(False)).subquery()
@@ -418,6 +480,7 @@ def notices(workspace_id: str, db: DB, user: Viewer, before: int | None = None):
                 "seen": n.seen,
                 "kind": e.kind,
                 "summary": e.summary,
+                "destination": destinations.get(e.id),
                 "channel_id": e.channel_id if e.kind.startswith("message.") else None,
                 "review_id": review_by_event[e.id]
                 if review_by_event.get(e.id) in visible_reviews

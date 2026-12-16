@@ -707,6 +707,7 @@ function IssueDetail({
       session,
     ),
     dependencies = useRead<string[]>(url + "/dependencies", session),
+    subscription = useRead<{ subscribed: boolean }>(url + "/subscription", session),
     projectIssues = useRead<Issue[]>(path + "/issues?limit=100&sort=updated", session),
     write = useWrite(session);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -885,6 +886,17 @@ function IssueDetail({
       </div>
       <div className="panel">
         <h2>Comments</h2>
+        {subscription.error ? (
+          <ErrorNotice error={subscription.error} retry={subscription.refetch} />
+        ) : subscription.data && (
+          <Form
+            key={i.id + "-subscription"}
+            submit={subscription.data.subscribed ? "Unsubscribe from issue" : "Subscribe to issue"}
+            onSave={() => write(url + "/subscription", subscription.data?.subscribed ? "DELETE" : "PUT")}
+          >
+            <small>Get notified about comments and status changes.</small>
+          </Form>
+        )}
         {comments.error ? (
           <ErrorNotice error={comments.error} retry={comments.refetch} />
         ) : comments.isPending ? (
@@ -904,12 +916,24 @@ function IssueDetail({
             key={i.id}
             submit="Add comment"
             onSave={(d) =>
-              write(url + "/comments", "POST", { body: field(d, "body") })
+              write(url + "/comments", "POST", {
+                body: field(d, "body"),
+                mention_ids: field(d, "mention") ? [field(d, "mention")] : [],
+              })
             }
           >
             <label>
               Comment
               <textarea name="body" required />
+            </label>
+            <label>
+              Notify a teammate
+              <select name="mention">
+                <option value="">No mention</option>
+                {members.filter(member => member.id !== session.user.id).map(member => (
+                  <option key={member.id} value={member.id}>{member.name}</option>
+                ))}
+              </select>
             </label>
           </Form>
         )}
@@ -940,11 +964,18 @@ function Sprints({
   readOnly = false,
   onOpenIssue,
 }: Context & { path: string; readOnly?: boolean; onOpenIssue: (id: string) => void }) {
+  const [params] = useSearchParams();
+  const selected = params.get("sprint");
   const url = path + "/sprints",
     q = useRead<Sprint[]>(url, session),
     write = useWrite(session),
     editable = workspace.role !== "viewer" && !readOnly;
   const [startDate, setStartDate] = useState("");
+  useEffect(() => {
+    if (selected && q.data?.some(sprint => sprint.id === selected)) {
+      document.getElementById("sprint-" + selected)?.focus();
+    }
+  }, [selected, q.data]);
   return (
     <section className="sprint-workspace" aria-label="Sprint planning">
       {editable && (
@@ -1013,7 +1044,7 @@ function SprintCard({
     catch (reason) { setError(reason); }
   };
   return (
-    <article className="sprint-card">
+    <article className="sprint-card" id={"sprint-" + sprint.id} tabIndex={-1}>
       <header className="sprint-card-header">
         <div><span className="eyebrow">{sprint.start_date} — {sprint.end_date}</span><h3>{sprint.name}</h3>{sprint.goal && <p>{sprint.goal}</p>}</div>
         <span className={`project-status status-${sprint.status}`}>{readable(sprint.status)}</span>

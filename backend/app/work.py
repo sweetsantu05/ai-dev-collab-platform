@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import date
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import case, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -13,7 +13,16 @@ from sqlalchemy.sql.elements import ColumnElement
 from . import work_schemas as s
 from .auth import Membership, User, current_user, require_member
 from .db import get_db
-from .work_models import Activity, Comment, Dependency, Issue, Project, Sprint, now
+from .work_models import (
+    Activity,
+    Comment,
+    Dependency,
+    Issue,
+    IssueSubscription,
+    Project,
+    Sprint,
+    now,
+)
 
 router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["Work management"])
 DB = Annotated[Session, Depends(get_db)]
@@ -58,6 +67,9 @@ def event(
     kind: str,
     summary: str,
     issue: Issue | None = None,
+    *,
+    recipients: set[str] | None = None,
+    event_key: str | None = None,
 ) -> None:
     from .collab import record_activity
 
@@ -70,14 +82,73 @@ def event(
             summary=summary,
         )
     )
-    recipients = (
-        [issue.assignee_id]
-        if issue and issue.assignee_id and issue.assignee_id != user.id
-        else []
-    )
+    if recipients is None:
+        recipients = {issue.assignee_id} if issue and issue.assignee_id else set()
     record_activity(
-        db, project.workspace_id, user.id, kind, summary, recipient_ids=recipients
+        db,
+        project.workspace_id,
+        user.id,
+        kind,
+        summary,
+        recipient_ids=recipients,
+        event_key=event_key,
     )
+
+
+def issue_subscribers(db: Session, project: Project, issue: Issue) -> set[str]:
+    return set(
+        db.scalars(
+            select(IssueSubscription.user_id).where(
+                IssueSubscription.issue_id == issue.id,
+                IssueSubscription.workspace_id == project.workspace_id,
+            )
+        )
+    )
+
+
+def assignment_notice(
+    db: Session, project: Project, user: User, issue: Issue, previous: str | None
+):
+    if previous == issue.assignee_id or issue.archived:
+        return
+    if issue.assignee_id:
+        event(
+            db,
+            project,
+            user,
+            "issue.assigned",
+            f"Assigned {issue.identifier} to you",
+            issue,
+            recipients={issue.assignee_id},
+            event_key=f"issue:{issue.id}:assigned:{issue.version}",
+        )
+    if previous:
+        event(
+            db,
+            project,
+            user,
+            "issue.unassigned",
+            f"Removed your assignment to {issue.identifier}",
+            issue,
+            recipients={previous},
+            event_key=f"issue:{issue.id}:unassigned:{issue.version}",
+        )
+
+
+def status_notice(
+    db: Session, project: Project, user: User, issue: Issue, previous: str
+):
+    if previous != issue.status and not issue.archived:
+        event(
+            db,
+            project,
+            user,
+            "issue.status",
+            f"{issue.identifier} moved to {issue.status.replace('_', ' ')}",
+            issue,
+            recipients=issue_subscribers(db, project, issue),
+            event_key=f"issue:{issue.id}:status:{issue.version}",
+        )
 
 
 def check_dates(start: date | None, end: date | None) -> None:
@@ -243,7 +314,9 @@ def persist_issue(
         "issue.created",
         f"Created {issue.identifier}: {issue.title}",
         issue,
+        recipients=set(),
     )
+    assignment_notice(db, project, user, issue, None)
     return issue
 
 
@@ -363,6 +436,7 @@ def edit_issue(
     fields = data.model_dump(exclude_unset=True, exclude={"version"})
     reject_nulls(fields, {"assignee_id", "sprint_id", "due_date", "parent_id"})
     validate_links(db, project, fields, issue_id)
+    previous_assignee = issue.assignee_id
     old, new = issue.status, fields.get("status", issue.status)
     if old in {"done", "cancelled"} and new not in {old, "backlog", "todo"}:
         raise HTTPException(
@@ -382,7 +456,10 @@ def edit_issue(
         if old != new
         else f"Updated {issue.identifier}"
     )
-    event(db, project, user, "issue.updated", summary, issue)
+    db.refresh(issue)
+    event(db, project, user, "issue.updated", summary, issue, recipients=set())
+    assignment_notice(db, project, user, issue, previous_assignee)
+    status_notice(db, project, user, issue, old)
     db.commit()
     return issue
 
@@ -471,9 +548,48 @@ def move_issue(
         "issue.updated",
         f"Moved {issue.identifier} to {data.status}",
         issue,
+        recipients=set(),
     )
+    status_notice(db, project, user, issue, previous)
     db.commit()
     return issue
+
+
+@router.get(I + "/subscription")
+def issue_subscription(
+    workspace_id: str, project_id: str, issue_id: str, db: DB, user: Actor
+):
+    get_issue(workspace_id, project_id, issue_id, db, user)
+    return {"subscribed": db.get(IssueSubscription, (issue_id, user.id)) is not None}
+
+
+@router.put(I + "/subscription")
+@router.delete(I + "/subscription")
+def set_issue_subscription(
+    workspace_id: str,
+    project_id: str,
+    issue_id: str,
+    db: DB,
+    user: Actor,
+    request: Request,
+):
+    # Serialize with issue writes without requiring a role that can edit issues.
+    project_access(db, workspace_id, project_id, user)
+    db.execute(select(Project.id).where(Project.id == project_id).with_for_update())
+    require_member(workspace_id, db, user)
+    issue_for(db, project_id, issue_id)
+    row = db.get(IssueSubscription, (issue_id, user.id))
+    subscribed = request.method == "PUT"
+    if subscribed and row is None:
+        db.add(
+            IssueSubscription(
+                issue_id=issue_id, user_id=user.id, workspace_id=workspace_id
+            )
+        )
+    elif not subscribed and row is not None:
+        db.delete(row)
+    db.commit()
+    return {"subscribed": subscribed}
 
 
 @router.get(I + "/comments", response_model=list[s.CommentOut])
@@ -501,17 +617,42 @@ def add_comment(
     workspace_id: str,
     project_id: str,
     issue_id: str,
-    data: s.CommentInput,
+    data: s.CommentCreate,
     db: DB,
     user: Actor,
 ):
     project = project_access(db, workspace_id, project_id, user, True)
     issue = issue_for(db, project_id, issue_id)
+    mentions = set(data.mention_ids)
+    for mentioned_id in mentions:
+        require_assignee(db, workspace_id, mentioned_id)
     comment = Comment(issue_id=issue_id, author_id=user.id, body=data.body)
     db.add(comment)
+    db.flush()
+    recipients = issue_subscribers(db, project, issue) | {issue.reporter_id}
+    if issue.assignee_id:
+        recipients.add(issue.assignee_id)
     event(
-        db, project, user, "issue.commented", f"Commented on {issue.identifier}", issue
+        db,
+        project,
+        user,
+        "issue.commented",
+        f"Commented on {issue.identifier}",
+        issue,
+        recipients=recipients - mentions,
+        event_key=f"issue:{issue.id}:commented:{comment.id}",
     )
+    if mentions:
+        event(
+            db,
+            project,
+            user,
+            "issue.mentioned",
+            f"Mentioned you on {issue.identifier}",
+            issue,
+            recipients=mentions,
+            event_key=f"issue:{issue.id}:mentioned:{comment.id}",
+        )
     db.commit()
     return comment
 
@@ -637,7 +778,15 @@ def add_sprint(
     except IntegrityError:
         db.rollback()
         raise HTTPException(409, "Sprint name is already in use") from None
-    event(db, project, user, "sprint.created", f"Planned {sprint.name}")
+    event(
+        db,
+        project,
+        user,
+        "sprint.created",
+        f"Planned {sprint.name}",
+        recipients={project.owner_id},
+        event_key=f"sprint:{sprint.id}:created:planned",
+    )
     db.commit()
     return sprint
 
@@ -662,6 +811,19 @@ def transition_sprint(
         ("active", "completed"),
     }:
         raise HTTPException(409, "Invalid sprint transition")
+    participants = {project.owner_id}
+    for assignee, reporter in db.execute(
+        select(Issue.assignee_id, Issue.reporter_id)
+        .where(
+            Issue.project_id == project_id,
+            Issue.sprint_id == sprint_id,
+            ~Issue.archived,
+        )
+        .distinct()
+    ):
+        participants.add(reporter)
+        if assignee:
+            participants.add(assignee)
     if data.status == "active":
         if db.scalar(
             select(Sprint.id).where(
@@ -680,7 +842,15 @@ def transition_sprint(
             .values(sprint_id=None, status="backlog", version=Issue.version + 1)
         )
     sprint.status = data.status
-    event(db, project, user, "sprint.updated", f"{sprint.name} is {sprint.status}")
+    event(
+        db,
+        project,
+        user,
+        "sprint.updated",
+        f"{sprint.name} is {sprint.status}",
+        recipients=participants,
+        event_key=f"sprint:{sprint.id}:updated:{sprint.status}",
+    )
     db.commit()
     return sprint
 

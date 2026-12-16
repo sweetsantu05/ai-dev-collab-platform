@@ -24,6 +24,13 @@ test('two authorized browsers exchange persistent messages and notification stat
   const token=await syntheticMailToken(email,'verify');
   expect(token).toBeTruthy();
   expect((await recipient.request.post('/api/v1/auth/verify',{data:{token}})).status()).toBe(204);
+  const invitePage=await recipient.newPage();
+  await invitePage.goto('/workspaces');
+  await invitePage.getByRole('button',{name:'Notifications',exact:true}).click();
+  await expect(invitePage.getByRole('region',{name:'Workspace invitations'})).toContainText('Live collaboration');
+  await invitePage.getByRole('link',{name:'View invitations'}).click();
+  await expect(invitePage).toHaveURL(/workspaces#invitations$/);
+  await invitePage.close();
   expect((await recipient.request.post('/api/v1/invitations/'+invitation.id+'/accept',{headers:bh})).status()).toBe(200);
   expect((await owner.request.post(root+'/channels',{headers:ah,data:{name:'engineering'}})).status()).toBe(201);
   let liveRoute: WebSocketRoute | undefined;
@@ -116,8 +123,22 @@ test('two authorized browsers exchange persistent messages and notification stat
   await expect(second.getByText('Private browser fixture',{exact:true})).toHaveCount(0);
   expect((await recipient.request.get(root+'/search?q=Private%20browser',{headers:bh})).ok()).toBeTruthy();
   expect((await (await recipient.request.get(root+'/search?q=Private%20browser',{headers:bh})).json()).messages).toEqual([]);
+  const projectResponse=await owner.request.post(root+'/projects',{headers:ah,data:{name:'Notification project',key:'NOTICE'}});
+  expect(projectResponse.status()).toBe(201);
+  const project=await projectResponse.json();
+  const issueResponse=await owner.request.post(root+'/projects/'+project.id+'/issues',{
+   headers:ah,data:{title:'Review the deployment',assignee_id:b.user.id},
+  });
+  expect(issueResponse.status()).toBe(201);
+  await second.goto('/overview');
+  await second.getByRole('button',{name:'Notifications',exact:true}).click();
+  await expect(notificationCenter.getByText('issue assigned',{exact:true})).toBeVisible();
+  await notificationCenter.getByRole('link',{name:'Open issue',exact:true}).click();
+  await expect(second.getByRole('dialog',{name:'Issue details'})).toBeVisible();
+  await second.getByRole('button',{name:'Subscribe to issue',exact:true}).click();
+  await expect(second.getByRole('button',{name:'Unsubscribe from issue',exact:true})).toBeVisible();
   // Reconnect to a public channel, then revoke the whole session.
-  await second.reload();
+  await second.goto('/collaboration');
   await expect(second.getByRole('status').filter({hasText:'Connected'})).toBeVisible({timeout:15_000});
   // Session revocation must terminate an already-authorized socket too.
   expect((await recipient.request.post('/api/v1/auth/logout',{headers:{'X-Requested-With':'DevCollab'}})).status()).toBe(204);

@@ -105,3 +105,10 @@ Lighthouse13.8.0 mobile simulation, localhost/shared Cloud, one sample before/af
 - Preserved explicit embedding-provider consent, branch selection, sync/disconnect operations, indexing state and source citations. No fake index progress or asynchronous-job claim was introduced; snapshot indexing behavior remains as implemented by the backend.
 - Docker Chromium verifies fixture connect/index/search and cited source results, AI retrieval, disconnect and citation removal. Axe passes at desktop light and 390px dark; no mobile horizontal overflow. Reviewed captures: `docs/assets/liquid/repositories/repository-workspace-light-1440.png` and `repository-workspace-dark-mobile-390.png`.
 - Frontend 5-file/11-test suite, production build and repository browser flow pass. Continue with knowledge, collaboration, notification/settings and full responsive/theme acceptance.
+
+### Collaboration workspace (2026-12-16)
+
+- Refined the collaboration route into a channel rail, clear conversation panel, live/presence status, bounded message feed, practical composer, notification inbox and recent activity cards. The composer and navigation fit at 390px without page overflow.
+- Kept message history/edit/delete, mention, typing, explicit read cursor, reconnect, private-channel membership grants, notification read/preferences and workspace data on existing APIs. No private metadata/access or websocket checks changed.
+- Docker Chromium two-browser workflow passes with the full public/private message, notification, offline catch-up, access-revocation and session-logout assertions. Axe passes at desktop light and mobile dark; a mobile geometry assertion confirms the composer clears the bottom dock. Focused run:22.0s. Reviewed `docs/assets/liquid/collaboration/collaboration-light-1440.png` and `collaboration-dark-mobile-390.png`.
+- The remote `6f5e085` integration browser step failed despite backend/frontend success; managed logs do not show the test-level failure. The same reconnect/private-access flow has passed locally multiple times in18–23s. Keep security assertions and retries unchanged.

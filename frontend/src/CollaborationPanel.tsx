@@ -10,6 +10,7 @@ import { request, json } from "./api";
 import { Heading, Form, field, ErrorNotice, Loading } from "./ui";
 import { useChannelLive } from "./useChannelLive";
 import "./discussion.css";
+import "./styles/collaboration-premium.css";
 
 interface Props {
   workspaceId: string;
@@ -107,13 +108,13 @@ function Discussions({ workspaceId, accessToken }: Props) {
   return (
     <section className="discussions">
       <Heading section="Workspace" title="Collaboration" />
-      <div className="discussion-grid">
-        <section className="discussion-card" aria-label="Channel navigation">
+      <div className="discussion-grid collaboration-workspace-grid">
+        <section className="discussion-card channel-sidebar" aria-label="Channel navigation">
           <h2>Channels</h2>
           {channels.isLoading && <Loading />}
           {channels.error && <ErrorNotice error={channels.error} />}
           {channels.data?.map((c) => (
-            <button
+          <button className="channel-nav-item"
               key={c.id}
               aria-pressed={c.id === channel?.id}
               onClick={() => setSelected(c.id)}
@@ -159,7 +160,7 @@ function Discussions({ workspaceId, accessToken }: Props) {
             </Form>
           </details>
         </section>
-        <div className="discussion-card">
+        <div className="discussion-card channel-thread-card">
           {channel ? (
             <Thread
               key={channel.id}
@@ -176,8 +177,8 @@ function Discussions({ workspaceId, accessToken }: Props) {
           )}
         </div>
       </div>
-      <div className="discussion-grid">
-        <section className="discussion-card">
+      <div className="discussion-grid discussion-bottom-grid">
+        <section className="discussion-card inbox-card">
           <h2>
             Notifications{" "}
             {inbox.data && <small>({inbox.data.unread} unread)</small>}
@@ -235,7 +236,7 @@ function Discussions({ workspaceId, accessToken }: Props) {
           )}
           {noticeAction.error && <ErrorNotice error={noticeAction.error} />}
         </section>
-        <section className="discussion-card">
+        <section className="discussion-card activity-card">
           <h2>Recent activity</h2>
           {events.error && <ErrorNotice error={events.error} />}
           <ul>
@@ -288,10 +289,12 @@ function Thread({
   if (live.status === 'Session expired or access revoked')
     return <p role="status">Session expired or access revoked</p>;
   return (
-    <>
-      <h2># {channel.name}{channel.private ? " · private" : ""}</h2>
+    <section className="channel-thread" aria-label={channel.name + " conversation"}>
+      <header className="channel-thread-header">
+      <h2 className="channel-thread-title"># {channel.name}{channel.private ? " · private" : ""}</h2>
       {channel.private && <ChannelMembers {...{workspaceId, accessToken, channel, members, write}} />}
-      <small role="status">
+      </header>
+      <small className="channel-connection-status" role="status">
         {live.status}
         {live.online.length > 0 && " · Online: " + live.online.join(", ")}
       </small>
@@ -308,13 +311,13 @@ function Thread({
           Load older messages
         </button>
       )}
-      <ol className="message-list">
+      <ol className="message-list" aria-label="Messages">
         {history.data?.pages
           .slice()
           .reverse()
           .flat()
           .map((m) => (
-            <li key={m.id}>
+        <li className="message-entry" key={m.id}>
               <strong>{m.author}</strong>{" "}
               <small>
                 <time dateTime={m.created_at}>
@@ -373,6 +376,7 @@ function Thread({
         {live.typing.length > 0 && live.typing.join(", ") + " typing…"}
       </small>
       <Form
+        className="message-composer"
         submit="Send message"
         onSave={async (data) => {
           const member = field(data, "mention");
@@ -407,7 +411,7 @@ function Thread({
           </select>
         </label>
       </Form>
-    </>
+    </section>
   );
 }
 

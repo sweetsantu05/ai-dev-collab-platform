@@ -1,6 +1,7 @@
 import {test,expect,type WebSocketRoute} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
 import {syntheticMailToken} from './mail';
+import AxeBuilder from '@axe-core/playwright';
 
 test('two authorized browsers exchange persistent messages and notification state',async({browser,baseURL})=>{
  const mail=process.env.TEST_MAIL_CAPTURE_DIR;
@@ -37,6 +38,19 @@ test('two authorized browsers exchange persistent messages and notification stat
   await first.locator('select[name=mention]').selectOption(b.user.id);
   await first.getByRole('button',{name:'Send message'}).click();
   await expect(second.getByText('Ready for review',{exact:true})).toBeVisible();
+  expect((await new AxeBuilder({page:second}).include('.discussions').analyze()).violations).toEqual([]);
+  await second.screenshot({path:'/tmp/devcollab-collaboration-light.png'});
+  await second.getByRole('button',{name:'Switch to dark theme',exact:true}).click();
+  await second.setViewportSize({width:390,height:844});
+  expect(await second.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect((await new AxeBuilder({page:second}).include('.discussions').analyze()).violations).toEqual([]);
+  await second.locator('.message-composer').evaluate(item=>item.scrollIntoView({block:'center'}));
+  const composerBounds=await second.locator('.message-composer').boundingBox();
+  const dockBounds=await second.locator('.mobile-dock').boundingBox();
+  expect(composerBounds&&dockBounds&&composerBounds.y+composerBounds.height<dockBounds.y).toBeTruthy();
+  await second.screenshot({path:'/tmp/devcollab-collaboration-dark-mobile.png'});
+  await second.setViewportSize({width:1280,height:900});
+  await second.getByRole('button',{name:'Switch to light theme',exact:true}).click();
   await expect(second.getByRole('heading',{name:/Notifications/})).toContainText('1 unread');
   await second.getByRole('button',{name:'Mark all read'}).click();
   await expect(second.getByRole('heading',{name:/Notifications/})).toContainText('0 unread');

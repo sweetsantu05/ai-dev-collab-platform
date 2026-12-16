@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { request, json } from "./api";
 import { useSearchParams } from "react-router-dom";
@@ -245,19 +245,13 @@ export function GitHubPanel({
               ))}
             </select>
           </label>
-          <button
-            disabled={change.isPending || repo.branches.length === 0}
-            onClick={() =>
-              change.mutate({
-                path: "/" + repo.id + "/index",
-                options: json("POST", {
-                  branch: branches[repo.id] ?? repo.branch,
-                }),
-              })
-            }
-          >
-            Index source snapshot
-          </button>
+          <RepositoryIndexControls
+            workspaceId={workspaceId}
+            accessToken={accessToken}
+            repo={repo}
+            branch={branches[repo.id] ?? repo.branch}
+            unavailable={change.isPending || repo.branches.length === 0}
+          />
           {repo.indexed_commit && (
             <p>
               Keyword index · {repo.indexed_chunks} chunks ·{" "}
@@ -437,6 +431,92 @@ export function GitHubPanel({
       )}
       </section>
       </div>
+    </section>
+  );
+}
+
+
+interface IndexJob {
+  id: string;
+  branch: string;
+  status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  attempt: number;
+  files_processed: number;
+  files_total: number | null;
+  error: string | null;
+  can_manage: boolean;
+}
+
+function RepositoryIndexControls({
+  workspaceId, accessToken, repo, branch, unavailable,
+}: {
+  workspaceId: string;
+  accessToken: string;
+  repo: Repo;
+  branch: string;
+  unavailable: boolean;
+}) {
+  const cache = useQueryClient();
+  const key = ["github", workspaceId, accessToken, "index-job", repo.id];
+  const path = "/workspaces/" + workspaceId + "/github/" + repo.id + "/index-jobs";
+  const identity = useRef<{ branch: string; key: string } | null>(null);
+  const latest = useQuery({
+    queryKey: key,
+    queryFn: ({ signal }) => request<IndexJob | null>(path + "/latest", { signal }, accessToken),
+    refetchInterval: query => {
+      const status = query.state.data?.status;
+      return status === "queued" || status === "running" ? 1000 : 30000;
+    },
+  });
+  const submit = useMutation({
+    mutationFn: (target: string) => {
+      if (identity.current?.branch !== target) {
+        identity.current = { branch: target, key: crypto.randomUUID() };
+      }
+      return request<IndexJob>(path, json("POST", {
+        branch: target, request_key: identity.current.key,
+      }), accessToken);
+    },
+    onSuccess: job => {
+      identity.current = null;
+      cache.setQueryData(key, job);
+      void cache.invalidateQueries({ queryKey: key });
+    },
+  });
+  const cancel = useMutation({
+    mutationFn: (id: string) => request<IndexJob>(path + "/" + id + "/cancel", json("POST"), accessToken),
+    onSuccess: job => cache.setQueryData(key, job),
+  });
+  const job = latest.data;
+  useEffect(() => {
+    if (job?.status === "succeeded") {
+      void cache.invalidateQueries({ queryKey: ["github", workspaceId, accessToken] });
+      void cache.invalidateQueries({ queryKey: [workspaceId, accessToken, "source-search"] });
+    }
+  }, [job?.id, job?.status, cache, workspaceId, accessToken]);
+  const active = job?.status === "queued" || job?.status === "running";
+  const error = submit.error ?? cancel.error ?? latest.error;
+  return (
+    <section className="repository-index-controls" aria-label={"Indexing " + repo.slug}>
+      <button disabled={unavailable || active || submit.isPending} onClick={() => submit.mutate(branch)}>
+        Index source snapshot
+      </button>
+      {job && <p role="status">
+        {job.status === "queued" ? "Queued for indexing" : job.status === "running" ? "Indexing" :
+          job.status === "succeeded" ? "Index published" : job.status === "failed" ? "Indexing failed" : "Indexing cancelled"}
+        {" · "}{job.branch}
+      </p>}
+      {job?.status === "running" && job.files_total !== null && (
+        <p>{job.files_processed} of {job.files_total} eligible files examined</p>
+      )}
+      {job?.error && <p>{job.error}</p>}
+      {error && <p role="alert">{error.message}</p>}
+      {job && active && job.can_manage && (
+        <button disabled={cancel.isPending} onClick={() => cancel.mutate(job.id)}>Cancel indexing</button>
+      )}
+      {job && (job.status === "failed" || job.status === "cancelled") && job.can_manage && (
+        <button disabled={submit.isPending || unavailable} onClick={() => submit.mutate(job.branch)}>Retry indexing</button>
+      )}
     </section>
   );
 }

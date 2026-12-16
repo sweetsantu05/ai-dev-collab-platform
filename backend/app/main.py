@@ -6,7 +6,16 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from . import assistant, auth, collab, github_routes, intel, tools, work
+from . import (
+    assistant,
+    auth,
+    collab,
+    github_routes,
+    intel,
+    repository_jobs,
+    tools,
+    work,
+)
 from .db import get_db, settings
 from .http_security import BodyLimitMiddleware, install_errors
 from .observability import install_observability
@@ -28,6 +37,7 @@ for api in (
     work.router,
     collab.router,
     github_routes.router,
+    repository_jobs.router,
     intel.router,
     tools.router,
 ):

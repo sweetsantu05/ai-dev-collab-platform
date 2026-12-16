@@ -8,6 +8,7 @@ import json
 import os
 import re
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 from urllib.parse import quote
@@ -79,7 +80,7 @@ class Connect(BaseModel):
         return value.lower()
 
 
-def github(slug: str, route: str, **params):
+def github(slug: str, route: str, *, use_configured_token: bool = True, **params):
     # The destination and route are generated here, and redirects are disabled.
     # Bound decoded bytes too, since upstream error pages can be unexpectedly large.
     headers = {"Accept": "application/vnd.github+json"}
@@ -89,7 +90,7 @@ def github(slug: str, route: str, **params):
         if entry.strip()
     }
     token = os.getenv("GITHUB_INTEGRATION_TOKEN")
-    if token and slug.lower() in allowed:
+    if use_configured_token and token and slug.lower() in allowed:
         headers["Authorization"] = "Bearer " + token
     try:
         with httpx.stream(
@@ -317,25 +318,42 @@ class IndexInput(BaseModel):
     )
 
 
-def source_snapshot(row: Connection, branch: str):
+def source_snapshot(
+    row: Connection,
+    branch: str,
+    progress: Callable[[int, int], None] | None = None,
+):
+    require_index_eligibility(row)
     if row.mode == "fixture":
         if branch not in {"main", "docs"}:
             raise HTTPException(404, "Fixture branch unavailable")
+        if progress:
+            progress(2, 2)
         return "a" * 40, {
             "routes.py": "def normalize(path):\n    return path.strip('/')\n",
             "README.md": "# Compass\nRoute normalization removes surrounding slashes.",
             ".env": "SYNTHETIC_EXCLUDED=fixture",
         }
     deadline = time.monotonic() + 30
+    configured = row.mode == "configured"
     try:
-        commit = github(row.slug, "/commits/" + quote(branch, safe=""))
+        commit = github(
+            row.slug,
+            "/commits/" + quote(branch, safe=""),
+            use_configured_token=configured,
+        )
         sha = commit["sha"]
         tree_sha = commit["commit"]["tree"]["sha"]
         if not re.fullmatch(r"[a-f0-9]{40,64}", sha) or not re.fullmatch(
             r"[a-f0-9]{40,64}", tree_sha
         ):
             raise ValueError("Invalid commit metadata")
-        tree = github(row.slug, "/git/trees/" + tree_sha, recursive=1)
+        tree = github(
+            row.slug,
+            "/git/trees/" + tree_sha,
+            use_configured_token=configured,
+            recursive=1,
+        )
         if tree.get("truncated") or len(tree["tree"]) > 2000:
             raise HTTPException(422, "Repository tree exceeds bounded indexing budget")
         entries = [
@@ -350,14 +368,20 @@ def source_snapshot(row: Connection, branch: str):
                 422, "Indexing supports at most 25 eligible files per snapshot"
             )
         files = {}
-        for entry in entries:
+        if progress:
+            progress(0, len(entries))
+        for index, entry in enumerate(entries, 1):
             if time.monotonic() > deadline:
                 raise HTTPException(
                     503, "Indexing time budget exceeded; previous snapshot preserved"
                 )
             if not re.fullmatch(r"[a-f0-9]{40,64}", entry["sha"]):
                 raise ValueError("Invalid blob metadata")
-            blob = github(row.slug, "/git/blobs/" + entry["sha"])
+            blob = github(
+                row.slug, "/git/blobs/" + entry["sha"], use_configured_token=configured
+            )
+            if progress:
+                progress(index, len(entries))
             if (
                 blob.get("encoding") != "base64"
                 or blob.get("size", 0) > 64000
@@ -377,6 +401,42 @@ def source_snapshot(row: Connection, branch: str):
         raise HTTPException(502, "Unexpected repository source metadata") from exc
 
 
+def require_index_eligibility(row: Connection) -> None:
+    if row.mode == "configured":
+        allowed = {
+            entry.strip().casefold()
+            for entry in os.getenv("GITHUB_ALLOWED_REPOSITORIES", "").split(",")
+        }
+        if not os.getenv("GITHUB_INTEGRATION_TOKEN") or row.slug not in allowed:
+            raise HTTPException(
+                403, "Repository is no longer authorized for configured indexing"
+            )
+
+
+def publish_index(
+    db: Session, row: Connection, branch: str, commit: str, files: dict[str, str]
+) -> None:
+    if (
+        row.snapshot.get("indexed_format") == 1
+        and row.snapshot.get("indexed_commit") == commit
+        and row.snapshot.get("indexed_branch") == branch
+    ):
+        return
+    count = index_snapshot(db, row.workspace_id, row.id, branch, commit, files)
+    row.snapshot = {
+        **{
+            key: value
+            for key, value in row.snapshot.items()
+            if not key.startswith("embedded_")
+        },
+        "indexed_commit": commit,
+        "indexed_branch": branch,
+        "indexed_chunks": count,
+        "indexed_mode": "keyword",
+        "indexed_format": 1,
+    }
+
+
 @router.post("/{cid}/index")
 def index_repository(
     workspace_id: str,
@@ -387,22 +447,19 @@ def index_repository(
 ):
     require_member(workspace_id, db, user, write=True)
     row = connection(db, workspace_id, cid, lock=True)
+    from .repository_jobs import ACTIVE, IndexJob
+
+    if db.scalar(
+        select(IndexJob.id).where(
+            IndexJob.repository_id == cid, IndexJob.status.in_(ACTIVE)
+        )
+    ):
+        raise HTTPException(409, "A repository indexing job is already active")
     commit, files = source_snapshot(row, body.branch)
     try:
-        count = index_snapshot(db, workspace_id, row.id, body.branch, commit, files)
+        publish_index(db, row, body.branch, commit, files)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-    row.snapshot = {
-        **{
-            key: value
-            for key, value in row.snapshot.items()
-            if not key.startswith("embedded_")
-        },
-        "indexed_commit": commit,
-        "indexed_branch": body.branch,
-        "indexed_chunks": count,
-        "indexed_mode": "keyword",
-    }
     db.commit()
     return present(row)
 

@@ -43,3 +43,6 @@
   .repository-search-pane > form { display: grid; }
   .repository-search-pane > form button { justify-self: start; }
 }
+
+.repository-index-controls { display: grid; gap: 6px; justify-items: start; }
+.repository-index-controls p { margin: 0; }

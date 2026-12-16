@@ -70,7 +70,7 @@ Evidence: backend pytest (91 after channel read-cursor acceptance), ten Vitest c
 |13 / 19|Issue↔commit/PR links and complete API pagination/backoff/sync summaries|PARTIALLY_VERIFIED|Bounded listings/timeouts and snapshot sync; linking and complete pagination/backoff incomplete|
 |14 / 23|Immutable approved branch/commit acquisition, exclusions/size/secret checks/chunks|VERIFIED|github_routes/retrieval tests and indexed fixture browser flow|
 |14 / 23|Atomic replacement/disconnect stale source/vector cleanup|VERIFIED|API/browser/actual vector cleanup tests|
-|14 / 23,34|Durable indexing progress/cancel/retry and large incremental reindexing|NOT_IMPLEMENTED|Bounded synchronous whole-snapshot replacement only|
+|14 / 23,34|Durable indexing progress/cancel/retry and large incremental reindexing|PARTIALLY_VERIFIED|Durable background jobs, progress, cancel/retry and PostgreSQL/RabbitMQ worker crash recovery verified on fixtures. Unchanged snapshots preserve the current index. Changed snapshots still use bounded atomic whole replacement.|
 |15 / 23|pgvector scope/model/dimension/finiteness and source-grounded vector retrieval|VERIFIED|Actual pgvector smoke/browser and mocked validation; scope is infrastructure behavior|
 |15 / 23|Semantic quality/live embeddings/large-scale vector index benchmark|BLOCKED|No paid calls; deterministic hash vectors explicitly do not prove relevance|
 |15 / 23|Keyword fallback/citations/uncertainty/context bounds|VERIFIED|retrieval.py/knowledge/vector fixtures; bounded candidate recall limitation documented|

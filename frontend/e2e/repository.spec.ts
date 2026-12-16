@@ -10,6 +10,7 @@ test('synthetic repository indexing produces cited sources and disconnect clears
  await page.goto('/repositories');
  await page.getByRole('button',{name:'Connect repository'}).click();
  await page.getByRole('button',{name:'Index source snapshot'}).click();
+ await expect(page.getByRole('status').filter({hasText:'Index published'})).toBeVisible();
  await expect(page.getByText(/Keyword index · 2 chunks/)).toBeVisible();
  await page.getByLabel('Search indexed source').fill('normalization');
  await page.getByRole('button',{name:'Search sources'}).click();

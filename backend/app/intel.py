@@ -42,8 +42,13 @@ celery_app.conf.update(
     broker_connection_timeout=4,
     task_publish_retry=False,
     worker_prefetch_multiplier=1,
+    imports=("app.repository_jobs",),
     beat_schedule={
-        "recover-reviews": {"task": "devcollab.reconcile_reviews", "schedule": 60.0}
+        "recover-reviews": {"task": "devcollab.reconcile_reviews", "schedule": 60.0},
+        "recover-indexing": {
+            "task": "devcollab.reconcile_index_jobs",
+            "schedule": 30.0,
+        },
     },
 )
 

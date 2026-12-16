@@ -70,3 +70,10 @@ Lighthouse13.8.0 mobile simulation, localhost/shared Cloud, one sample before/af
 - Reviewed synthetic-data captures: `assets/liquid/projects/kanban-light-1440.png`, `kanban-dark-1440.png`, `issue-drawer-light-1440.png`, `issue-drawer-dark-1440.png`, and `sprint-card-light-1440.png`. The kanban filters reflow cleanly and both themes retain readable solid work surfaces. 390px workspace and sprint views have no page-level horizontal overflow.
 - Verified full backend suite (92), Ruff, mypy (22 modules), frontend unit suite (5 files/10 tests), production build, and Docker browser workspace + sprint flows (2). The sprint flow covers date validation, backlog-to-sprint assignment, progress/estimate totals and incomplete-work completion; the workspace flow covers filter counts, drag persistence, keyboard reorder and issue drawer focus return. Collaboration reconnection/access E2E remains green from the prior checkpoint. No main changes.
 - Remaining work: richer issue history/editing edge cases, sprint lifecycle settings and all-theme/all-viewport acceptance. Overall redesign remains incomplete.
+
+### Issue details: Markdown and dependency links (2026-12-16)
+
+- Added safe Markdown descriptions with a Write/Preview toggle and readable dependency rows that open linked issues. Creation/removal uses the existing project API; server role, project, duplicate and cycle checks are preserved.
+- Forms now reset transient errors when the drawer changes issues, and focus returns to the original issue button even after save-driven board refresh replaces that DOM node.
+- Inspected `docs/assets/liquid/projects/issue-dependencies-dark-1440.png` and `docs/assets/liquid/projects/issue-dependencies-dark-mobile-390.png`. Docker Chromium confirms Markdown persistence/sanitization, dependency add/remove, rejected cycle, cleared stale error, Escape and focus return. Axe and page overflow checks pass with the drawer open at desktop and390px. Frontend unit suite and build pass.
+- The full Liquid Glass brief remains incomplete. Continue with issue management/filter corner cases, sprint lifecycle and broader theme/viewport/accessibility review.

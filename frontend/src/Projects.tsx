@@ -11,6 +11,8 @@ import {
 import { Heading, Form, field, Loading, ErrorNotice } from "./ui";
 import { request, json } from "./api";
 import { useQueryClient } from "@tanstack/react-query";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { ProjectSettings, type Project } from "./ProjectSettings";
 import "./styles/projects-premium.css";
 export type Issue = {
@@ -526,6 +528,7 @@ function Board({
                         <div className="ticket-meta"><small>{i.identifier}</small><span className={`issue-type type-${i.type}`}>{readable(i.type)}</span></div>
                         <button
                           className="ticket-title"
+                          data-issue-id={i.id}
                           onClick={() => open(i.id)}
                         >
                           {i.title}
@@ -595,6 +598,7 @@ function Board({
                   <button
                     key={i.id}
                     className="row stretch"
+                    data-issue-id={i.id}
                     onClick={() => open(i.id)}
                   >
                     <small>{i.identifier}</small>
@@ -616,6 +620,7 @@ function Board({
           members={members.data ?? []}
           sprints={sprints.data ?? []}
           archived={archived}
+          onOpenIssue={open}
           close={() => setParams((current) => {
             const next = new URLSearchParams(current);
             next.delete("issue");
@@ -667,7 +672,7 @@ function ProjectOverview({
       </div>
       <section className="project-surface project-deadlines">
         <header><div><span className="eyebrow">UP NEXT</span><h2>Upcoming work</h2></div><Link className="subtle" to={path + "?tab=Issues"}>View all issues</Link></header>
-        {value.upcoming_deadlines.length ? <div className="project-issue-list">{value.upcoming_deadlines.map((issue) => <button className="project-issue-row" key={issue.id} onClick={() => onOpenIssue(issue.id)}><small>{issue.identifier}</small><b>{issue.title}</b><span className="pill">Due {issue.due_date}</span></button>)}</div> : <p className="project-empty">No upcoming due dates.</p>}
+        {value.upcoming_deadlines.length ? <div className="project-issue-list">{value.upcoming_deadlines.map((issue) => <button className="project-issue-row" key={issue.id} data-issue-id={issue.id} onClick={() => onOpenIssue(issue.id)}><small>{issue.identifier}</small><b>{issue.title}</b><span className="pill">Due {issue.due_date}</span></button>)}</div> : <p className="project-empty">No upcoming due dates.</p>}
       </section>
     </section>
   );
@@ -680,6 +685,7 @@ function IssueDetail({
   members,
   sprints,
   archived,
+  onOpenIssue,
   close,
 }: Context & {
   path: string;
@@ -687,6 +693,7 @@ function IssueDetail({
   members: Member[];
   sprints: Sprint[];
   archived: boolean;
+  onOpenIssue: (id: string) => void;
   close: () => void;
 }) {
   const url = path + "/issues/" + id,
@@ -699,9 +706,13 @@ function IssueDetail({
       path + "/activity?issue_id=" + encodeURIComponent(id) + "&limit=30",
       session,
     ),
+    dependencies = useRead<string[]>(url + "/dependencies", session),
+    projectIssues = useRead<Issue[]>(path + "/issues?limit=100&sort=updated", session),
     write = useWrite(session);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const [descriptionText, setDescriptionText] = useState(q.data?.description ?? "");
+  const [descriptionPreview, setDescriptionPreview] = useState(false);
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) {
@@ -709,10 +720,21 @@ function IssueDetail({
       dialog.showModal();
     }
   }, [id]);
+  useEffect(() => {
+    if (q.data) setDescriptionText(q.data.description);
+  }, [q.data?.id, q.data?.version]);
   const dismiss = () => dialogRef.current?.close();
   const onDialogClose = () => {
     close();
-    window.requestAnimationFrame(() => openerRef.current?.focus());
+    window.requestAnimationFrame(() => {
+      const opener = openerRef.current;
+      if (opener?.isConnected) opener.focus();
+      else if (opener?.dataset.issueId) {
+        Array.from(document.querySelectorAll<HTMLElement>("[data-issue-id]")).find(
+          (element) => element.dataset.issueId === opener.dataset.issueId,
+        )?.focus();
+      }
+    });
   };
   const i = q.data!;
   return (
@@ -726,12 +748,10 @@ function IssueDetail({
         <small className="eyebrow">{i.identifier}</small>
         <h2>{i.title}</h2>
         {workspace.role === "viewer" || archived ? (
-          <p>
-            {i.description} · {readable(i.status)}
-          </p>
+          <><IssueMarkdown body={i.description} /><p className="issue-readonly-status">{readable(i.status)}</p></>
         ) : (
           <Form
-            key={i.version}
+            key={i.id + ":" + i.version}
             submit="Save issue"
             reset={false}
             onSave={(d) =>
@@ -762,10 +782,10 @@ function IssueDetail({
                 maxLength={200}
               />
             </label>
-            <label>
-              Description
-              <textarea name="description" defaultValue={i.description} />
-            </label>
+            <div className="issue-description-editor">
+              <div className="issue-description-heading"><span>Description</span><div className="view-toggle" aria-label="Description mode"><button type="button" aria-pressed={!descriptionPreview} onClick={() => setDescriptionPreview(false)}>Write</button><button type="button" aria-pressed={descriptionPreview} onClick={() => setDescriptionPreview(true)}>Preview</button></div></div>
+              {descriptionPreview ? <><input type="hidden" name="description" value={descriptionText} /><div className="issue-markdown-preview" aria-label="Description preview"><IssueMarkdown body={descriptionText} /></div></> : <textarea aria-label="Description" name="description" value={descriptionText} onChange={(e) => setDescriptionText(e.target.value)} />}
+            </div>
             <div className="columns">
               <label>
                 Status
@@ -847,6 +867,7 @@ function IssueDetail({
         )}
         {workspace.role !== "viewer" && !archived && (
           <Form
+            key={i.id}
             submit="Archive issue"
             onSave={async () => {
               if (window.confirm("Archive " + i.identifier + "?")) {
@@ -880,6 +901,7 @@ function IssueDetail({
         )}
         {workspace.role !== "viewer" && !archived && (
           <Form
+            key={i.id}
             submit="Add comment"
             onSave={(d) =>
               write(url + "/comments", "POST", { body: field(d, "body") })
@@ -892,6 +914,14 @@ function IssueDetail({
           </Form>
         )}
       </div>
+      <section className="panel issue-dependencies">
+        <h2>Dependencies</h2>
+        {dependencies.isPending ? <Loading /> : dependencies.error ? <ErrorNotice error={dependencies.error} retry={dependencies.refetch} /> : dependencies.data.length ? <ul>{dependencies.data.map((dependencyId) => {
+          const dependency = projectIssues.data?.find((candidate) => candidate.id === dependencyId);
+          return <li key={dependencyId}>{dependency ? <button className="dependency-link" data-issue-id={dependency.id} onClick={() => onOpenIssue(dependency.id)}><small>{dependency.identifier}</small><span>{dependency.title}</span><span className="pill">{readable(dependency.status)}</span></button> : <span className="dependency-missing">Unavailable issue · {dependencyId}</span>}{workspace.role !== "viewer" && !archived && <Form key={i.id + dependencyId} submit="Remove dependency" onSave={() => write(url + "/dependencies/" + dependencyId, "DELETE")}><></></Form>}</li>;
+        })}</ul> : <p className="project-empty">No dependencies linked.</p>}
+        {workspace.role !== "viewer" && !archived && <Form key={i.id} submit="Add dependency" onSave={(d) => write(url + "/dependencies", "POST", { depends_on_id: field(d, "depends_on") })}><label>Issue this depends on<select name="depends_on" required defaultValue=""><option value="" disabled>Select an issue</option>{(projectIssues.data ?? []).filter((candidate) => candidate.id !== i.id && !dependencies.data?.includes(candidate.id)).map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.identifier} · {candidate.title}</option>)}</select></label>{!(projectIssues.data ?? []).some((candidate) => candidate.id !== i.id && !dependencies.data?.includes(candidate.id)) && <small>No other active issues are available to link.</small>}</Form>}
+      </section>
       <section className="panel issue-history">
         <h2>Activity</h2>
         {activity.isPending ? <Loading /> : activity.error ? <ErrorNotice error={activity.error} retry={activity.refetch} /> : activity.data.length ? <ol>{activity.data.map((event) => <li key={event.id}><p>{event.summary}</p><small>{new Date(event.created_at).toLocaleString()}</small></li>)}</ol> : <p>No activity yet.</p>}
@@ -899,6 +929,9 @@ function IssueDetail({
       </>}
     </dialog>
   );
+}
+function IssueMarkdown({ body }: { body: string }) {
+  return <div className="markdown"><Markdown remarkPlugins={[remarkGfm]} skipHtml disallowedElements={["img"]} components={{ a: (props) => <a {...props} target="_blank" rel="noreferrer noopener" /> }}>{body || "No description provided."}</Markdown></div>;
 }
 function Sprints({
   workspace,
@@ -992,7 +1025,7 @@ function SprintCard({
         <h4>Planned issues</h4>
         {error != null && <ErrorNotice error={error} />}
         {issues.isPending ? <Loading /> : issues.error ? <ErrorNotice error={issues.error} retry={issues.refetch} /> : issues.data.length ? <ul className="sprint-issue-list">{issues.data.map((issue) => <li key={issue.id}>
-          <button className="sprint-issue-open" onClick={() => onOpenIssue(issue.id)}><small>{issue.identifier}</small><span>{issue.title}</span><span className="pill">{readable(issue.status)}</span></button>
+          <button className="sprint-issue-open" data-issue-id={issue.id} onClick={() => onOpenIssue(issue.id)}><small>{issue.identifier}</small><span>{issue.title}</span><span className="pill">{readable(issue.status)}</span></button>
           <select aria-label={`Move ${issue.identifier} to sprint`} value={issue.sprint_id ?? ""} disabled={!editable || sprint.status === "completed"} onChange={(e) => void changeSprint(issue, e.target.value)}><option value="">No sprint</option>{sprints.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select>
         </li>)}</ul> : <p className="project-empty">No issues assigned to this sprint yet.</p>}
       </section>
@@ -1016,7 +1049,7 @@ function BacklogPlanner({
   return <section className="project-surface backlog-planner"><header><div><span className="eyebrow">SPRINT PLANNING</span><h2>Backlog</h2></div><span className="project-status">{backlog.data?.length ?? 0} shown</span></header>
     {error != null && <ErrorNotice error={error} />}
     {backlog.isPending ? <Loading /> : backlog.error ? <ErrorNotice error={backlog.error} retry={backlog.refetch} /> : backlog.data.length ? <ul className="backlog-plan-list">{backlog.data.slice(0, 50).map((issue) => <li key={issue.id}>
-      <button className="sprint-issue-open" onClick={() => onOpenIssue(issue.id)}><small>{issue.identifier}</small><span>{issue.title}</span><span className="pill">{issue.priority}</span></button>
+      <button className="sprint-issue-open" data-issue-id={issue.id} onClick={() => onOpenIssue(issue.id)}><small>{issue.identifier}</small><span>{issue.title}</span><span className="pill">{issue.priority}</span></button>
       <select aria-label={`Assign ${issue.identifier} to sprint`} value={issue.sprint_id ?? ""} disabled={!editable || !sprints.some((sprint) => sprint.status !== "completed")} onChange={(e) => void assign(issue, e.target.value)}><option value="">No sprint</option>{sprints.filter((sprint) => sprint.status !== "completed").map((sprint) => <option key={sprint.id} value={sprint.id}>{sprint.name}</option>)}</select>
     </li>)}</ul> : <p className="project-empty">Backlog is clear. New backlog issues appear here for planning.</p>}
   </section>;

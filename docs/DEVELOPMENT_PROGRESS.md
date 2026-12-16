@@ -225,3 +225,11 @@ Navigation regression correction: the combined native suite initially had 6 pass
 - Reviewed and retained synthetic fixtures in `docs/assets/liquid/projects/`: overview, issue drawer, Kanban light/dark and sprint-card captures. Workspace and sprint routes pass mobile390px overflow checks.
 - Validation: backend92 tests; Ruff and mypy22 modules; frontend unit5 files/10 tests; production build; Docker Chromium workspace and sprint workflows pass (2), covering filter totals, drag order persistence, issue drawer keyboard focus, sprint date edge, backlog assignment/progress/complete behavior. The collaboration timeout fix from the previous checkpoint is separately green (55.9s focused run); retries remain zero.
 - Next continue issue management edge cases and further sprint/board polish. Overall redesign remains incomplete; main untouched.
+
+### Issue detail authoring and dependency links (2026-12-16)
+
+- Added safe Markdown rendering for issue descriptions and a Write/Preview authoring mode that preserves text while switching. Raw HTML and images do not render; external Markdown links use `noopener`/`noreferrer`.
+- Added real project-scoped issue dependency navigation, add and remove controls on top of existing endpoints. Existing server checks still enforce project membership, duplicate prevention, cycle rejection and write permissions. Candidate reads use the endpoint's 100-item maximum.
+- Improved focus restoration after a save replaces the original board card. Issue-local forms are keyed to clear stale errors/success states when switching between issues in the drawer.
+- The Docker Chromium workflow saves Markdown, checks safe preview, creates/removes a dependency, verifies cycle rejection and stale error cleanup, and retains keyboard Escape/focus restoration plus axe checks. Axe and no-overflow checks also pass with the drawer open at 390px. Frontend 5-file/10-test suite and production build pass. Reviewed screenshots: `docs/assets/liquid/projects/issue-dependencies-dark-1440.png` and `issue-dependencies-dark-mobile-390.png`.
+- Remaining work includes deeper issue/filter edge cases, sprint lifecycle details and broad route/theme/viewport acceptance. The redesign is unfinished; `main` remains unchanged.

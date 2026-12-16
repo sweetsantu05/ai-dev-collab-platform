@@ -241,4 +241,22 @@ test("guided setup creates a real workspace and project work persists", async ({
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("button", { name: "Switch to light theme", exact: true }).click();
+  await page.goto("/workspaces");
+  const workspaceDetails = page.getByRole("region", { name: "Current workspace details" });
+  await expect(workspaceDetails.getByRole("heading", { name: "Browser lab", exact: true })).toBeVisible();
+  expect((await new AxeBuilder({ page }).include(".workspace-management").analyze()).violations).toEqual([]);
+  await page.screenshot({ path: "/tmp/devcollab-workspace-settings-light-1440.png", fullPage: true });
+  await workspaceDetails.getByLabel("Workspace name", { exact: true }).fill("Browser lab updated");
+  await workspaceDetails.getByRole("button", { name: "Save workspace name", exact: true }).click();
+  await expect(workspaceDetails.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  await expect(workspaceDetails.getByRole("heading", { name: "Browser lab updated", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Appearance settings", exact: true }).click();
+  await page.getByRole("button", { name: "Dark", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect((await new AxeBuilder({ page }).include(".workspace-management").analyze()).violations).toEqual([]);
+  await page.screenshot({ path: "/tmp/devcollab-workspace-settings-dark-mobile-390.png", fullPage: true });
 });

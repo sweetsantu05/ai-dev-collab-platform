@@ -237,6 +237,7 @@ function Shell({
                   <Onboarding
                     session={session}
                     workspaces={q.data ?? []}
+                    activeWorkspace={workspace ?? null}
                     onSwitch={switchWorkspace}
                   />
                 }

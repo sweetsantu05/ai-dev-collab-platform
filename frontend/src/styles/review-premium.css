@@ -148,6 +148,19 @@
   font: 10px var(--mono);
 }
 .review-history-item .review-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: auto;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
   white-space: nowrap;
 }
 .review-selected {

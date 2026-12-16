@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { syntheticMailToken } from "./mail";
+import AxeBuilder from "@axe-core/playwright";
 
 test("profile edit, password change, session revoke and recovery navigation", async ({
   page,
@@ -18,6 +19,14 @@ test("profile edit, password change, session revoke and recovery navigation", as
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
   await page.getByRole("link", { name: "Profile", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "My profile", exact: true })).toBeVisible();
+  expect((await new AxeBuilder({ page }).include(".account-settings").analyze()).violations).toEqual([]);
+  await page.screenshot({ path: "/tmp/devcollab-account-settings-light-1440.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect((await new AxeBuilder({ page }).include(".account-settings").analyze()).violations).toEqual([]);
+  await page.screenshot({ path: "/tmp/devcollab-account-settings-light-mobile-390.png", fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByLabel("Name", { exact: true }).fill("Updated engineer");
   await page.getByRole("button", { name: "Save profile" }).click();
   await expect(

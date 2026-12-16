@@ -287,3 +287,9 @@ Navigation regression correction: the combined native suite initially had 6 pass
 - Fixed axe findings in the new populated center (status marker semantics and light-mode event label contrast) and command palette category text contrast. No accessibility assertion was weakened.
 - Validation: backend Ruff plus collaboration/private-channel tests (14 passed); frontend unit suite (5 files/11 tests) and build; Docker Chromium command/search settings flow and two-browser collaboration/private access flow (2 passed). Axe passes for notification center desktop, populated light theme and mobile dark theme; no page horizontal overflow at390px. Screenshots are under `docs/assets/liquid/notifications/`.
 - Next: broad route-level viewport/theme/accessibility/performance acceptance and continue remaining feature backlog. Preserve `main`.
+
+### Account and workspace settings (2026-12-16)
+
+- Polished profile/security settings while retaining current account APIs and flows. Added active workspace name and role, with owner/admin rename gated in the UI and sent through the existing authorized workspace endpoint. Workspace creation and invitation flows remain intact.
+- Focused Docker Chromium account and workspace journeys pass; workspace journey includes onboarding, project, issue/review, accessibility, and mobile overflow coverage. Frontend tests/build pass. Fixed the review status badge contrast discovered by axe without changing assertions.
+- Captures: `assets/liquid/settings/`. Remaining visual transformation and full acceptance are still in progress.

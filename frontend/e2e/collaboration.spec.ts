@@ -6,6 +6,10 @@ test('two authorized browsers exchange persistent messages and notification stat
  const mail=process.env.TEST_MAIL_CAPTURE_DIR;
  const dockerMail=process.env.TEST_MAIL_CAPTURE_DOCKER==='1';
  test.skip(!mail&&!dockerMail,'Requires isolated development mail capture');
+ // This two browser, socket reconnect and access revocation workflow takes
+ // about 43 seconds locally. Keep the assertions and retries unchanged while
+ // leaving headroom for loaded CI workers and service startup variance.
+ test.setTimeout(90_000);
  const owner=await browser.newContext({baseURL});
  const recipient=await browser.newContext({baseURL});
  try {
@@ -87,7 +91,7 @@ test('two authorized browsers exchange persistent messages and notification stat
   expect((await (await recipient.request.get(root+'/search?q=Private%20browser',{headers:bh})).json()).messages).toEqual([]);
   // Reconnect to a public channel, then revoke the whole session.
   await second.reload();
-  await expect(second.getByRole('status').filter({hasText:'Connected'})).toBeVisible();
+  await expect(second.getByRole('status').filter({hasText:'Connected'})).toBeVisible({timeout:15_000});
   // Session revocation must terminate an already-authorized socket too.
   expect((await recipient.request.post('/api/v1/auth/logout',{headers:{'X-Requested-With':'DevCollab'}})).status()).toBe(204);
   // A concurrently refreshed authenticated header may terminate the whole
@@ -95,6 +99,6 @@ test('two authorized browsers exchange persistent messages and notification stat
   expect((await recipient.request.get(root+'/channels',{headers:bh})).status()).toBe(401);
   await expect(second.getByRole('status').filter({hasText:/Session expired or access revoked|Your session ended/})).toBeVisible();
  } finally {
-  await owner.close();await recipient.close();
+  await Promise.allSettled([owner.close(),recipient.close()]);
  }
 });

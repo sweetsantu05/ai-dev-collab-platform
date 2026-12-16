@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowUpRight, FolderGit2, Plus, Search } from "lucide-react";
 import {
@@ -12,6 +12,7 @@ import { Heading, Form, field, Loading, ErrorNotice } from "./ui";
 import { request, json } from "./api";
 import { useQueryClient } from "@tanstack/react-query";
 import { ProjectSettings, type Project } from "./ProjectSettings";
+import "./styles/projects-premium.css";
 export type Issue = {
   id: string;
   identifier: string;
@@ -62,7 +63,9 @@ export function Projects({ workspace, session }: Context) {
     q = useRead<Project[]>(path, session),
     write = useWrite(session);
   const [adding, setAdding] = useState(false),
-    [search, setSearch] = useState("");
+    [search, setSearch] = useState(""),
+    [statusFilter, setStatusFilter] = useState("all"),
+    [layout, setLayout] = useState<"grid" | "list">("grid");
   return (
     <>
       <Heading section={workspace.name} title="Projects">
@@ -118,15 +121,23 @@ export function Projects({ workspace, session }: Context) {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
+        <select aria-label="Filter project status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <option value="all">All statuses</option>
+          {(["active", "planned", "on_hold", "completed", "archived"] as const).map((status) => <option key={status} value={status}>{readable(status)}</option>)}
+        </select>
+        <div className="view-toggle" aria-label="Project layout">
+          <button aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}>Grid</button>
+          <button aria-pressed={layout === "list"} onClick={() => setLayout("list")}>List</button>
+        </div>
       </div>
       {q.isPending ? (
         <Loading />
       ) : q.error ? (
         <ErrorNotice error={q.error} retry={q.refetch} />
       ) : (
-        <div className="project-grid">
+        <div className={layout === "grid" ? "project-grid" : "project-list"}>
           {q.data
-            .filter((p) => p.name.toLowerCase().includes(search.toLowerCase()))
+            .filter((p) => `${p.name} ${p.key} ${p.description}`.toLowerCase().includes(search.toLowerCase()) && (statusFilter === "all" || p.status === statusFilter))
             .map((p) => (
               <Link
                 key={p.id}
@@ -138,14 +149,12 @@ export function Projects({ workspace, session }: Context) {
                 <h2>{p.name}</h2>
                 <p>{p.description}</p>
                 <footer>
-                  {p.status}
+                  <span className={`project-status status-${p.status}`}>{readable(p.status)}</span>
                   <ArrowUpRight size={16} />
                 </footer>
               </Link>
             ))}
-          {!q.data.some((p) =>
-            p.name.toLowerCase().includes(search.toLowerCase()),
-          ) && <p>{search ? "No matching projects." : "No projects yet."}</p>}
+          {!q.data.some((p) => `${p.name} ${p.key} ${p.description}`.toLowerCase().includes(search.toLowerCase()) && (statusFilter === "all" || p.status === statusFilter)) && <p>{search || statusFilter !== "all" ? "No matching projects." : "No projects yet."}</p>}
         </div>
       )}
     </>
@@ -162,7 +171,10 @@ export function ProjectPage(ctx: Context) {
       <Link className="backlink" to="/projects">
         ← Projects
       </Link>
-      <Heading section={q.data.key} title={q.data.name} />
+      <Heading section={q.data.key} title={q.data.name}>
+        <span className={`project-status status-${q.data.status}`}>{readable(q.data.status)}</span>
+      </Heading>
+      {q.data.description && <p className="project-intro">{q.data.description}</p>}
       <ProjectSettings {...ctx} path={path} project={q.data} />
       <Board
         key={path}
@@ -183,11 +195,14 @@ function Board({
     members = useRead<Member[]>(base(workspace) + "/members", session),
     write = useWrite(session);
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") ?? "Board",
+  const tab = params.get("tab") ?? "Overview",
     selected = params.get("issue");
   const [adding, setAdding] = useState(false),
     [search, setSearch] = useState(""),
     [priority, setPriority] = useState(""),
+    [statusFilter, setStatusFilter] = useState(""),
+    [sprintFilter, setSprintFilter] = useState(""),
+    [sort, setSort] = useState("position"),
     [mine, setMine] = useState(false),
     [kind, setKind] = useState(""),
     [label, setLabel] = useState(""),
@@ -195,9 +210,11 @@ function Board({
     [moving, setMoving] = useState(false),
     [moveError, setMoveError] = useState<unknown>(null);
   const [pageState, setPageState] = useState({ signature: "", offset: 0 });
-  const filters = new URLSearchParams({ limit: "51", sort: "position" });
+  const filters = new URLSearchParams({ limit: "51", sort });
   if (search) filters.set("q", search);
   if (priority) filters.set("priority", priority);
+  if (statusFilter) filters.set("status", statusFilter);
+  if (sprintFilter) filters.set("sprint_id", sprintFilter);
   if (kind) filters.set("type", kind);
   if (label) filters.set("label", label);
   if (mine || assignee)
@@ -261,23 +278,17 @@ function Board({
   const list = (issues.data ?? [])
     .slice(0, 50)
     .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
-  if (selected)
-    return (
-      <IssueDetail
-        {...{ workspace, session, path }}
-        id={selected}
-        members={members.data ?? []}
-        sprints={sprints.data ?? []}
-        archived={archived}
-        close={() => setParams({ tab })}
-      />
-    );
-  const open = (id: string) => setParams({ tab, issue: id });
+  const open = (id: string) => setParams((current) => {
+    const next = new URLSearchParams(current);
+    next.set("tab", tab);
+    next.set("issue", id);
+    return next;
+  });
   return (
     <>
       <div className="toolbar">
         <nav className="tabs" aria-label="Project views">
-          {["Board", "Issues", "Backlog", "Sprints"].map((t) => (
+          {["Overview", "Board", "Issues", "Backlog", "Sprints"].map((t) => (
             <button
               key={t}
               aria-current={tab === t ? "page" : undefined}
@@ -296,6 +307,8 @@ function Board({
       </div>
       {tab === "Sprints" ? (
         <Sprints {...{ workspace, session, path }} readOnly={archived} />
+      ) : tab === "Overview" ? (
+        <ProjectOverview {...{ workspace, session, path }} archived={archived} onOpenIssue={open} />
       ) : (
         <>
           {adding && (
@@ -367,6 +380,19 @@ function Board({
             >
               <option value="">All priorities</option>
               <Options values={["low", "medium", "high", "urgent"]} />
+            </select>
+            <select aria-label="Filter status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="">All statuses</option>
+              <Options values={statuses} />
+            </select>
+            <select aria-label="Filter sprint" value={sprintFilter} onChange={(e) => setSprintFilter(e.target.value)}>
+              <option value="">All sprints</option>
+              {sprints.data?.map((sprint) => <option key={sprint.id} value={sprint.id}>{sprint.name}</option>)}
+            </select>
+            <select aria-label="Sort issues" value={sort} onChange={(e) => setSort(e.target.value)}>
+              <option value="position">Board order</option>
+              <option value="updated">Recently updated</option>
+              <option value="due">Due date</option>
             </select>
             <select
               aria-label="Filter issue type"
@@ -568,7 +594,67 @@ function Board({
           )}
         </>
       )}
+      {selected && (
+        <IssueDetail
+          {...{ workspace, session, path }}
+          id={selected}
+          members={members.data ?? []}
+          sprints={sprints.data ?? []}
+          archived={archived}
+          close={() => setParams((current) => {
+            const next = new URLSearchParams(current);
+            next.delete("issue");
+            return next;
+          })}
+        />
+      )}
     </>
+  );
+}
+function ProjectOverview({
+  workspace,
+  session,
+  path,
+  archived,
+  onOpenIssue,
+}: Context & { path: string; archived: boolean; onOpenIssue: (id: string) => void }) {
+  const projectId = path.split("/").at(-1)!;
+  const data = useRead<{
+    open_issues: number;
+    completed_issues: number;
+    overdue_issues: number;
+    status_counts: Record<string, number>;
+    recent_activity: { id: string; summary: string; created_at: string; issue_id: string | null }[];
+    upcoming_deadlines: Issue[];
+  }>(base(workspace) + "/dashboard?project_id=" + encodeURIComponent(projectId), session);
+  if (archived) return <section className="project-surface project-archive-note"><h2>Archived project</h2><p>Project metrics are paused for archived work. Browse its issues and history in the Issues view.</p><Link to={path + "?tab=Issues"}>Browse archived project issues</Link></section>;
+  if (data.isPending) return <Loading />;
+  if (data.error) return <ErrorNotice error={data.error} retry={data.refetch} />;
+  const value = data.data;
+  return (
+    <section className="project-overview" aria-label="Project overview">
+      <div className="project-metrics">
+        <article><span>Open issues</span><strong>{value.open_issues}</strong><small>Across active work</small></article>
+        <article><span>Completed</span><strong>{value.completed_issues}</strong><small>Issues marked done</small></article>
+        <article><span>Overdue</span><strong>{value.overdue_issues}</strong><small>Open issues past due</small></article>
+      </div>
+      <div className="project-overview-columns">
+        <section className="project-surface">
+          <header><div><span className="eyebrow">PROJECT HEALTH</span><h2>Work by status</h2></div></header>
+          {Object.entries(value.status_counts).length ? <ul className="status-breakdown">
+            {statuses.filter((status) => value.status_counts[status]).map((status) => <li key={status}><span>{readable(status)}</span><progress value={value.status_counts[status]} max={Math.max(...Object.values(value.status_counts), 1)} /><b>{value.status_counts[status]}</b></li>)}
+          </ul> : <p className="project-empty">No active issues yet. Create an issue to start tracking work.</p>}
+        </section>
+        <section className="project-surface">
+          <header><div><span className="eyebrow">TEAM ACTIVITY</span><h2>Recent updates</h2></div></header>
+          {value.recent_activity.length ? <ol className="project-activity">{value.recent_activity.slice(0, 6).map((event) => <li key={event.id}><span className="activity-dot"/><div><p>{event.summary}</p><small>{new Date(event.created_at).toLocaleString()}</small></div></li>)}</ol> : <p className="project-empty">Project updates will appear here as work moves forward.</p>}
+        </section>
+      </div>
+      <section className="project-surface project-deadlines">
+        <header><div><span className="eyebrow">UP NEXT</span><h2>Upcoming work</h2></div><Link className="subtle" to={path + "?tab=Issues"}>View all issues</Link></header>
+        {value.upcoming_deadlines.length ? <div className="project-issue-list">{value.upcoming_deadlines.map((issue) => <button className="project-issue-row" key={issue.id} onClick={() => onOpenIssue(issue.id)}><small>{issue.identifier}</small><b>{issue.title}</b><span className="pill">Due {issue.due_date}</span></button>)}</div> : <p className="project-empty">No upcoming due dates.</p>}
+      </section>
+    </section>
   );
 }
 function IssueDetail({
@@ -594,15 +680,33 @@ function IssueDetail({
       url + "/comments",
       session,
     ),
+    activity = useRead<{ id: string; summary: string; created_at: string }[]>(
+      path + "/activity?issue_id=" + encodeURIComponent(id) + "&limit=30",
+      session,
+    ),
     write = useWrite(session);
-  if (q.isPending) return <Loading />;
-  if (q.error) return <ErrorNotice error={q.error} retry={q.refetch} />;
-  const i = q.data;
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) {
+      openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      dialog.showModal();
+    }
+  }, [id]);
+  const dismiss = () => dialogRef.current?.close();
+  const onDialogClose = () => {
+    close();
+    window.requestAnimationFrame(() => openerRef.current?.focus());
+  };
+  const i = q.data!;
   return (
-    <>
-      <button className="ghost" onClick={close}>
-        ← Back to project
-      </button>
+    <dialog ref={dialogRef} className="issue-drawer" aria-label="Issue details" onClose={onDialogClose}>
+      <header className="issue-drawer-header">
+        <div><span className="eyebrow">ISSUE DETAILS</span><h2 id="issue-drawer-title">{i?.identifier ?? "Loading issue"}</h2></div>
+        <button className="icon-button" aria-label="Close issue details" onClick={dismiss}>×</button>
+      </header>
+      {q.isPending ? <Loading /> : q.error ? <ErrorNotice error={q.error} retry={q.refetch} /> : <>
       <div className="panel">
         <small className="eyebrow">{i.identifier}</small>
         <h2>{i.title}</h2>
@@ -735,7 +839,7 @@ function IssueDetail({
                   version: i.version,
                   archived: true,
                 });
-                close();
+                dismiss();
               }
             }}
           >
@@ -773,7 +877,12 @@ function IssueDetail({
           </Form>
         )}
       </div>
-    </>
+      <section className="panel issue-history">
+        <h2>Activity</h2>
+        {activity.isPending ? <Loading /> : activity.error ? <ErrorNotice error={activity.error} retry={activity.refetch} /> : activity.data.length ? <ol>{activity.data.map((event) => <li key={event.id}><p>{event.summary}</p><small>{new Date(event.created_at).toLocaleString()}</small></li>)}</ol> : <p>No activity yet.</p>}
+      </section>
+      </>}
+    </dialog>
   );
 }
 function Sprints({

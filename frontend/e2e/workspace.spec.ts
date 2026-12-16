@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
 
 test("guided setup creates a real workspace and project work persists", async ({
   page,
@@ -46,14 +47,40 @@ test("guided setup creates a real workspace and project work persists", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: "/tmp/devcollab-dashboard.png", fullPage: true });
   await page.getByRole("link", { name: "All projects" }).click();
+  await page.getByLabel("Filter projects").fill("REL");
+  await expect(page.getByRole("link", { name: /Release engineering/ })).toBeVisible();
+  await page.getByLabel("Filter project status").selectOption("active");
+  await expect(page.getByRole("link", { name: /Release engineering/ })).toBeVisible();
+  await page.getByLabel("Filter project status").selectOption("all");
   await page.getByRole("link", { name: /Release engineering/ }).click();
+  await expect(page.getByRole("region", { name: "Project overview" })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.screenshot({ path: "/tmp/devcollab-project-overview.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("button", { name: "Board", exact: true }).click();
   await page.getByRole("button", { name: "New issue" }).click();
   await page.getByLabel("Issue title").fill("Verify the rollout");
   await page
     .locator("select[name=assignee]")
     .selectOption({ label: "Browser engineer" });
   await page.getByRole("button", { name: "Create issue" }).click();
+  const issueOpener = page.getByRole("button", { name: "Verify the rollout", exact: true });
+  await issueOpener.click();
+  await expect(page.getByRole("dialog", { name: "Issue details" })).toBeVisible();
+  await page.screenshot({ path: "/tmp/devcollab-issue-drawer.png" });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expect(page).toHaveURL(/issue=/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(issueOpener).toBeFocused();
+  await expect(page).not.toHaveURL(/issue=/);
   const move = page.getByLabel("Move REL-2");
+  await page.getByLabel("Filter priority").selectOption("urgent");
+  await expect(move).toHaveCount(0);
+  await page.getByLabel("Filter priority").selectOption("medium");
+  await expect(move).toHaveValue("todo");
   await page.route("**/issues/*/move", async (route) => {
     if (route.request().method() === "POST")
       await route.fulfill({

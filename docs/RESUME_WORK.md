@@ -120,3 +120,7 @@ Work notification checkpoint is pushed at `4fabed02e2433f237c3e6818f248fa502e760
 Repository queue source is pushed at `f21470f5c5b26e7150aaf373f1e1ae0a8abad27b`. Its push run 49861370768 was green including hosted Chromium, PostgreSQL and RabbitMQ/Celery. Its PR run 49861389454 exposed a sprint test race: the submit button name disappeared while the PATCH was still pending. The test now waits for the successful response before asserting committed fields. The notification checkpoint's knowledge revision race is also fixed, with a deterministic response gate in the browser regression.
 
 Engineering analytics and manager exports are available from **Analytics**. See [definitions and limits](ENGINEERING_ANALYTICS.md). Next add reliable historical issue-cycle and finding-resolution events, administrative audit/retention views, and the complete idempotent synthetic demo. Continue the specification audit and final acceptance with exact-SHA CI.
+
+### Administration after dde9190
+
+Analytics and report exports are pushed at `dde9190f656184840a3ae60575146a2469ab5bc5`. The workspace audit and job diagnostics use manager authorization and the existing private-channel visibility predicate. Membership and invitation audit entries are excluded from general activity. Local 104 backend tests, frontend tests/build and three focused Chromium workflows passed. Automated retention and broader administrative audit history remain open.

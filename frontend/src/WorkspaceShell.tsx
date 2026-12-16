@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Code2,
   FolderGit2,
+  FileClock,
   LayoutDashboard,
   ListTodo,
   LogOut,
@@ -60,6 +61,7 @@ const groups = [
     items: [
       { path: "/team", label: "Team members", Icon: Users },
       { path: "/workspaces", label: "Workspaces", Icon: Settings },
+      { path: "/audit", label: "Workspace audit", Icon: FileClock },
     ],
   },
 ];
@@ -159,6 +161,7 @@ export function WorkspaceShell({
             <small className="nav-caption">{group.label}</small>
             {group.items
               .filter((item) => workspace || item.path === "/workspaces")
+              .filter((item) => item.path !== "/audit" || ["admin", "owner"].includes(workspace?.role ?? ""))
               .map(({ path, label, Icon }) => (
                 <Link
                   key={path}

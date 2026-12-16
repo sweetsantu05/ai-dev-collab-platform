@@ -343,7 +343,10 @@ def remove(workspace_id: str, channel_id: str, message_id: int, db: DB, user: Vi
 def activity(workspace_id: str, db: DB, user: Viewer, before: int | None = None):
     require_member(workspace_id, db, user)
     query = select(TimelineEvent).where(
-        TimelineEvent.workspace_id == workspace_id, visible_event(user.id)
+        TimelineEvent.workspace_id == workspace_id,
+        visible_event(user.id),
+        ~TimelineEvent.kind.startswith("membership.", autoescape=True),
+        ~TimelineEvent.kind.startswith("invitation.", autoescape=True),
     )
     if before is not None:
         query = query.where(TimelineEvent.id < before)

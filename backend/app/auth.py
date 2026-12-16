@@ -568,6 +568,14 @@ class Invite(RoleChange):
     email: EmailStr
 
 
+def record_admin_event(
+    db: Session, workspace_id: str, actor: User, kind: str, summary: str
+) -> None:
+    from .collab import record_activity
+
+    record_activity(db, workspace_id, actor.id, kind, summary)
+
+
 @router.post("/workspaces/{workspace_id}/invitations", status_code=201)
 def invite(
     workspace_id: str,
@@ -604,6 +612,9 @@ def invite(
         expires=now() + 7 * 86400,
     )
     db.add(inv)
+    record_admin_event(
+        db, workspace_id, user, "invitation.created", "Created a workspace invitation"
+    )
     db.commit()
     return {"id": inv.id, "email": inv.email, "role": inv.role}
 
@@ -616,11 +627,19 @@ def cancel_invite(
     db: Session = Depends(get_db),
 ):
     require_manager(workspace_id, db, user)
-    db.execute(
-        delete(Invitation).where(
-            Invitation.workspace_id == workspace_id, Invitation.id == invite_id
-        )
+    cancelled = db.scalar(
+        delete(Invitation)
+        .where(Invitation.workspace_id == workspace_id, Invitation.id == invite_id)
+        .returning(Invitation.id)
     )
+    if cancelled:
+        record_admin_event(
+            db,
+            workspace_id,
+            user,
+            "invitation.cancelled",
+            "Cancelled a workspace invitation",
+        )
     db.commit()
 
 
@@ -668,6 +687,13 @@ def accept(
             Membership(workspace_id=inv.workspace_id, user_id=user.id, role=inv.role)
         )
     db.delete(inv)
+    record_admin_event(
+        db,
+        inv.workspace_id,
+        user,
+        "invitation.accepted",
+        "Accepted a workspace invitation",
+    )
     db.commit()
     return {"workspace_id": inv.workspace_id}
 
@@ -695,7 +721,15 @@ def assign_role(
     actor, target = editable_member(workspace_id, target_id, db, user)
     if data.role == "admin" and actor.role != "owner":
         raise HTTPException(403, "Owner permission required")
-    target.role = data.role
+    if target.role != data.role:
+        target.role = data.role
+        record_admin_event(
+            db,
+            workspace_id,
+            user,
+            "membership.role_changed",
+            f"Changed a workspace role to {data.role}",
+        )
     db.commit()
 
 
@@ -708,6 +742,9 @@ def remove_member(
 ):
     _, target = editable_member(workspace_id, target_id, db, user)
     db.delete(target)
+    record_admin_event(
+        db, workspace_id, user, "membership.removed", "Removed a workspace member"
+    )
     db.commit()
 
 
@@ -723,4 +760,11 @@ def transfer_owner(
         raise HTTPException(403, "Owner permission required")
     actor.role = "admin"
     target.role = "owner"
+    record_admin_event(
+        db,
+        workspace_id,
+        user,
+        "membership.ownership_transferred",
+        "Transferred workspace ownership",
+    )
     db.commit()

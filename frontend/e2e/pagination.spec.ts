@@ -88,4 +88,11 @@ test('issue filters search beyond the first page and navigation preserves page b
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
  expect((await new AxeBuilder({page}).include('.analytics-page').analyze()).violations).toEqual([]);
  await page.screenshot({path:'/tmp/devcollab-analytics-dark-mobile.png'});
+ await page.setViewportSize({width:1440,height:900});
+ await page.getByRole('link',{name:'Workspace audit',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Workspace audit',exact:true})).toBeVisible();
+ await page.getByLabel('Event family',{exact:true}).selectOption('issue');
+ await expect(page.getByRole('region',{name:'Authorized workspace events'})).toContainText('issue created');
+ await expect(page.getByRole('region',{name:'Workspace job diagnostics'})).toContainText('No indexing or review jobs');
+ expect((await new AxeBuilder({page}).include('.analytics-page').analyze()).violations).toEqual([]);
 });

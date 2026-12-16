@@ -47,6 +47,7 @@ const Projects = lazy(() =>
 );
 const MyWork = lazy(() => import("./MyWork"));
 const Analytics = lazy(() => import("./Analytics"));
+const AdminAudit = lazy(() => import("./AdminAudit"));
 const ProjectPage = lazy(() =>
   import("./Projects").then((m) => ({ default: m.ProjectPage })),
 );
@@ -250,6 +251,11 @@ function Shell({
                   <Route path="/overview" element={<Dashboard {...ctx} />} />
                   <Route path="/my-work" element={<MyWork {...ctx} />} />
                   <Route path="/analytics" element={<Analytics {...ctx} />} />
+                  <Route path="/audit" element={
+                    ["owner", "admin"].includes(ctx.workspace.role)
+                      ? <AdminAudit {...ctx} />
+                      : <section className="panel"><h1>Access restricted</h1><p>Workspace owners and admins can view audit records.</p><Link to="/overview">Return to overview</Link></section>
+                  } />
                   <Route
                     path="/onboarding"
                     element={<GuidedOnboarding {...ctx} />}

@@ -7,6 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from . import (
+    admin_reports,
     analytics,
     assistant,
     auth,
@@ -36,6 +37,7 @@ for api in (
     auth.router,
     assistant.router,
     analytics.router,
+    admin_reports.router,
     work.router,
     collab.router,
     github_routes.router,

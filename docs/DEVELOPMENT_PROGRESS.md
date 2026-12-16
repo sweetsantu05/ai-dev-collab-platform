@@ -345,3 +345,9 @@ Added UTC date-filtered engineering analytics, current project/issue status and 
 Fixed a knowledge editor race reported in the notification CI runs. The editor now waits for the authoritative document detail instead of staging selection from both the list and detail query. The browser test holds the detail response until it observes the loading state, then verifies the edited immutable revision. Fixed the CI sprint test race by waiting for the successful completion PATCH before reading unfinished issue state. Existing postconditions still apply.
 
 Verification: full backend 103 tests, Ruff and mypy; 11 frontend unit tests and production build. After the immediate-completion timestamp fix, seven focused analytics/work tests passed. The Chromium portfolio fixture passed project-filtered analytics, the CSV download with a neutralized formula, and the axe/viewport checks at desktop light and 320 px dark. The knowledge and sprint browser reproductions passed. The isolated Docker PostgreSQL fixture confirmed the new analytics query and CSV path.
+
+### Workspace audit and job diagnostics
+
+Owners and admins can inspect the paginated workspace event log and scoped job counts. Administrative membership and invitation changes now leave transactional entries. The administrative entries are excluded from the general activity feed. All audit queries preserve private-channel grants, including for owners and admins. The feature displays persisted event summaries and coarse counts, without provider credentials or infrastructure addresses.
+
+Full backend run: 104 passed. Ruff, mypy, 11 frontend unit tests and production build passed. The browser journey verified the audit page, event filter and axe. Negative API tests verify role downgrade, cross-role access and private-channel confidentiality.

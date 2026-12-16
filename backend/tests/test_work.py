@@ -1,6 +1,84 @@
 """Vertical workflow regression including stale writes and tenant boundaries."""
 
 
+def test_my_work_only_lists_current_assignments_in_the_selected_workspace(
+    client, alice, workspace_id
+):
+    headers = alice["headers"]
+    base = f"/api/v1/workspaces/{workspace_id}"
+
+    def create_project(scope, key):
+        result = client.post(
+            scope + "/projects", headers=headers, json={"name": key, "key": key}
+        )
+        assert result.status_code == 201
+        return scope + "/projects/" + result.json()["id"]
+
+    def create_issue(project, title, **fields):
+        result = client.post(
+            project + "/issues", headers=headers, json={"title": title, **fields}
+        )
+        assert result.status_code == 201
+        return result.json()
+
+    project = create_project(base, "PER")
+    mine = {"assignee_id": alice["user"]["id"]}
+    late = create_issue(project, "Due later", due_date="2030-02-01", **mine)
+    early = create_issue(project, "Due first", due_date="2030-01-01", **mine)
+    done = create_issue(project, "Finished", status="done", **mine)
+    create_issue(project, "Unassigned")
+    hidden = create_issue(project, "Archived issue", **mine)
+    assert (
+        client.patch(
+            project + "/issues/" + hidden["id"],
+            headers=headers,
+            json={"version": hidden["version"], "archived": True},
+        ).status_code
+        == 200
+    )
+    archived = create_project(base, "ARC")
+    create_issue(archived, "In an archived project", **mine)
+    assert (
+        client.patch(archived, headers=headers, json={"status": "archived"}).status_code
+        == 200
+    )
+    other = client.post(
+        "/api/v1/workspaces", headers=headers, json={"name": "Second workspace"}
+    )
+    assert other.status_code == 201
+    create_issue(
+        create_project("/api/v1/workspaces/" + other.json()["id"], "OTH"),
+        "Another workspace",
+        **mine,
+    )
+    route = base + "/my-work"
+    response = client.get(route, headers=headers)
+    assert response.status_code == 200
+    assert [row["id"] for row in response.json()] == [early["id"], late["id"]]
+    assert response.json()[0]["project_name"] == "PER"
+    assert [
+        row["id"]
+        for row in client.get(
+            route, headers=headers, params={"limit": 1, "offset": 1}
+        ).json()
+    ] == [late["id"]]
+    assert [
+        row["id"]
+        for row in client.get(route, headers=headers, params={"status": "done"}).json()
+    ] == [done["id"]]
+    outsider = client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "Outsider",
+            "email": "my-work-outsider@example.org",
+            "password": "separate synthetic password",
+        },
+    )
+    assert outsider.status_code == 201
+    credentials = {"Authorization": "Bearer " + outsider.json()["access_token"]}
+    assert client.get(route, headers=credentials).status_code == 404
+
+
 def test_project_issue_lifecycle(client, alice, workspace_id):
     h = alice["headers"]
     base = f"/api/v1/workspaces/{workspace_id}"

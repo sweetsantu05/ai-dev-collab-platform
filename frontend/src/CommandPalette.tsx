@@ -90,6 +90,12 @@ export function CommandPalette({
       run: () => go("/overview"),
     },
     {
+      id: "my-work",
+      label: "Open my work",
+      group: "Navigation",
+      run: () => go("/my-work"),
+    },
+    {
       id: "projects",
       label: "Open projects",
       group: "Navigation",

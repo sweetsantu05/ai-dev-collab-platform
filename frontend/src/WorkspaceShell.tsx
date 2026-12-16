@@ -11,6 +11,7 @@ import {
   Code2,
   FolderGit2,
   LayoutDashboard,
+  ListTodo,
   LogOut,
   Menu,
   MessagesSquare,
@@ -30,6 +31,7 @@ const groups = [
     label: "Workspace",
     items: [
       { path: "/overview", label: "Overview", Icon: LayoutDashboard },
+      { path: "/my-work", label: "My work", Icon: ListTodo },
       { path: "/projects", label: "Projects", Icon: Boxes },
     ],
   },

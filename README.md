@@ -4,11 +4,9 @@ Build together. Ship smarter.
 
 DevCollab is a developer collaboration application with project/issue/sprint planning, persistent team discussion, notifications, repository search, AI review and a source-cited assistant. It is under active development with AI assistance. [SPEC.md](SPEC.md) defines the product; the [feature matrix](docs/FEATURE_MATRIX.md) distinguishes implementation, executed evidence and remaining acceptance.
 
-## DevCollab Liquid — in progress
+## DevCollab Liquid
 
-The first visual checkpoint introduces floating navigation, intentional mobile controls, readable solid content and device-level transparency/motion preferences. Existing application workflows remain real and tested. Dedicated page redesigns are still underway; see [UI progress](docs/UI_UX_PROGRESS.md) and the [design system](docs/DESIGN_SYSTEM.md).
-
-Original public product and secure forms now accompany the shell. [Public screenshots and scoped lab evidence](docs/UI_UX_PROGRESS.md) document the current checkpoint; guided onboarding and dedicated feature workspaces remain in progress.
+The interface uses floating navigation, solid reading surfaces, responsive controls, and reduced transparency and motion preferences. Guided onboarding leads into the workspace dashboard, with dedicated views for assigned work, project planning, AI review, repository intelligence, knowledge and collaboration. See [UI progress](docs/UI_UX_PROGRESS.md) and the [design system](docs/DESIGN_SYSTEM.md) for screenshots and the scope of accessibility checks.
 
 ![Actual DevCollab Liquid workspace with synthetic audit data](docs/assets/liquid/after/overview-light-1440.jpg)
 
@@ -17,7 +15,7 @@ Original public product and secure forms now accompany the shell. [Public screen
 ## Working features
 
 - Accounts, Argon2 passwords, rotating refresh cookies, revocable sessions, profile/password controls and development recovery capture.
-- Tenant-scoped workspaces, roles, invitations and ownership; projects, versioned issues, comments, dependencies, sprints, filtered pagination and persistent board ordering with optimistic rollback.
+- Tenant-scoped workspaces, roles, invitations and ownership. Projects include versioned issues, comments, dependencies, sprints, filtered pagination and persistent board ordering with optimistic rollback. My Work lists the current user's assignments across projects in the active workspace.
 - Authorized WebSockets, temporary presence/typing, persisted messages, notifications/preferences/read state and activity history.
 - Durable streaming assistant requests with idempotent keys, cancellation/recovery, explicit request-data cleanup and source references.
 - Durable demo AI review with findings, cancellation/retry and bounded Celery reconciliation; knowledge CRUD/project links/revision history and private conversations with source citations.
@@ -60,8 +58,9 @@ Real-service checks run inside the backend container, for example `docker compos
 
 Captured from the running application with synthetic data:
 
-![Workspace in dark theme](docs/screenshots/workspace-dark-desktop.png)
-![Mobile command palette](docs/screenshots/command-palette-mobile.png)
+![My Work with synthetic assignments, dark theme at 320 pixels](docs/assets/liquid/my-work/dark-320.png)
+
+[Project board](docs/assets/liquid/projects/kanban-dark-1440.png) · [AI review](docs/assets/liquid/reviews/review-workspace-light-1440.png) · [Mobile collaboration](docs/assets/liquid/collaboration/collaboration-dark-mobile-390.png)
 
 ## Deployment, security and learning
 

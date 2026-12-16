@@ -87,6 +87,17 @@ class IssueOut(IssueInput):
     updated_at: datetime
 
 
+class AssignedIssue(Schema):
+    id: str
+    project_id: str
+    project_name: str
+    identifier: str
+    title: str
+    status: Status
+    priority: Priority
+    due_date: date | None
+
+
 class IssuePatch(Schema):
     version: int = Field(ge=1)
     title: Title | None = None

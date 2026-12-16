@@ -303,3 +303,9 @@ Collaboration read-action disabled styling now preserves dark-mode text contrast
 - The integration job for `776d2af` failed in the landing-page axe check. GitHub check annotations identify the two mismatched button foreground/background pairs during a theme change. Applying shared button backgrounds immediately keeps contrast aligned with the text while preserving the border, shadow and press transitions.
 - The landing test retains its accessibility, focus and signup checks and now exercises both themes at all requested widths. The review workflow reports synthetic account and workspace creation status before opening the review UI.
 - Baseline Docker Chromium run on the existing healthy stack after the registration window cleared passed 15/15 in 1.4 minutes. The rebuilt landing workflow passed in 5.8 seconds. Backend 92 pytest cases, Ruff, mypy and frontend 11 unit tests and production build passed.
+
+### Dedicated My Work
+
+Added a workspace-scoped assignment query with bounded paging. It returns the current user's assignments ordered by due date, with explicit open, completed and cancelled views in the UI. The browser journey covers 25/1 rows over two pages, reload, issue drawer navigation and Back, status reset, and desktop-light and 320 px dark axe checks. The API test covers isolation, archived issues and projects, due date ordering, completed filtering and nonmember denial. All fixtures are synthetic.
+
+The full test rerun on the deployed theme-fix source `f3defe5` passed all 15 browser workflows in 1.6 minutes using two Chromium workers and the existing PostgreSQL, Redis, RabbitMQ, deterministic embeddings and synthetic mail stack. The My Work tree separately passed all 93 backend tests, Ruff, mypy, all 11 frontend tests and the production build. The PowerShell guide now covers fast-forward updates, module launches, dependency locks and port selection. Windows commands were reviewed in Linux and were not executed on Windows.

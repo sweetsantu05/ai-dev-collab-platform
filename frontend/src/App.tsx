@@ -45,6 +45,7 @@ const GuidedOnboarding = lazy(() =>
 const Projects = lazy(() =>
   import("./Projects").then((m) => ({ default: m.Projects })),
 );
+const MyWork = lazy(() => import("./MyWork"));
 const ProjectPage = lazy(() =>
   import("./Projects").then((m) => ({ default: m.ProjectPage })),
 );
@@ -246,6 +247,7 @@ function Shell({
               {ctx && panel ? (
                 <>
                   <Route path="/overview" element={<Dashboard {...ctx} />} />
+                  <Route path="/my-work" element={<MyWork {...ctx} />} />
                   <Route
                     path="/onboarding"
                     element={<GuidedOnboarding {...ctx} />}

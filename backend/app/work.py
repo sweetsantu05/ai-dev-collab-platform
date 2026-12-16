@@ -730,6 +730,44 @@ def project_activity(
     ).all()
 
 
+@router.get("/my-work", response_model=list[s.AssignedIssue])
+def my_work(
+    workspace_id: str,
+    db: DB,
+    user: Actor,
+    status: s.Status | None = None,
+    limit: Limit = 25,
+    offset: Offset = 0,
+):
+    require_member(workspace_id, db, user)
+    query = (
+        select(
+            Issue.id,
+            Issue.project_id,
+            Project.name.label("project_name"),
+            Issue.identifier,
+            Issue.title,
+            Issue.status,
+            Issue.priority,
+            Issue.due_date,
+        )
+        .join(Project)
+        .where(
+            Project.workspace_id == workspace_id,
+            Project.status != "archived",
+            ~Issue.archived,
+            Issue.assignee_id == user.id,
+            Issue.status == status
+            if status
+            else Issue.status.not_in(["done", "cancelled"]),
+        )
+        .order_by(Issue.due_date.asc().nulls_last(), Issue.updated_at.desc(), Issue.id)
+        .limit(limit)
+        .offset(offset)
+    )
+    return [s.AssignedIssue.model_validate(row) for row in db.execute(query).mappings()]
+
+
 @router.get("/dashboard")
 def dashboard(
     workspace_id: str,

@@ -1,0 +1,17 @@
+.my-work-panel { max-width: 1080px; }
+.my-work-controls { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.my-work-controls h2 { margin: 0; }
+.my-work-controls label { display: grid; gap: 4px; color: var(--muted); }
+.my-work-list { list-style: none; margin: 16px 0; padding: 0; }
+.my-work-list li + li { border-top: 1px solid var(--line); }
+.my-work-list a { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto; gap: 12px; align-items: center; padding: 12px 8px; border-radius: var(--radius-sm); color: var(--ink); }
+.my-work-list a:hover { background: var(--surface-hover); }
+.my-work-title { display: grid; gap: 2px; }
+.my-work-title small, .my-work-meta time { color: var(--muted); }
+.my-work-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.my-work-meta .pill { text-transform: capitalize; }
+@media (max-width: 600px) {
+  .my-work-list a { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; }
+  .my-work-list a > svg { grid-area: 1 / 2; }
+  .my-work-meta { grid-column: 1 / -1; }
+}

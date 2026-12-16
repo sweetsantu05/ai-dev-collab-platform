@@ -145,3 +145,7 @@ Lighthouse13.8.0 mobile simulation, localhost/shared Cloud, one sample before/af
 ### Release acceptance: theme switch contrast
 
 The landing workflow now checks page width in light and dark at 320, 360, 375, 390, 430, 768, 1024, 1280, 1440 and 1920 px. The rebuilt app passed, including the original dark axe and keyboard focus checks. Shared button backgrounds now apply with their foreground colors on theme change. This is landing and shared control coverage; the full route and interaction matrix remains open.
+
+### Dedicated My Work
+
+The workspace navigation and command palette open a dedicated list of the signed-in user's assignments. The list uses workspace-authorized data and keeps status and paging in the URL. Issue links open the existing drawer. Chromium on the native test stack verified desktop light and 320 px dark axe, narrow-screen overflow, refresh, and Back from the issue detail. Reviewed synthetic captures are in `assets/liquid/my-work/`.

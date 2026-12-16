@@ -31,3 +31,5 @@ Reconciled baseline de3a3fb; latest pushed read-state checkpoint e73405d has loc
 |25|Interview handbook, code walkthroughs, exercises, resume guidance and final demonstration.|PARTIALLY_VERIFIED|Project-specific pitches, ~44 detailed interview prompts, scenario/live-coding practice, exercises, code walkthrough and actual demo guide added. Not the complete suggested 150-question curriculum; no final release claim.|
 
 Detailed requirement-group dispositions and explicit gaps: [SPEC_AUDIT.md](SPEC_AUDIT.md). The audit is not final sentence-level release acceptance.
+
+The assigned-work portion of milestones 5 and 6 now has a dedicated My Work route. Its server-scoped listing and pagination pass backend tests, and its navigation, refresh, status states and sampled light/dark accessibility pass Chromium against the native test stack. These milestones remain partially verified. The remaining status classifications are tracked in SPEC_AUDIT.md and RESUME_WORK.md.

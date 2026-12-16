@@ -27,7 +27,7 @@ Evidence: backend pytest (91 after channel read-cursor acceptance), ten Vitest c
 |4 / 13|Ownership transfer/last-owner protection/member removal and escalation denial|PARTIALLY_VERIFIED|Role tests and serialized workspace lock; actual concurrent transfer now preserves exactly one owner|
 |4 / 13,37|Nested tenant access, cache/vector/socket/request ownership boundaries|VERIFIED|Work/roles/retrieval/socket/assistant negative cases and PG isolation smoke; status applies to tested routes only|
 |5 / 29–31|Responsive shell/sidebar/drawer/workspace/theme/navigation|PARTIALLY_VERIFIED|App.tsx and six-width overflow/palette tests; all-screen manual audit pending|
-|5 / 29,30|Branded landing, dedicated My Work, rich breadcrumb/profile menus, Not Found/Unauthorized views|PARTIALLY_VERIFIED|Login/onboarding/shell/error boundary exist; several dedicated views absent|
+|5 / 29,30|Branded landing, dedicated My Work, rich breadcrumb/profile menus, Not Found/Unauthorized views|PARTIALLY_VERIFIED|Landing and workspace shell are implemented. My Work passes the scoped API and native Chromium regression. Dedicated unauthorized handling and exhaustive route acceptance remain open.|
 |5 / 30|Typed client, coordinated refresh, logout cleanup, loading/error/success forms|VERIFIED|api.ts and frontend form/browser regressions|
 |6 / 14,15|Projects/issues/comments/assignment/labels/types/priority/dates/estimates/archive persistence|PARTIALLY_VERIFIED|work.py, schemas and API/browser tests; full field-specific browser matrix pending|
 |6 / 15|Parents/subtasks, dependency cycle/self/foreign checks and stale-write conflicts|PARTIALLY_VERIFIED|Server validation/graph tests and PG issue races; dedicated subtask/dependency UI limited|
@@ -113,3 +113,5 @@ Evidence: backend pytest (91 after channel read-cursor acceptance), ten Vitest c
 ## Next priority from this audit
 
 Preserve streaming checkpoint and inspect its remote run. Review language/context/consent UI and PostgreSQL ownership/refresh races are now verified. Sprint lifecycle/progress browser and dedicated worker termination recovery now pass. Next P0: broader failure-path/permission coverage and complete QA acceptance. Then private channel/notification event coverage, asynchronous indexing, broader assistant capability/retention/code UX and analytics. External live evaluation stays blocked without separate authorization; continue fixtures and independent work.
+
+The dedicated My Work page required by section 29 is implemented. The tenant and assignment filters, archive handling, and pagination have backend regression coverage. Chromium verified desktop light and 320 px dark on a migrated SQLite test stack. See the latest resume checkpoint for PostgreSQL/CI status. The broader route and interaction acceptance remains partial.

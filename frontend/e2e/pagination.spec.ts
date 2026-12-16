@@ -1,5 +1,6 @@
 import {test, expect} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
+import AxeBuilder from '@axe-core/playwright';
 
 test('issue filters search beyond the first page and navigation preserves page bounds', async ({page}) => {
  const accountResponse = await page.request.post('/api/v1/auth/register', {data: {
@@ -13,7 +14,7 @@ test('issue filters search beyond the first page and navigation preserves page b
  for(let batch=0;batch<9;batch++){
   await Promise.all(Array.from({length:6},async(_,j)=>{
    const number=batch*6+j;
-   const response=await page.request.post(base+'/'+project.id+'/issues',{headers,data:{title:'Pagination task '+number,status:'todo',priority:number===53?'urgent':'medium'}});
+   const response=await page.request.post(base+'/'+project.id+'/issues',{headers,data:{title:'Pagination task '+number,status:'todo',priority:number===53?'urgent':'medium',assignee_id:number<26?account.user.id:null}});
    expect(response.status()).toBe(201);
   }));
  }
@@ -33,4 +34,27 @@ test('issue filters search beyond the first page and navigation preserves page b
  await page.getByLabel('Search issues').fill('Pagination task 53');
  await expect(page.locator('button.row.stretch')).toHaveCount(1);
  await expect(page.getByText('Pagination task 53',{exact:true})).toBeVisible();
+ await page.getByRole('link',{name:'My work',exact:true}).click();
+ const assignments=page.getByRole('region',{name:'Assigned issues'});
+ await expect(assignments.getByRole('link')).toHaveCount(25);
+ expect((await new AxeBuilder({page}).include('.my-work').analyze()).violations).toEqual([]);
+ await page.screenshot({path:'/tmp/devcollab-my-work-light.png',fullPage:true});
+ await assignments.getByRole('button',{name:'Next page'}).click();
+ await expect(assignments.getByRole('link')).toHaveCount(1);
+ await expect(assignments.getByRole('button',{name:'Next page'})).toBeDisabled();
+ await page.reload();
+ await expect(assignments.getByRole('status')).toHaveText('Page 2');
+ await assignments.getByRole('link').click();
+ await expect(page.getByRole('dialog',{name:'Issue details'})).toBeVisible();
+ await page.goBack();
+ await expect(assignments.getByRole('status')).toHaveText('Page 2');
+ await assignments.getByLabel('Status').selectOption('done');
+ await expect(assignments.getByText('No completed assignments on this page.')).toBeVisible();
+ await assignments.getByLabel('Status').selectOption('');
+ await expect(assignments.getByRole('link')).toHaveCount(25);
+ await page.getByRole('button',{name:'Switch to dark theme',exact:true}).click();
+ await page.setViewportSize({width:320,height:800});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+ expect((await new AxeBuilder({page}).include('.my-work').analyze()).violations).toEqual([]);
+ await page.screenshot({path:'/tmp/devcollab-my-work-dark-mobile.png'});
 });

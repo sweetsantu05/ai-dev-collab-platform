@@ -35,12 +35,11 @@ test("assistant streams demo output, cancels and retries one durable request", a
       ).status(),
     ).toBe(201);
   await page.goto("/intelligence");
-  await page
-    .getByLabel("Question", { exact: true })
-    .fill("Explain deployment health checks");
-  await page
-    .getByRole("button", { name: "Ask assistant", exact: true })
-    .click();
+  const composer = page.getByLabel("Question", { exact: true });
+  await composer.fill("Explain deployment health checks");
+  await composer.press("Shift+Enter");
+  await expect(composer).toHaveValue("Explain deployment health checks\n");
+  await composer.press("Enter");
   const generation = page.getByRole("region", { name: "Current generation" });
   await expect(generation).toBeVisible();
   await expect(generation.locator(".markdown")).not.toBeEmpty();

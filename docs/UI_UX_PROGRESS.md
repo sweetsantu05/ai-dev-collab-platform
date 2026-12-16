@@ -77,3 +77,11 @@ Lighthouse13.8.0 mobile simulation, localhost/shared Cloud, one sample before/af
 - Forms now reset transient errors when the drawer changes issues, and focus returns to the original issue button even after save-driven board refresh replaces that DOM node.
 - Inspected `docs/assets/liquid/projects/issue-dependencies-dark-1440.png` and `docs/assets/liquid/projects/issue-dependencies-dark-mobile-390.png`. Docker Chromium confirms Markdown persistence/sanitization, dependency add/remove, rejected cycle, cleared stale error, Escape and focus return. Axe and page overflow checks pass with the drawer open at desktop and390px. Frontend unit suite and build pass.
 - The full Liquid Glass brief remains incomplete. Continue with issue management/filter corner cases, sprint lifecycle and broader theme/viewport/accessibility review.
+
+### AI assistant workspace (2026-12-16)
+
+- Replaced the plain stacked assistant panel with a responsive conversation workspace: searchable history and saved-generation recovery sidebar, source-cited question/answer cards, demo-provider identification, prompt suggestions and a rounded Liquid Glass composer.
+- Added an auto-growing question composer with Enter submission and Shift+Enter newline. External-processing consent and keyword/vector retrieval controls remain visible. No project/repository context picker was added because the current backend contract retrieves workspace-wide context only.
+- Inspected `docs/assets/liquid/assistant/assistant-desktop-1440.png`, `assistant-mobile-390.png` and `assistant-dark-mobile-390.png`. Removed composer overlap with answer content. At390px the workspace has no horizontal overflow and axe reports no violations in light and dark themes.
+- `knowledge.spec.ts` passes with local history search, suggested prompt, persistent conversation and mobile axe coverage. The three streaming tests pass for keyboard submission, cancellation/recovery, idempotent lost completion and data erasure. Frontend unit suite and production build pass.
+- Next: assistant answer/code-block controls, then improve remaining AI review, repository intelligence, knowledge and collaboration screens while preserving their APIs. The broader transformation and all-theme acceptance remain incomplete.

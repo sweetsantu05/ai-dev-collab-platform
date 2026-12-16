@@ -6,6 +6,7 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { request, json, streamRequest } from "./api";
 import { Form, field, Loading, ErrorNotice } from "./ui";
+import "./styles/assistant-premium.css";
 
 interface Props {
   path: string;
@@ -158,6 +159,9 @@ function Assistant({
         token,
       ),
   });
+  const [historySearch, setHistorySearch] = useState("");
+  const [draft, setDraft] = useState("");
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const thread = useQuery({
     queryKey: [...key, selected],
     enabled: !!selected,
@@ -388,260 +392,415 @@ function Assistant({
       await cache.invalidateQueries({ queryKey: key, exact: true });
     },
   });
+  const visibleHistory = (history.data ?? []).filter((item) =>
+    item.title
+      .toLocaleLowerCase()
+      .includes(historySearch.trim().toLocaleLowerCase()),
+  );
+  const setSuggestedPrompt = (prompt: string) => {
+    setDraft(prompt);
+    composerRef.current?.focus();
+    requestAnimationFrame(() => {
+      if (composerRef.current) {
+        composerRef.current.style.height = "auto";
+        composerRef.current.style.height =
+          Math.min(composerRef.current.scrollHeight, 220) + "px";
+      }
+    });
+  };
   return (
-    <div className="panel">
-      <h3>Conversations</h3>
-      {historyError != null && <ErrorNotice error={historyError} />}
-      <details>
-        <summary>Saved generations</summary>
-        {savedGenerations.isPending ? (
-          <Loading />
-        ) : savedGenerations.error ? (
-          <ErrorNotice
-            error={savedGenerations.error}
-            retry={savedGenerations.refetch}
+    <div className="assistant-workspace">
+      <div
+        className="assistant-sidebar"
+        role="region"
+        aria-label="Conversation history"
+      >
+        <header className="assistant-sidebar-heading">
+          <div>
+            <small className="eyebrow">YOUR WORKSPACE</small>
+            <h3>Conversations</h3>
+          </div>
+          <button
+            type="button"
+            className="assistant-new"
+            aria-label="New conversation"
+            disabled={ask.isPending || recover.isPending}
+            onClick={() => {
+              setSelected("");
+              setParams({});
+              setDraft("");
+            }}
+          >
+            +
+          </button>
+        </header>
+        {historyError != null && <ErrorNotice error={historyError} />}
+        <label className="assistant-history-search">
+          Search history
+          <input
+            type="search"
+            value={historySearch}
+            onChange={(event) => setHistorySearch(event.target.value)}
+            placeholder="Search conversations"
           />
-        ) : (
-          <ul>
-            {savedGenerations.data.map((row) => (
-              <li key={row.id}>
+        </label>
+        {history.isPending ? (
+          <Loading />
+        ) : history.error ? (
+          <ErrorNotice error={history.error} retry={history.refetch} />
+        ) : visibleHistory.length ? (
+          <ul className="assistant-history-list">
+            {visibleHistory.map((item) => (
+              <li key={item.id}>
                 <button
-                  disabled={
-                    ask.isPending || recover.isPending || erase.isPending
-                  }
-                  onClick={() =>
-                    void selectGeneration(row.id).catch(setHistoryError)
-                  }
+                  type="button"
+                  disabled={ask.isPending || recover.isPending}
+                  onClick={() => {
+                    setSelected(item.id);
+                    setParams({ conversation: item.id });
+                  }}
+                  aria-pressed={selected === item.id}
                 >
-                  Recover generation {row.id.slice(0, 8)} · {row.status}
-                  {row.content_removed ? " · data removed" : ""}
+                  {item.title}
                 </button>
               </li>
             ))}
           </ul>
-        )}
-        <button
-          disabled={generationOffset === 0 || savedGenerations.isFetching}
-          onClick={() =>
-            setGenerationOffset(Math.max(0, generationOffset - 30))
-          }
-        >
-          Newer generations
-        </button>
-        <button
-          disabled={
-            (savedGenerations.data?.length ?? 0) < 30 ||
-            savedGenerations.isFetching
-          }
-          onClick={() => setGenerationOffset(generationOffset + 30)}
-        >
-          Older generations
-        </button>
-      </details>
-
-      {(ask.isPending || recover.isPending) && (
-        <p role="status">
-          Generating {streamProvider || "assistant"} response…
-        </p>
-      )}
-      {generation && (
-        <section aria-label="Current generation">
-          {generation.question && <h4>{generation.question}</h4>}
-          {generation.retrieval_mode && (
-            <small>{generation.retrieval_mode} retrieval</small>
-          )}
-          <p>
-            {generation.status} · attempt {generation.attempt}
+        ) : (
+          <p className="assistant-history-empty">
+            {historySearch
+              ? "No conversations match that search."
+              : "Your conversations will appear here."}
           </p>
-          <div
-            className="generation-toolbar"
-            role="group"
-            aria-label="Generation controls"
+        )}
+        {selected && (
+          <button
+            className="assistant-delete"
+            type="button"
+            disabled={remove.isPending || ask.isPending || recover.isPending}
+            onClick={() => {
+              if (window.confirm("Delete this conversation?")) remove.mutate();
+            }}
           >
-            <label>
-              <input
-                type="checkbox"
-                checked={retryConsent}
-                onChange={(event) => setRetryConsent(event.target.checked)}
-              />
-              Allow configured external AI processing when recovering or
-              retrying this request
-            </label>
+            Delete conversation
+          </button>
+        )}
+        {remove.error && <ErrorNotice error={remove.error} />}
+        <details className="assistant-saved-generations">
+          <summary>Saved generations</summary>
+          {savedGenerations.isPending ? (
+            <Loading />
+          ) : savedGenerations.error ? (
+            <ErrorNotice
+              error={savedGenerations.error}
+              retry={savedGenerations.refetch}
+            />
+          ) : (
+            <ul>
+              {savedGenerations.data.map((row) => (
+                <li key={row.id}>
+                  <button
+                    type="button"
+                    disabled={
+                      ask.isPending || recover.isPending || erase.isPending
+                    }
+                    onClick={() =>
+                      void selectGeneration(row.id).catch(setHistoryError)
+                    }
+                  >
+                    Recover generation {row.id.slice(0, 8)} · {row.status}
+                    {row.content_removed ? " · data removed" : ""}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="assistant-history-pages">
             <button
+              type="button"
+              disabled={generationOffset === 0 || savedGenerations.isFetching}
               onClick={() =>
-                void cancelGeneration().catch(() => recover.mutate(false))
+                setGenerationOffset(Math.max(0, generationOffset - 30))
               }
             >
-              Cancel generation
+              Newer
             </button>
             <button
-              disabled={ask.isPending || recover.isPending}
-              onClick={() => recover.mutate(false)}
+              type="button"
+              disabled={
+                (savedGenerations.data?.length ?? 0) < 30 ||
+                savedGenerations.isFetching
+              }
+              onClick={() => setGenerationOffset(generationOffset + 30)}
             >
-              Recover response
-            </button>
-            <button
-              disabled={ask.isPending || recover.isPending}
-              onClick={() => recover.mutate(true)}
-            >
-              Retry stopped generation
-            </button>
-            <button
-              disabled={erase.isPending}
-              onClick={() => {
-                if (
-                  window.confirm(
-                    "Remove saved request input and partial output? Completed answers remain in conversation history.",
-                  )
-                )
-                  erase.mutate();
-              }}
-            >
-              Delete request data
-            </button>
-            <button
-              disabled={ask.isPending || recover.isPending}
-              onClick={() => {
-                setGeneration(null);
-                setPartial("");
-                submission.current = null;
-                sessionStorage.removeItem(storageKey);
-              }}
-            >
-              Dismiss generation
+              Older
             </button>
           </div>
-          <div
-            className="generation-output"
-            role="region"
-            aria-label="Streaming answer"
-            tabIndex={0}
-          >
-            <SafeMarkdown body={partial} />
+        </details>
+      </div>
+      <div className="assistant-main">
+        <header className="assistant-main-heading">
+          <div>
+            <small className="eyebrow">DEV COLLAB AI</small>
+            <h2>
+              {selected
+                ? (thread.data?.title ?? "Conversation")
+                : "Developer assistant"}
+            </h2>
+            <p>
+              {selected
+                ? "Private conversation · workspace knowledge"
+                : "Ask about debugging, refactoring or engineering knowledge."}
+            </p>
           </div>
-        </section>
-      )}
-      {recover.error && <ErrorNotice error={recover.error} />}
-      {erase.error && <ErrorNotice error={erase.error} />}
-      {erased && !generation && (
-        <p role="status">
-          Request data removed. Completed answers remain in conversation
-          history.
-        </p>
-      )}
-
-      <button
-        disabled={ask.isPending || recover.isPending}
-        onClick={() => {
-          setSelected("");
-          setParams({});
-        }}
-      >
-        New conversation
-      </button>
-      {history.isPending ? (
-        <Loading />
-      ) : history.error ? (
-        <ErrorNotice error={history.error} retry={history.refetch} />
-      ) : (
-        <ul>
-          {history.data.map((item) => (
-            <li key={item.id}>
+          <span className="assistant-demo-pill">Demo AI behavior</span>
+        </header>
+        {!selected && !generation && (
+          <div className="assistant-suggestions" aria-label="Suggested prompts">
+            <span>Try asking</span>
+            {[
+              "Find likely causes for a failing test",
+              "Review this change for security risks",
+              "Summarize a workspace engineering decision",
+            ].map((prompt) => (
               <button
+                type="button"
+                key={prompt}
                 disabled={ask.isPending || recover.isPending}
-                onClick={() => {
-                  setSelected(item.id);
-                  setParams({ conversation: item.id });
-                }}
-                aria-pressed={selected === item.id}
+                onClick={() => setSuggestedPrompt(prompt)}
               >
-                {item.title}
+                {prompt}
               </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {selected && (
-        <button
-          disabled={remove.isPending || ask.isPending || recover.isPending}
-          onClick={() => {
-            if (window.confirm("Delete this conversation?")) remove.mutate();
-          }}
+            ))}
+          </div>
+        )}
+        <div className="assistant-thread">
+          {selected && thread.isPending ? (
+            <Loading />
+          ) : thread.error ? (
+            <ErrorNotice error={thread.error} retry={thread.refetch} />
+          ) : (
+            thread.data?.messages.map((message, index) => (
+              <article className="assistant-message" key={index}>
+                <div className="assistant-question">
+                  <small>YOU ASKED</small>
+                  <h3>{message.question}</h3>
+                </div>
+                <div className="assistant-answer">
+                  <header>
+                    <span>{message.provider} response</span>
+                    <span>{message.retrieval_mode ?? "keyword"} retrieval</span>
+                  </header>
+                  <SafeMarkdown body={message.answer} />
+                  <h4>Sources</h4>
+                  {message.sources.length === 0 ? (
+                    <p>No supporting sources found.</p>
+                  ) : (
+                    message.sources.map((source, i) => (
+                      <details key={source.id}>
+                        <summary>
+                          [{i + 1}] {source.title}
+                          {source.first_line
+                            ? " · lines " +
+                              source.first_line +
+                              "–" +
+                              source.last_line
+                            : ""}
+                        </summary>
+                        {source.commit && <small>Commit {source.commit}</small>}
+                        <pre>{source.text}</pre>
+                      </details>
+                    ))
+                  )}
+                </div>
+              </article>
+            ))
+          )}
+          {!selected && !generation && (
+            <div className="assistant-welcome">
+              <span className="assistant-orb" aria-hidden="true">
+                ✦
+              </span>
+              <h3>Build with context</h3>
+              <p>
+                Search workspace knowledge, ask a focused question, and inspect
+                every source behind the response.
+              </p>
+              <small>
+                This workspace uses a clearly labeled demo AI provider.
+              </small>
+            </div>
+          )}
+          {(ask.isPending || recover.isPending) && (
+            <p className="assistant-generating" role="status">
+              Generating {streamProvider || "assistant"} response…
+            </p>
+          )}
+          {generation && (
+            <section
+              className="assistant-generation"
+              aria-label="Current generation"
+            >
+              {generation.question && <h3>{generation.question}</h3>}
+              {generation.retrieval_mode && (
+                <small>{generation.retrieval_mode} retrieval</small>
+              )}
+              <p>
+                {generation.status} · attempt {generation.attempt}
+              </p>
+              <div
+                className="generation-toolbar"
+                role="group"
+                aria-label="Generation controls"
+              >
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={retryConsent}
+                    onChange={(event) => setRetryConsent(event.target.checked)}
+                  />
+                  Allow configured external AI processing when recovering or
+                  retrying this request
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void cancelGeneration().catch(() => recover.mutate(false))
+                  }
+                >
+                  Cancel generation
+                </button>
+                <button
+                  type="button"
+                  disabled={ask.isPending || recover.isPending}
+                  onClick={() => recover.mutate(false)}
+                >
+                  Recover response
+                </button>
+                <button
+                  type="button"
+                  disabled={ask.isPending || recover.isPending}
+                  onClick={() => recover.mutate(true)}
+                >
+                  Retry stopped generation
+                </button>
+                <button
+                  type="button"
+                  disabled={erase.isPending}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "Remove saved request input and partial output? Completed answers remain in conversation history.",
+                      )
+                    )
+                      erase.mutate();
+                  }}
+                >
+                  Delete request data
+                </button>
+                <button
+                  type="button"
+                  disabled={ask.isPending || recover.isPending}
+                  onClick={() => {
+                    setGeneration(null);
+                    setPartial("");
+                    submission.current = null;
+                    sessionStorage.removeItem(storageKey);
+                  }}
+                >
+                  Dismiss generation
+                </button>
+              </div>
+              <div
+                className="generation-output"
+                role="region"
+                aria-label="Streaming answer"
+                tabIndex={0}
+              >
+                <SafeMarkdown body={partial} />
+              </div>
+            </section>
+          )}
+          {recover.error && <ErrorNotice error={recover.error} />}
+          {erase.error && <ErrorNotice error={erase.error} />}
+          {erased && !generation && (
+            <p role="status">
+              Request data removed. Completed answers remain in conversation
+              history.
+            </p>
+          )}
+        </div>
+        {ask.error && (
+          <p className="assistant-recovery-hint">
+            Recover the saved request after a network failure. Retrying a
+            stopped attempt starts a new provider call.
+          </p>
+        )}
+        <fieldset
+          className="assistant-composer"
+          disabled={recover.isPending || erase.isPending}
         >
-          Delete conversation
-        </button>
-      )}
-      {remove.error && <ErrorNotice error={remove.error} />}
-      {selected && thread.isPending ? (
-        <Loading />
-      ) : thread.error ? (
-        <ErrorNotice error={thread.error} retry={thread.refetch} />
-      ) : (
-        thread.data?.messages.map((message, index) => (
-          <article key={index}>
-            <h3>{message.question}</h3>
-            <small>{message.provider} response</small>
-            <small>{message.retrieval_mode ?? "keyword"} retrieval</small>
-            <SafeMarkdown body={message.answer} />
-            <h4>Sources</h4>
-            {message.sources.length === 0 ? (
-              <p>No supporting sources found.</p>
-            ) : (
-              message.sources.map((source, i) => (
-                <details key={source.id}>
-                  <summary>
-                    [{i + 1}] {source.title}
-                    {source.first_line
-                      ? " · lines " + source.first_line + "–" + source.last_line
-                      : ""}
-                  </summary>
-                  {source.commit && <small>Commit {source.commit}</small>}
-                  <pre>{source.text}</pre>
-                </details>
-              ))
-            )}
-          </article>
-        ))
-      )}
-      {!selected && (
-        <p>
-          Ask about debugging, refactoring or engineering knowledge. Demo mode
-          quotes matching workspace passages.
-        </p>
-      )}
-      <fieldset disabled={recover.isPending || erase.isPending}>
-        <Form
-          submit="Ask assistant"
-          onSave={async (data) => {
-            await ask.mutateAsync(data);
-          }}
-        >
-          <label>
-            Retrieval mode
-            <select name="retrieval_mode" defaultValue="keyword">
-              <option value="keyword">Keyword sources</option>
-              <option value="vector" disabled={!vectorAvailable}>
-                Configured vectors (demo provider uses test vectors)
-              </option>
-            </select>
-          </label>
-          <label>
-            Question
-            <textarea name="question" required maxLength={2000} />
-          </label>
-          <label className="check">
-            <input name="external" type="checkbox" />
-            Allow this question, recent conversation and retrieved passages to
-            be sent to the configured external AI provider
-          </label>
-        </Form>
-      </fieldset>
-      {ask.error && (
-        <p>
-          Recover the saved request after a network failure. Retrying a stopped
-          attempt starts a new provider call.
-        </p>
-      )}
+          <Form
+            submit={ask.isPending ? "Thinking…" : "Ask assistant"}
+            className="assistant-composer-form"
+            onSave={async (data) => {
+              await ask.mutateAsync(data);
+              setDraft("");
+              if (composerRef.current)
+                composerRef.current.style.height = "auto";
+            }}
+          >
+            <label className="assistant-composer-question">
+              Question
+              <textarea
+                aria-label="Question"
+                ref={composerRef}
+                name="question"
+                value={draft}
+                onChange={(event) => {
+                  setDraft(event.target.value);
+                  event.target.style.height = "auto";
+                  event.target.style.height =
+                    Math.min(event.target.scrollHeight, 220) + "px";
+                }}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === "Enter" &&
+                    !event.shiftKey &&
+                    !event.nativeEvent.isComposing
+                  ) {
+                    event.preventDefault();
+                    event.currentTarget.form?.requestSubmit();
+                  }
+                }}
+                placeholder="Ask about a bug, code path, or engineering decision…"
+                required
+                maxLength={2000}
+                rows={1}
+              />
+            </label>
+            <div className="assistant-composer-controls">
+              <label>
+                Knowledge retrieval
+                <select name="retrieval_mode" defaultValue="keyword">
+                  <option value="keyword">Keyword search</option>
+                  <option value="vector" disabled={!vectorAvailable}>
+                    Configured vectors (demo provider uses test vectors)
+                  </option>
+                </select>
+              </label>
+              <label className="assistant-consent">
+                <input name="external" type="checkbox" />
+                Allow this question, recent conversation and retrieved passages
+                to be sent to the configured external AI provider
+              </label>
+              <span className="assistant-key-hint">
+                Enter to send · Shift+Enter for a new line
+              </span>
+            </div>
+          </Form>
+        </fieldset>
+      </div>
     </div>
   );
 }

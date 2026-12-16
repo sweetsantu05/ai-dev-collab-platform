@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
+import AxeBuilder from '@axe-core/playwright';
 
 test('knowledge document grounds a persistent private demo conversation',async({page})=>{
  const account=await (await page.request.post('/api/v1/auth/register',{data:{name:'Knowledge engineer',email:'knowledge-'+randomUUID()+'@example.org',password:randomUUID()}})).json();
@@ -25,10 +26,35 @@ test('knowledge document grounds a persistent private demo conversation',async({
  await page.getByRole('button',{name:'Inspect version 2',exact:true}).click();
  await expect(page.getByRole('article',{name:'Document version 2'})).toContainText('Restart deployment with verified health checks.');
  await page.getByRole('button',{name:'Developer assistant',exact:true}).click();
+ await page.setViewportSize({width:390,height:844});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+ expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+ await page.evaluate(()=>window.scrollTo(0,0));
+ await page.screenshot({path:'/tmp/devcollab-assistant-mobile.png'});
+ await page.getByRole('button',{name:'Appearance settings',exact:true}).click();
+ await page.getByRole('button',{name:'Dark',exact:true}).click();
+ await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+ await page.keyboard.press('Escape');
+ expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+ await page.screenshot({path:'/tmp/devcollab-assistant-dark-mobile.png'});
+ await page.setViewportSize({width:1440,height:900});
+ await page.getByRole('button',{name:'Appearance settings',exact:true}).click();
+ await page.getByRole('button',{name:'Light',exact:true}).click();
+ await page.keyboard.press('Escape');
+ await page.getByRole('button',{name:'Review this change for security risks',exact:true}).click();
+ await expect(page.getByLabel('Question',{exact:true})).toHaveValue('Review this change for security risks');
  await page.getByLabel('Question',{exact:true}).fill('Explain deployment restart');
  await page.getByRole('button',{name:'Ask assistant'}).click();
  await expect(page.getByText('demo response',{exact:true})).toBeVisible();
  await expect(page.getByText('Restart deployment with verified health checks.',{exact:false}).first()).toBeVisible();
+ await page.setViewportSize({width:1440,height:900});
+ await page.evaluate(()=>window.scrollTo(0,0));
+ expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+ await page.screenshot({path:'/tmp/devcollab-assistant-desktop.png'});
+ await page.getByLabel('Search history',{exact:false}).fill('does not match');
+ await expect(page.getByText('No conversations match that search.')).toBeVisible();
+ await page.getByLabel('Search history',{exact:false}).fill('deployment restart');
+ await expect(page.getByRole('button',{name:'Explain deployment restart',exact:true})).toBeVisible();
  await page.reload();
  await page.getByRole('button',{name:'Explain deployment restart',exact:true}).click();
  await expect(page.getByText('demo response',{exact:true})).toBeVisible();

@@ -61,10 +61,14 @@ Verification after the changes: backend92 passed, Ruff/mypy pass, frontend10 tes
 
 Issue-detail authoring and dependency links were pushed as `8c907e2` to `feature/devcollab-initial-platform`. The drawer now has safe Markdown preview, project-scoped dependency navigation/add/remove, clearer stale error cleanup and resilient focus restoration. Existing backend permission, same-project, duplicate and cycle protections remain unchanged. Docker Chromium verifies preview sanitization, saves, dependency add/remove and cycle denial; axe/390px checks pass. Screenshots are under `docs/assets/liquid/projects/`.
 
-### Current collaboration workspace milestone (uncommitted)
+### Current visual workspace checkpoint
 
 The assistant/code-block workspace is pushed as `0c60dc5`, the AI code review workspace as `491e09e`, and repository intelligence as `6f5e085`. The current collaboration route polish separates channels, live thread, composer, inbox and activity while retaining existing API and private-channel behavior.
 
 Verified locally: frontend suite (5 files/11 tests), production build, and Docker Chromium two-browser workflow. The full workflow covers messages, notifications, offline catch-up, private access, read persistence and session revoke. Axe passes at desktop light and mobile dark; the 390px composer clears the mobile dock. Screenshots are under `docs/assets/liquid/collaboration/`. Remote Actions for `6f5e085` passed backend/frontend but failed the integration browser step. The metadata does not identify the test, and managed log access is blocked. Local focused collaboration passed in21.4s with all assertions/security and zero retries unchanged.
 
-Next continue knowledge/editor and notification/settings polish, then comprehensive theme/viewport/accessibility/performance acceptance. Commit and push this collaboration slice after docs and diff review. Keep `main` untouched and preserve onboarding/dashboard. Full Liquid Glass redesign remains incomplete.
+The knowledge workspace is implemented and locally verified on the feature branch; see its latest entries in `docs/DEVELOPMENT_PROGRESS.md` and `docs/UI_UX_PROGRESS.md`. Captures are under `docs/assets/liquid/knowledge/`. These code and documentation changes are pending a commit/push.
+
+Remote Actions show two attempts for `97c5c5a`: the first failed backend pytest and skipped integration; the follow-up passed backend/frontend but failed the integration browser regression step. Job metadata does not expose the failing browser test, and managed logs are inaccessible. Do not loosen assertions, retries or security controls. Focused local collaboration and knowledge journeys pass.
+
+Next continue notification/settings polish, then comprehensive route/theme/viewport/accessibility/performance acceptance. Keep `main` untouched and preserve guided onboarding/dashboard. Full Liquid Glass redesign remains incomplete.

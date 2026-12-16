@@ -145,3 +145,47 @@
 @media (prefers-reduced-motion: reduce) {
   .assistant-workspace * { scroll-behavior: auto !important; }
 }
+
+.knowledge-workspace { display: grid; gap: 16px; min-width: 0; }
+.knowledge-workspace-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: linear-gradient(115deg,var(--surface-alt),var(--surface) 70%); }
+.knowledge-workspace-header h3 { margin: 5px 0; font-size: 20px; letter-spacing: -.03em; }
+.knowledge-workspace-header p { margin: 0; color: var(--muted); font-size: 11px; }
+.knowledge-workspace-grid { display: grid; grid-template-columns: minmax(220px,.7fr) minmax(0,1.7fr); align-items: start; gap: 16px; }
+.knowledge-library,.knowledge-editor-pane { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
+.knowledge-library { position: sticky; top: 82px; max-height: calc(100dvh - 110px); overflow: auto; }
+.knowledge-search { display: grid; gap: 6px; color: var(--muted); font-size: 11px; }
+.knowledge-document-list { display: grid; gap: 5px; padding: 0; margin: 14px 0 0; list-style: none; }
+.knowledge-document-link { display: grid; gap: 4px; width: 100%; min-width: 0; padding: 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--ink); text-align: left; }
+.knowledge-document-link:hover,.knowledge-document-link.is-selected { border-color: var(--line); background: var(--surface-alt); }
+.knowledge-document-link strong { overflow-wrap: anywhere; font-size: 11px; }
+.knowledge-document-link small,.knowledge-document-link time { color: var(--muted); font-size: 9px; }
+.knowledge-empty { padding: 14px; border: 1px dashed var(--line-strong); border-radius: 11px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.knowledge-editor-pane { display: grid; gap: 14px; }
+.knowledge-editor-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.knowledge-editor-heading h4 { margin: 5px 0 0; font-size: 16px; overflow-wrap: anywhere; }
+.knowledge-editor-heading > span { flex: 0 0 auto; color: var(--muted); font-size: 10px; }
+.knowledge-editor-form fieldset { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 12px; min-width: 0; padding: 0; border: 0; }
+.knowledge-editor-form label { display: grid; gap: 5px; min-width: 0; color: var(--muted); font-size: 11px; }
+.knowledge-editor-form label:has(textarea) { grid-column: 1 / -1; }
+.knowledge-markdown-editor { min-height: 260px; font: 11px/1.65 var(--mono); resize: vertical; }
+.knowledge-editor-form fieldset > button { justify-self: start; }
+.knowledge-preview { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface-alt); }
+.knowledge-preview-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.knowledge-preview-heading h4 { margin: 0; font-size: 13px; }
+.knowledge-preview-heading span { color: var(--muted); font-size: 9px; }
+.knowledge-document-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.knowledge-editor-pane [aria-label="Document version history"] { padding-top: 14px; border-top: 1px solid var(--line); }
+.knowledge-editor-pane [aria-label="Document version history"] > h2 { margin: 0 0 8px; font-size: 14px; }
+.knowledge-workspace :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 800px) {
+  .knowledge-workspace-grid { grid-template-columns: minmax(0,1fr); }
+  .knowledge-library { position: static; max-height: 240px; }
+  .knowledge-document-list { grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); }
+}
+@media (max-width: 540px) {
+  .knowledge-workspace-header { align-items: flex-start; flex-direction: column; padding: 15px; }
+  .knowledge-library,.knowledge-editor-pane { padding: 13px; }
+  .knowledge-editor-form fieldset { grid-template-columns: minmax(0,1fr); }
+  .knowledge-editor-form label:has(textarea) { grid-column: auto; }
+  .knowledge-markdown-editor { min-height: 220px; }
+}

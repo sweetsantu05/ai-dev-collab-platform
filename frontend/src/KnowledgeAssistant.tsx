@@ -870,7 +870,8 @@ function Knowledge({ path, token }: Props) {
   const docId = params.get("document");
   const cache = useQueryClient(),
     [selected, setSelected] = useState<Document | null>(null),
-    [preview, setPreview] = useState("");
+    [preview, setPreview] = useState(""),
+    [search, setSearch] = useState("");
   const key = [path, token, "knowledge"];
   const projects = useQuery({
     queryKey: [path, token, "knowledge-projects"],
@@ -936,48 +937,87 @@ function Knowledge({ path, token }: Props) {
       ]);
     },
   });
+  const visibleDocuments = documents.data?.filter((doc) =>
+    [doc.title, doc.author_name ?? "", ...doc.tags]
+      .join(" ")
+      .toLocaleLowerCase()
+      .includes(search.trim().toLocaleLowerCase()),
+  );
   if (docId && document.isPending) return <Loading />;
   if (document.error)
     return <ErrorNotice error={document.error} retry={document.refetch} />;
   return (
-    <div className="panel">
-      <h3>Knowledge documents</h3>
-      <button
-        disabled={save.isPending}
-        onClick={() => {
-          setSelected(null);
-          setPreview("");
-          setParams({ view: "knowledge" });
-        }}
-      >
-        New document
-      </button>
-      {documents.isPending ? (
-        <Loading />
-      ) : documents.error ? (
-        <ErrorNotice error={documents.error} retry={documents.refetch} />
-      ) : documents.data.length ? (
-        <ul>
-          {documents.data.map((doc) => (
-            <li key={doc.id}>
-              <button
-                disabled={save.isPending}
-                onClick={() => {
-                  setSelected(doc);
-                  setPreview(doc.body);
-                }}
-              >
-                {doc.title}
-              </button>{" "}
-              · version {doc.version} · {doc.author_name ?? "Unknown author"} ·{" "}
-              {new Date(doc.updated_at).toLocaleString()}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p>No knowledge documents yet.</p>
-      )}
-      <Form
+    <div className="knowledge-workspace">
+      <header className="knowledge-workspace-header">
+        <div>
+          <span className="eyebrow">KNOWLEDGE / WORKSPACE</span>
+          <h3>Knowledge documents</h3>
+          <p>Keep project knowledge readable, linked and versioned.</p>
+        </div>
+        <button
+          disabled={save.isPending}
+          onClick={() => {
+            setSelected(null);
+            setPreview("");
+            setParams({ view: "knowledge" });
+          }}
+        >
+          New document
+        </button>
+      </header>
+      <div className="knowledge-workspace-grid">
+        <aside className="knowledge-library" aria-label="Document navigation">
+          <label className="knowledge-search">
+            Search documents
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Title, author or tag"
+            />
+          </label>
+          {documents.isPending ? (
+            <Loading />
+          ) : documents.error ? (
+            <ErrorNotice error={documents.error} retry={documents.refetch} />
+          ) : documents.data.length ? visibleDocuments?.length ? (
+            <ul className="knowledge-document-list">
+              {visibleDocuments.map((doc) => (
+                <li key={doc.id}>
+                  <button
+                    className={selected?.id === doc.id ? "knowledge-document-link is-selected" : "knowledge-document-link"}
+                    aria-label={doc.title}
+                    aria-current={selected?.id === doc.id ? "page" : undefined}
+                    disabled={save.isPending}
+                    onClick={() => {
+                      setSelected(doc);
+                      setPreview(doc.body);
+                      setParams({ view: "knowledge", document: doc.id }, { replace: true });
+                    }}
+                  >
+                    <strong>{doc.title}</strong>
+                    <small>v{doc.version} · {doc.author_name ?? "Unknown author"}</small>
+                    <time dateTime={doc.updated_at}>{new Date(doc.updated_at).toLocaleDateString()}</time>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="knowledge-empty">No documents match that search.</p>
+          ) : (
+            <p className="knowledge-empty">No knowledge documents yet. Create one to start this workspace.</p>
+          )}
+        </aside>
+        <section className="knowledge-editor-pane" aria-label="Knowledge document editor">
+          <div className="knowledge-editor-heading">
+            <div>
+              <span className="eyebrow">{selected ? "DOCUMENT EDITOR" : "NEW DOCUMENT"}</span>
+              <h4>{selected?.title ?? "Start a document"}</h4>
+            </div>
+            <span>{selected ? `Version ${selected.version}` : "Workspace draft"}</span>
+          </div>
+          <Form
+        className="knowledge-editor-form"
         key={selected ? selected.id + ":" + selected.version : "new"}
         submit={selected ? "Save document" : "Create document"}
         onSave={async (data) => {
@@ -1028,13 +1068,17 @@ function Knowledge({ path, token }: Props) {
             required
             maxLength={30000}
             defaultValue={selected?.body ?? ""}
+            className="knowledge-markdown-editor"
             onChange={(e) => setPreview(e.target.value)}
           />
         </label>
       </Form>
-      <h4>Preview</h4>
-      <SafeMarkdown body={preview} />
+      <section className="knowledge-preview" aria-label="Markdown preview">
+        <div className="knowledge-preview-heading"><h4>Preview</h4><span>Markdown · safe rendering</span></div>
+        <SafeMarkdown body={preview} />
+      </section>
       {selected && (
+        <div className="knowledge-document-actions">
         <button
           disabled={save.isPending}
           onClick={() => {
@@ -1050,6 +1094,7 @@ function Knowledge({ path, token }: Props) {
         >
           Archive document
         </button>
+        </div>
       )}
       {selected && (
         <DocumentHistory
@@ -1060,6 +1105,8 @@ function Knowledge({ path, token }: Props) {
         />
       )}
       {save.error && <ErrorNotice error={save.error} />}
+        </section>
+      </div>
     </div>
   );
 }
@@ -1101,7 +1148,7 @@ function DocumentHistory({
   });
   return (
     <section aria-label="Document version history">
-      <h4>Version history</h4>
+      <h2>Version history</h2>
       <p>
         Read-only snapshots. Historical versions do not participate in current
         retrieval.
@@ -1145,9 +1192,9 @@ function DocumentHistory({
           <ErrorNotice error={revision.error} retry={revision.refetch} />
         ) : (
           <article aria-label={"Document version " + version}>
-            <h5>
+            <h3>
               {revision.data.title} · version {version}
-            </h5>
+            </h3>
             <SafeMarkdown body={revision.data.body ?? ""} />
           </article>
         ))}

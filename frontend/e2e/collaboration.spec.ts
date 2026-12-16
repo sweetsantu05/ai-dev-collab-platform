@@ -52,7 +52,11 @@ test('two authorized browsers exchange persistent messages and notification stat
   await second.setViewportSize({width:1280,height:900});
   await second.getByRole('button',{name:'Switch to light theme',exact:true}).click();
   await expect(second.getByRole('heading',{name:/Notifications/})).toContainText('1 unread');
+  const opacityOnOpen=second.locator('#notification-menu').evaluate(panel=>new Promise<number>(resolve=>{
+   panel.addEventListener('toggle',()=>resolve(Number(getComputedStyle(panel).opacity)),{once:true});
+  }));
   await second.getByRole('button',{name:'Notifications',exact:true}).click();
+  expect(await opacityOnOpen).toBe(1);
   const notificationCenter=second.getByRole('region',{name:'Notification center'});
   await expect(notificationCenter.getByText('message created',{exact:true})).toBeVisible();
   await expect(notificationCenter.getByText('Posted in #engineering',{exact:true})).toBeVisible();

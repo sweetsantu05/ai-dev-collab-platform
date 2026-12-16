@@ -5,7 +5,7 @@ The draft PR is the review surface. Record the exact commit and the Actions run 
 | Gate | Current evidence and remaining work |
 |---|---|
 | Backend, frontend and integration CI | The theme correction passed all three jobs at `f3defe5`. Check the job results for the proposed release commit. |
-| Browser and accessibility | The theme checkpoint passed 15 Chromium workflows in hosted CI. Landing was checked in both themes across ten widths. My Work and the review destination have focused screenshots and axe coverage. Finish the route matrix, keyboard and assistive technology acceptance. |
+| Browser and accessibility | The theme checkpoint passed 15 Chromium workflows in hosted CI. [Release acceptance](testing/RELEASE_ACCEPTANCE.md) records 25 sampled views in both themes, focused workflows and screenshots. Finish interaction-state, keyboard and assistive technology acceptance. |
 | Functional requirements | Confirm each release requirement in the feature matrix. Notification recipients and destinations, asynchronous indexing, analytics, and other partial rows remain open. |
 | Data integrity and isolation | Re-run the existing real-service concurrency, worker recovery, tenant and backup checks for the release commit. Verify any new schema migration and rollback against an isolated dataset. |
 | Performance | Record current route and API measurements with workload, environment and dataset. Historical lab measurements cover a limited sample. |

@@ -1,6 +1,6 @@
 # Milestone acceptance
 
-Reconciled baseline de3a3fb; latest pushed read-state checkpoint e73405d has local91-backend/ten-frontend/all14-browser evidence; e73405d has green backend/frontend/integration Actions48753220221; UI foundation4ba45de has green Actions48763560115; the subsequent public checkpoint passes ten frontend tests/build and15 local browser workflows. Evidence is scoped below. A partial status does not certify every requirement in that milestone.
+Current release evidence is scoped by commit in [release acceptance](testing/RELEASE_ACCEPTANCE.md) and [resume work](RESUME_WORK.md). The theme change at `f3defe5` passed 15 local and hosted Chromium workflows and all three Actions jobs. The later review notification checkpoint passed 93 backend tests, 11 frontend tests, a production build and focused native browser checks. Historical evidence below is retained for the specific features it covers. A partial status records that some requirements remain open or need more verification.
 
 | Milestone | Scope | Status | Evidence and remaining acceptance |
 |---|---|---|---|

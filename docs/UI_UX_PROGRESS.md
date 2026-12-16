@@ -153,3 +153,9 @@ The workspace navigation and command palette open a dedicated list of the signed
 ### Review notification destinations
 
 Completed and failed review notices now include an authorized review link while the review exists. Chromium verified the completion-to-review navigation and no axe findings scoped to the open notification panel. Reviewed synthetic capture in `assets/liquid/notifications/review-notification-light.png`.
+
+### Release route sample
+
+Chromium sampled 25 public and protected views in both themes at nine widths, with axe at 320 and 1440 pixels. The 450 page-width checks and 100 axe scans found no issues in the sampled states. See [release acceptance evidence](testing/RELEASE_ACCEPTANCE.md) for the dataset, route list, lab timings and coverage limits.
+
+Opening panels now keep their text opaque during the existing entrance movement. The hosted push isolated a timing-dependent contrast failure in the collaboration notification helper text. Local Chromium verified opening opacity and the original contrast assertions in the focused Compose collaboration and landing cases.

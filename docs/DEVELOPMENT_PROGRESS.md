@@ -317,3 +317,9 @@ Review completion and failure notices open the corresponding review. The inbox r
 Focused Intel, collaboration and private-channel regressions passed (18 tests). Chromium on the migrated SQLite test stack verified a completed demo review and notification deep link, with axe on the notification panel. The API test verifies duplicate submission produces one notice, another workspace has none, and a deleted review has no destination. Frontend 11 unit tests and production build passed.
 
 The review notification checkpoint also passed the full 93-test backend suite, Ruff and mypy. Added a release checklist documenting the current evidence and remaining gates.
+
+### Keep opening surfaces readable
+
+The push check for `5432543` passed backend, frontend, service workflows and backup restore. Its browser suite passed 14/15. The collaboration case failed the notification axe assertion before its reconnect steps, with 4.28:1 helper-text contrast in the opening panel. The PR run for the same source passed all jobs, consistent with the failure depending on animation timing.
+
+The shared entrance animation now keeps dialogs and popovers fully opaque while retaining movement. A local comparison of the previous and corrected keyframes measured opening opacity 0 and 1 respectively. The existing two-browser test now asserts full opacity on the notification panel's opening event and retains the original axe, reconnect and authorization assertions. The corrected production frontend passed the collaboration and landing workflows (2/2) against the existing Compose services. Frontend 11 unit tests and production build passed.

@@ -28,8 +28,21 @@ test('knowledge document grounds a persistent private demo conversation',async({
  await page.getByLabel('Search documents',{exact:true}).fill('not found');
  await expect(page.getByText('No documents match that search.')).toBeVisible();
  await page.getByLabel('Search documents',{exact:true}).fill('deployment');
+ let finishDetail!: () => void;
+ const detailReady = new Promise<void>(resolve => { finishDetail = resolve; });
+ const detailUrl = /\/api\/v1\/workspaces\/[^/]+\/intel\/knowledge\/[^/?]+$/;
+ await page.route(detailUrl, async route => {
+  await detailReady;
+  await route.continue();
+ });
  await page.getByRole('button',{name:'Deployment guide',exact:true}).click();
+ try {
+  await expect(page.getByLabel('Markdown content')).toHaveCount(0);
+ } finally {
+  finishDetail();
+ }
  await expect(page.getByLabel('Associated project')).toHaveValue(project.id);
+ await page.unroute(detailUrl);
  await page.getByLabel('Markdown content').fill('# Deployments\n\nRestart deployment with verified health checks.\n\n```typescript\nconst checks = ["liveness", "readiness"];\n```');
  await page.getByRole('button',{name:'Save document',exact:true}).click();
  await page.getByRole('button',{name:'Deployment guide',exact:true}).click();

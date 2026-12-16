@@ -97,9 +97,14 @@ test("sprint creation assignment progress and completion preserve unfinished wor
   await expect(progress).toContainText("3 of 8 estimate points completed");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.locator(".sprint-card").screenshot({ path: "/tmp/devcollab-sprint-planning-light-1440.png" });
-  await page
-    .getByRole("button", { name: "Complete sprint", exact: true })
-    .click();
+  const [completed] = await Promise.all([
+    page.waitForResponse(response =>
+      response.url().endsWith("/sprints/" + sprint.id) &&
+      response.request().method() === "PATCH"
+    ),
+    page.getByRole("button", { name: "Complete sprint", exact: true }).click(),
+  ]);
+  expect(completed.status()).toBe(200);
   await expect(
     page.getByRole("button", { name: "Complete sprint", exact: true }),
   ).toHaveCount(0);

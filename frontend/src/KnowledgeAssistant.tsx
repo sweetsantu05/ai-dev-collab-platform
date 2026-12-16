@@ -869,8 +869,7 @@ function Knowledge({ path, token }: Props) {
   const [params, setParams] = useSearchParams();
   const docId = params.get("document");
   const cache = useQueryClient(),
-    [selected, setSelected] = useState<Document | null>(null),
-    [preview, setPreview] = useState(""),
+    [draftPreview, setDraftPreview] = useState<{ editorKey: string; body: string } | null>(null),
     [search, setSearch] = useState("");
   const key = [path, token, "knowledge"];
   const projects = useQuery({
@@ -891,12 +890,9 @@ function Knowledge({ path, token }: Props) {
     enabled: !!docId,
     queryFn: () => request<Document>(path + "/knowledge/" + docId, {}, token),
   });
-  useEffect(() => {
-    if (document.data) {
-      setSelected(document.data);
-      setPreview(document.data.body);
-    }
-  }, [document.data]);
+  const selected = docId ? document.data : undefined;
+  const editorKey = selected ? selected.id + ":" + selected.version : "new";
+  const preview = draftPreview?.editorKey === editorKey ? draftPreview.body : selected?.body ?? "";
   const save = useMutation({
     mutationFn: ({
       data,
@@ -926,8 +922,7 @@ function Knowledge({ path, token }: Props) {
       );
     },
     onSuccess: async () => {
-      setSelected(null);
-      setPreview("");
+      setDraftPreview(null);
       setParams({ view: "knowledge" });
       await Promise.all([
         cache.invalidateQueries({ queryKey: key }),
@@ -957,8 +952,7 @@ function Knowledge({ path, token }: Props) {
         <button
           disabled={save.isPending}
           onClick={() => {
-            setSelected(null);
-            setPreview("");
+            setDraftPreview(null);
             setParams({ view: "knowledge" });
           }}
         >
@@ -990,8 +984,7 @@ function Knowledge({ path, token }: Props) {
                     aria-current={selected?.id === doc.id ? "page" : undefined}
                     disabled={save.isPending}
                     onClick={() => {
-                      setSelected(doc);
-                      setPreview(doc.body);
+                      setDraftPreview(null);
                       setParams({ view: "knowledge", document: doc.id }, { replace: true });
                     }}
                   >
@@ -1018,7 +1011,7 @@ function Knowledge({ path, token }: Props) {
           </div>
           <Form
         className="knowledge-editor-form"
-        key={selected ? selected.id + ":" + selected.version : "new"}
+        key={editorKey}
         submit={selected ? "Save document" : "Create document"}
         onSave={async (data) => {
           await save.mutateAsync({ data });
@@ -1069,7 +1062,7 @@ function Knowledge({ path, token }: Props) {
             maxLength={30000}
             defaultValue={selected?.body ?? ""}
             className="knowledge-markdown-editor"
-            onChange={(e) => setPreview(e.target.value)}
+            onChange={(e) => setDraftPreview({ editorKey, body: e.target.value })}
           />
         </label>
       </Form>

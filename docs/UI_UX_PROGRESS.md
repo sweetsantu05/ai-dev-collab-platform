@@ -85,3 +85,9 @@ Lighthouse13.8.0 mobile simulation, localhost/shared Cloud, one sample before/af
 - Inspected `docs/assets/liquid/assistant/assistant-desktop-1440.png`, `assistant-mobile-390.png` and `assistant-dark-mobile-390.png`. Removed composer overlap with answer content. At390px the workspace has no horizontal overflow and axe reports no violations in light and dark themes.
 - `knowledge.spec.ts` passes with local history search, suggested prompt, persistent conversation and mobile axe coverage. The three streaming tests pass for keyboard submission, cancellation/recovery, idempotent lost completion and data erasure. Frontend unit suite and production build pass.
 - Next: assistant answer/code-block controls, then improve remaining AI review, repository intelligence, knowledge and collaboration screens while preserving their APIs. The broader transformation and all-theme acceptance remain incomplete.
+
+### Assistant fenced code blocks (2026-12-16)
+
+- Added language-labeled fenced code blocks with copy feedback and expand/collapse controls to assistant and knowledge Markdown. Rendering stays escaped/text-only; unsafe HTML/images remain excluded.
+- Verified copy, language, and expand/collapse in unit tests and in the saved knowledge-document browser workflow. Clipboard contents were read back, and the 1440px block capture is `docs/assets/liquid/assistant/assistant-codeblock-1440.png`.
+- Frontend suite (5 files/11 tests), production build, and Docker Chromium knowledge workflow pass. Further assistant and route work remains.

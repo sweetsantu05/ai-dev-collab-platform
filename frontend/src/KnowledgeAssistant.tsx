@@ -1,4 +1,10 @@
-import { useState, useEffect, useRef } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+  isValidElement,
+  type ReactNode,
+} from "react";
 import { useSearchParams } from "react-router-dom";
 import { ToolsPanel } from "./ToolsPanel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -56,10 +62,64 @@ export function SafeMarkdown({ body }: { body: string }) {
           a: (props) => (
             <a {...props} target="_blank" rel="noreferrer noopener" />
           ),
+          pre: ({ children }) => <MarkdownCodeBlock>{children}</MarkdownCodeBlock>,
         }}
       >
         {body}
       </Markdown>
+    </div>
+  );
+}
+
+function markdownText(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(markdownText).join("");
+  if (isValidElement<{ children?: ReactNode }>(node))
+    return markdownText(node.props.children);
+  return "";
+}
+
+function MarkdownCodeBlock({ children }: { children: ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+  const [copyStatus, setCopyStatus] = useState("");
+  const codeElement = isValidElement<{
+    className?: string;
+    children?: ReactNode;
+  }>(children)
+    ? children
+    : null;
+  const language =
+    codeElement?.props.className?.match(/language-([\w-]+)/)?.[1] ?? "text";
+  const source = markdownText(codeElement?.props.children ?? children);
+  const copy = async () => {
+    try {
+      await window.navigator.clipboard.writeText(source);
+      setCopyStatus("Copied");
+    } catch {
+      setCopyStatus("Copy failed");
+    }
+  };
+  return (
+    <div className="assistant-code-block">
+      <header>
+        <span className="assistant-code-language">{language}</span>
+        <div role="group" aria-label="Code block controls">
+          <span aria-live="polite">{copyStatus}</span>
+          <button type="button" onClick={() => void copy()}>
+            {copyStatus === "Copied" ? "Copied code" : "Copy code"}
+          </button>
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded ? "Collapse code" : "Expand code"}
+          </button>
+        </div>
+      </header>
+      <pre className={expanded ? "assistant-code-expanded" : ""}>
+        {children}
+      </pre>
     </div>
   );
 }

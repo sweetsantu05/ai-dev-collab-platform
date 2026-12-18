@@ -19,6 +19,7 @@ interface Repo {
   indexed_mode?: string;
   sync_required?: boolean;
   synced_at: string;
+  snapshot_limits?: string[];
   branches: string[];
   commits: { sha: string; title: string }[];
   pulls: { number: number; title: string; state: string }[];
@@ -26,6 +27,7 @@ interface Repo {
 interface Detail {
   title: string;
   files: { path: string; patch: string }[];
+  page_limit?: boolean;
 }
 export function GitHubPanel({
   workspaceId,
@@ -97,7 +99,7 @@ export function GitHubPanel({
   });
   const detail = useQuery({
     queryKey: [...key, selected],
-    enabled: !!selected && !!repos.data?.some((r) => r.id === selected.id),
+    enabled: !!selected && (!!repos.data?.some((r) => r.id === selected.id) || repository.data?.id === selected.id),
     queryFn: ({ signal }) =>
       request<Detail>(
         base + "/" + selected!.id + "/pulls/" + selected!.number,
@@ -232,6 +234,13 @@ export function GitHubPanel({
             · {repo.branch}
           </p>
           <p>{repo.description}</p>
+          <p>
+            Last synced <time dateTime={repo.synced_at}>{new Date(repo.synced_at).toLocaleString()}</time>
+            {repo.sync_required && " · Updates available"}
+          </p>
+          {!!repo.snapshot_limits?.length && (
+            <p>Preview limit reached for {repo.snapshot_limits.join(", ")}.</p>
+          )}
           <label>
             Index branch for {repo.slug}
             <select
@@ -240,6 +249,7 @@ export function GitHubPanel({
                 setBranches({ ...branches, [repo.id]: e.target.value })
               }
             >
+              {!repo.branches.includes(repo.branch) && <option>{repo.branch}</option>}
               {repo.branches.map((branch) => (
                 <option key={branch}>{branch}</option>
               ))}
@@ -335,6 +345,7 @@ export function GitHubPanel({
             <div>
               {detail.isLoading && <p>Loading changes…</p>}
               {detail.error && <p role="alert">{detail.error.message}</p>}
+              {detail.data?.page_limit && <p>Showing the first {detail.data.files.length} changed files.</p>}
               {detail.data?.files.map((f) => (
                 <details key={f.path} open>
                   <summary>{f.path}</summary>

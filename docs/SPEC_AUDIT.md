@@ -67,7 +67,7 @@ Evidence: backend pytest (91 after channel read-cursor acceptance), ten Vitest c
 |13 / 19|Signed webhook signature/replay identity and sync-required marker|VERIFIED|GitHub integration signed fixtures; no raw payload persistence|
 |13 / 19|OAuth/PKCE, encrypted user tokens and expiry lifecycle|NOT_IMPLEMENTED|Server secret/allowlist mechanism exists; no stored per-user OAuth credentials|
 |13 / 19|Live private/revoked/renamed/rate-limit behavior|BLOCKED|No authorized real integration credentials used; safe fixture coverage available|
-|13 / 19|Issue↔commit/PR links and complete API pagination/backoff/sync summaries|PARTIALLY_VERIFIED|Issue links are validated against connected snapshots and removed on disconnect. Complete provider pagination, backoff and sync summaries remain open.|
+|13 / 19|Issue↔commit/PR links and API pagination/backoff/sync summaries|PARTIALLY_VERIFIED|Issue links use connected snapshots. Provider browsing covers up to three pages per list, one transient retry, throttle hints and sync status. Larger repositories and authorized live integrations remain open.|
 |14 / 23|Immutable approved branch/commit acquisition, exclusions/size/secret checks/chunks|VERIFIED|github_routes/retrieval tests and indexed fixture browser flow|
 |14 / 23|Atomic replacement/disconnect stale source/vector cleanup|VERIFIED|API/browser/actual vector cleanup tests|
 |14 / 23,34|Durable indexing progress/cancel/retry and large incremental reindexing|PARTIALLY_VERIFIED|Durable background jobs, progress, cancel/retry and PostgreSQL/RabbitMQ worker crash recovery verified on fixtures. Unchanged snapshots preserve the current index. Changed snapshots still use bounded atomic whole replacement.|
@@ -112,7 +112,7 @@ Evidence: backend pytest (91 after channel read-cursor acceptance), ten Vitest c
 
 ## Next priority from this audit
 
-Priority P0 gaps include startup and migration failures, resource exhaustion and role-based browser acceptance. Priority P1 gaps include direct project repository associations, provider pagination and backoff, private-channel manager recovery, non-channel push notices and external integration acceptance. See [RESUME_WORK.md](RESUME_WORK.md) for the latest exact-SHA evidence.
+Priority P0 gaps include startup and migration failures, resource exhaustion and role-based browser acceptance. Priority P1 gaps include direct project repository associations, large repository indexing, private-channel manager recovery, non-channel push notices and external integration acceptance. See [RESUME_WORK.md](RESUME_WORK.md) for the latest exact-SHA evidence.
 
 The dedicated My Work page required by section 29 is implemented. The tenant and assignment filters, archive handling, and pagination have backend regression coverage. Chromium verified desktop light and 320 px dark on a migrated SQLite test stack. See the latest resume checkpoint for PostgreSQL/CI status. The broader route and interaction acceptance remains partial.
 

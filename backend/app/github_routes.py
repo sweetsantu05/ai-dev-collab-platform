@@ -5,6 +5,7 @@ import binascii
 import hashlib
 import hmac
 import json
+import math
 import os
 import re
 import time
@@ -31,6 +32,9 @@ router = APIRouter(prefix="/workspaces/{workspace_id}/github", tags=["GitHub"])
 SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")
 EXAMPLE = "example/compass"
 MAX_RESPONSE = 2_000_000
+GITHUB_READ_BUDGET = 30
+GITHUB_PAGE_LIMIT = 3
+GITHUB_TRANSIENT_STATUSES = {408, 500, 502, 503, 504}
 
 
 class Connection(Base):
@@ -80,39 +84,116 @@ class Connect(BaseModel):
         return value.lower()
 
 
-def github(slug: str, route: str, *, use_configured_token: bool = True, **params):
+def configured_github_token(slug: str) -> str | None:
+    allowed = {
+        entry.strip().casefold()
+        for entry in os.getenv("GITHUB_ALLOWED_REPOSITORIES", "").split(",")
+    }
+    return os.getenv("GITHUB_INTEGRATION_TOKEN") if slug.casefold() in allowed else None
+
+
+def github(
+    slug: str,
+    route: str,
+    *,
+    use_configured_token: bool = False,
+    deadline: float | None = None,
+    **params,
+):
     # The destination and route are generated here, and redirects are disabled.
     # Bound decoded bytes too, since upstream error pages can be unexpectedly large.
     headers = {"Accept": "application/vnd.github+json"}
-    allowed = {
-        entry.strip().lower()
-        for entry in os.getenv("GITHUB_ALLOWED_REPOSITORIES", "").split(",")
-        if entry.strip()
-    }
-    token = os.getenv("GITHUB_INTEGRATION_TOKEN")
-    if use_configured_token and token and slug.lower() in allowed:
+    if use_configured_token:
+        token = configured_github_token(slug)
+        if not token:
+            raise HTTPException(
+                403, "Repository is no longer authorized for configured reads"
+            )
         headers["Authorization"] = "Bearer " + token
-    try:
-        with httpx.stream(
-            "GET",
-            f"https://api.github.com/repos/{slug}{route}",
-            params=params,
-            timeout=8,
-            headers=headers,
-        ) as resp:
-            if resp.status_code == 404:
-                raise HTTPException(404, "Public repository or resource unavailable")
-            if resp.status_code in {403, 429}:
-                raise HTTPException(503, "GitHub access limited. Retry later.")
-            resp.raise_for_status()
-            data = bytearray()
-            for chunk in resp.iter_bytes(32768):
-                data.extend(chunk)
-                if len(data) > MAX_RESPONSE:
-                    raise HTTPException(502, "GitHub response exceeds browsing limit")
-            return json.loads(data)
-    except (httpx.HTTPError, ValueError) as exc:
-        raise HTTPException(502, "GitHub request failed") from exc
+    deadline = (
+        deadline if deadline is not None else time.monotonic() + GITHUB_READ_BUDGET
+    )
+    for attempt in range(2):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise HTTPException(503, "GitHub read time budget exceeded")
+        try:
+            with httpx.stream(
+                "GET",
+                f"https://api.github.com/repos/{slug}{route}",
+                params=params,
+                timeout=min(8, remaining),
+                headers=headers,
+                follow_redirects=False,
+            ) as resp:
+                if resp.status_code == 404:
+                    raise HTTPException(
+                        404, "Public repository or resource unavailable"
+                    )
+                if resp.status_code in {403, 429} or (
+                    resp.status_code == 503 and "Retry-After" in resp.headers
+                ):
+                    raise HTTPException(
+                        503,
+                        "GitHub access limited. Retry later.",
+                        headers={"Retry-After": str(github_retry_delay(resp.headers))},
+                    )
+                resp.raise_for_status()
+                data = bytearray()
+                for chunk in resp.iter_bytes(32768):
+                    if time.monotonic() >= deadline:
+                        raise HTTPException(503, "GitHub read time budget exceeded")
+                    data.extend(chunk)
+                    if len(data) > MAX_RESPONSE:
+                        raise HTTPException(
+                            502, "GitHub response exceeds browsing limit"
+                        )
+                return json.loads(data)
+        except (httpx.HTTPError, ValueError) as exc:
+            transient = isinstance(
+                exc, (httpx.TimeoutException, httpx.NetworkError)
+            ) or (
+                isinstance(exc, httpx.HTTPStatusError)
+                and exc.response.status_code in GITHUB_TRANSIENT_STATUSES
+            )
+            if attempt or not transient or deadline - time.monotonic() <= 0.25:
+                raise HTTPException(502, "GitHub request failed") from exc
+            time.sleep(0.25)
+    raise RuntimeError("GitHub read attempts exhausted")
+
+
+def github_retry_delay(headers: httpx.Headers) -> int:
+    retry_after = headers.get("Retry-After", "")
+    if re.fullmatch(r"[0-9]{1,10}", retry_after):
+        return max(1, min(3600, int(retry_after)))
+    reset = headers.get("X-RateLimit-Reset", "")
+    if headers.get("X-RateLimit-Remaining") == "0" and re.fullmatch(
+        r"[0-9]{1,10}", reset
+    ):
+        return max(1, min(3600, math.ceil(int(reset) - time.time())))
+    return 60
+
+
+def github_pages(
+    slug: str, route: str, *, per_page: int, configured: bool, deadline: float, **params
+) -> tuple[list[dict], bool]:
+    items: list[dict] = []
+    for page in range(1, GITHUB_PAGE_LIMIT + 1):
+        batch = github(
+            slug,
+            route,
+            per_page=per_page,
+            page=page,
+            deadline=deadline,
+            use_configured_token=configured,
+            **params,
+        )
+        if not isinstance(batch, list) or len(batch) > per_page:
+            raise HTTPException(502, "Unexpected GitHub response format")
+        items.extend(batch)
+        if len(batch) < per_page:
+            return items, False
+    return items, True
 
 
 def load_snapshot(mode: str, slug: str) -> dict:
@@ -126,22 +207,42 @@ def load_snapshot(mode: str, slug: str) -> dict:
             "commits": [{"sha": "a" * 40, "title": "Document route matching"}],
             "pulls": [{"number": 1, "title": "Add normalized routes", "state": "open"}],
         }
-    if mode == "configured":
-        allowed = {
-            entry.strip().lower()
-            for entry in os.getenv("GITHUB_ALLOWED_REPOSITORIES", "").split(",")
-        }
-        if not os.getenv("GITHUB_INTEGRATION_TOKEN") or slug.lower() not in allowed:
-            raise HTTPException(
-                503, "Configure an app token and explicit repository allowlist"
-            )
+    configured = mode == "configured"
+    if configured and not configured_github_token(slug):
+        raise HTTPException(
+            503, "Configure an app token and explicit repository allowlist"
+        )
+    deadline = time.monotonic() + GITHUB_READ_BUDGET
     try:
-        meta = github(slug, "")
+        meta = github(slug, "", deadline=deadline, use_configured_token=configured)
         if meta["private"] and mode != "configured":
             raise HTTPException(403, "Public repository required")
-        branches = github(slug, "/branches", per_page=25)
-        commits = github(slug, "/commits", per_page=20) if branches else []
-        pulls = github(slug, "/pulls", per_page=20, state="all")
+        branches, branch_limit = github_pages(
+            slug,
+            "/branches",
+            per_page=25,
+            configured=configured,
+            deadline=deadline,
+        )
+        commits, commit_limit = (
+            github_pages(
+                slug,
+                "/commits",
+                per_page=20,
+                configured=configured,
+                deadline=deadline,
+            )
+            if branches
+            else ([], False)
+        )
+        pulls, pull_limit = github_pages(
+            slug,
+            "/pulls",
+            per_page=20,
+            configured=configured,
+            deadline=deadline,
+            state="all",
+        )
         return {
             "branch": meta["default_branch"],
             "description": (meta.get("description") or "")[:512],
@@ -151,17 +252,29 @@ def load_snapshot(mode: str, slug: str) -> dict:
                 for c in commits
             ],
             "pulls": [{k: pr[k] for k in ("number", "title", "state")} for pr in pulls],
+            "snapshot_limits": [
+                label
+                for label, reached in (
+                    ("branches", branch_limit),
+                    ("commits", commit_limit),
+                    ("pull requests", pull_limit),
+                )
+                if reached
+            ],
         }
     except (KeyError, TypeError, AttributeError) as exc:
         raise HTTPException(502, "Unexpected GitHub response format") from exc
 
 
 def present(row: Connection):
+    synced_at = row.synced_at
+    if synced_at.tzinfo is None:
+        synced_at = synced_at.replace(tzinfo=UTC)
     return {
         "id": row.id,
         "slug": row.slug,
         "mode": row.mode,
-        "synced_at": row.synced_at,
+        "synced_at": synced_at,
         **row.snapshot,
     }
 
@@ -296,10 +409,17 @@ def pull(
         }
     if row.mode == "fixture" or number <= 0:
         raise HTTPException(404, "Pull request unavailable")
-    files = github(row.slug, f"/pulls/{number}/files", per_page=10)
+    files, page_limit = github_pages(
+        row.slug,
+        f"/pulls/{number}/files",
+        per_page=10,
+        configured=row.mode == "configured",
+        deadline=time.monotonic() + GITHUB_READ_BUDGET,
+    )
     try:
         return {
             "title": f"Pull request #{number}",
+            "page_limit": page_limit,
             "files": [
                 {"path": f["filename"], "patch": (f.get("patch") or "")[:4000]}
                 for f in files
@@ -334,13 +454,14 @@ def source_snapshot(
             "README.md": "# Compass\nRoute normalization removes surrounding slashes.",
             ".env": "SYNTHETIC_EXCLUDED=fixture",
         }
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + GITHUB_READ_BUDGET
     configured = row.mode == "configured"
     try:
         commit = github(
             row.slug,
             "/commits/" + quote(branch, safe=""),
             use_configured_token=configured,
+            deadline=deadline,
         )
         sha = commit["sha"]
         tree_sha = commit["commit"]["tree"]["sha"]
@@ -352,6 +473,7 @@ def source_snapshot(
             row.slug,
             "/git/trees/" + tree_sha,
             use_configured_token=configured,
+            deadline=deadline,
             recursive=1,
         )
         if tree.get("truncated") or len(tree["tree"]) > 2000:
@@ -378,7 +500,10 @@ def source_snapshot(
             if not re.fullmatch(r"[a-f0-9]{40,64}", entry["sha"]):
                 raise ValueError("Invalid blob metadata")
             blob = github(
-                row.slug, "/git/blobs/" + entry["sha"], use_configured_token=configured
+                row.slug,
+                "/git/blobs/" + entry["sha"],
+                use_configured_token=configured,
+                deadline=deadline,
             )
             if progress:
                 progress(index, len(entries))
@@ -402,15 +527,10 @@ def source_snapshot(
 
 
 def require_index_eligibility(row: Connection) -> None:
-    if row.mode == "configured":
-        allowed = {
-            entry.strip().casefold()
-            for entry in os.getenv("GITHUB_ALLOWED_REPOSITORIES", "").split(",")
-        }
-        if not os.getenv("GITHUB_INTEGRATION_TOKEN") or row.slug not in allowed:
-            raise HTTPException(
-                403, "Repository is no longer authorized for configured indexing"
-            )
+    if row.mode == "configured" and not configured_github_token(row.slug):
+        raise HTTPException(
+            403, "Repository is no longer authorized for configured indexing"
+        )
 
 
 def publish_index(

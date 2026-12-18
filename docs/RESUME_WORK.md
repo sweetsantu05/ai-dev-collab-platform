@@ -148,3 +148,7 @@ Transactional history checkpoint `42a96bc1ccabdb9aee8e65781fbe077de74b31c2` pass
 ### Issue repository references
 
 Hierarchy and project knowledge are pushed at `7ea18cfdd764c78097aad9068ef46da8c9c0fc21`. Migration `170_issue_repository_references` adds validated issue links to connected commits and pull requests. The project overview derives its repository list from active issues. Use the repository Chromium regression and `backend/tests/test_work_references.py` to check attachment, scope and disconnect cleanup. Continue with repository pagination and provider backoff, then private-channel manager recovery and remaining role-based acceptance. Record external-provider and deployment verification separately from synthetic runs.
+
+### Bounded GitHub reads
+
+Repository reference checkpoint `206ac9bf9435d1f65a2cf8c7f4aa9594b11e27c6` is pushed. GitHub snapshots now use capped pagination, retry one transient read, and return `Retry-After` on throttles. Failed synchronization preserves the previous snapshot. The repo card reports sync time and preview limits. Recheck with `backend/tests/test_github_integration.py` and the synthetic repository Chromium flow. Continue with private-channel manager recovery, direct project repository associations, and real-provider acceptance when authorized credentials are available.

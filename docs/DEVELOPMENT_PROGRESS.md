@@ -383,3 +383,9 @@ Issue editors can attach and remove commits and pull requests from connected rep
 API checks cover commits, pull requests, duplicate attachment, invalid references, cross-workspace and cross-project requests, viewer permissions, removal and disconnect cleanup. The browser regression uses the existing synthetic repository. Provider-wide pagination, rate-limit backoff and direct project associations independent of issues remain open.
 
 A disposable PostgreSQL database passed migration upgrade, downgrade and a second upgrade. Schema inspection confirmed both cascading foreign keys and uniqueness across issue, repository, kind and reference. The first broad browser run caught a duplicate hierarchy landmark when switching issues. Distinct React keys reset each panel correctly when the active issue changes.
+
+### Bounded GitHub reads
+
+GitHub metadata synchronization now reads up to three pages each for branches, commits and pull requests. Pull request details read up to three pages of changed files. Requests construct pages on the fixed GitHub API host, share a read deadline and retry a transient network or upstream failure once. Throttled responses return `Retry-After`, and a failed sync preserves the previous snapshot and its timestamp. Public connections make unauthenticated reads. Configured reads require the token and repository allowlist on every request. The repository page displays the last synchronization time, pending updates and preview limits.
+
+Transport-fixture tests verify the second page, the page cap, the fixed host, credential scope, a transient retry, a throttled sync preserving its snapshot, and local revocation of configured reads. Unauthenticated live checks read this repository and retrieved 60 commits and 60 pull requests from `pytest-dev/pytest`. Live private repository behavior requires an authorized integration.

@@ -23,8 +23,14 @@ jobs:
         working-directory: backend
       - run: uv run mypy app --ignore-missing-imports
         working-directory: backend
-      - run: uv run pytest -q
+      - name: Run backend tests and report coverage
+        run: uv run pytest -q --cov=app --cov-report=term-missing --cov-report=xml:coverage.xml
         working-directory: backend
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: backend-coverage
+          path: backend/coverage.xml
+          retention-days: 7
       - run: uvx --from pip-audit==2.10.1 pip-audit --path .venv/lib/python3.12/site-packages
         working-directory: backend
   frontend:

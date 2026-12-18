@@ -267,11 +267,15 @@ def validate_links(
             )
     parent = fields.get("parent_id")
     seen = {issue_id}
-    while parent is not None:
+    for _ in range(32):
+        if parent is None:
+            return
         if parent in seen:
             raise HTTPException(422, "Parent relationship would form a cycle")
         seen.add(parent)
         parent = issue_for(db, project.id, parent).parent_id
+    if parent is not None:
+        raise HTTPException(422, "Issue ancestry exceeds the supported depth")
 
 
 @router.post(P + "/issues", response_model=s.IssueOut, status_code=201)
@@ -561,6 +565,44 @@ def move_issue(
     status_notice(db, project, user, issue, previous)
     db.commit()
     return issue
+
+
+@router.get(I + "/hierarchy")
+def issue_hierarchy(
+    workspace_id: str,
+    project_id: str,
+    issue_id: str,
+    db: DB,
+    user: Actor,
+    offset: Offset = 0,
+):
+    issue = get_issue(workspace_id, project_id, issue_id, db, user)
+    columns = (Issue.id, Issue.identifier, Issue.title, Issue.status)
+    scope = (Issue.project_id == project_id, ~Issue.archived)
+    parent = (
+        db.execute(select(*columns).where(*scope, Issue.id == issue.parent_id))
+        .mappings()
+        .one_or_none()
+        if issue.parent_id
+        else None
+    )
+    children = (
+        db.execute(
+            select(*columns)
+            .where(*scope, Issue.parent_id == issue_id)
+            .order_by(Issue.identifier, Issue.id)
+            .offset(offset)
+            .limit(26)
+        )
+        .mappings()
+        .all()
+    )
+    return {
+        "parent": dict(parent) if parent else None,
+        "parent_unavailable": bool(issue.parent_id and parent is None),
+        "children": [dict(item) for item in children[:25]],
+        "has_more": len(children) > 25,
+    }
 
 
 @router.get(I + "/subscription")

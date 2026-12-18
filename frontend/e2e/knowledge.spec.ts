@@ -100,4 +100,17 @@ test('knowledge document grounds a persistent private demo conversation',async({
  page.once('dialog',dialog=>dialog.accept());
  await page.getByRole('button',{name:'Delete conversation'}).click();
  await expect(page.getByRole('button',{name:'Explain deployment restart',exact:true})).toHaveCount(0);
+ const otherDoc=await page.request.post('/api/v1/workspaces/'+workspace.id+'/intel/knowledge',{
+  headers:{Authorization:'Bearer '+account.access_token},data:{title:'Workspace-only runbook',body:'Workspace fixture'},
+ });
+ expect(otherDoc.status()).toBe(201);
+ await page.goto('/projects/'+project.id);
+ await page.getByRole('link',{name:'Project knowledge',exact:true}).click();
+ const library=page.getByRole('complementary',{name:'Document navigation'});
+ await expect(library.getByRole('button',{name:'Deployment guide',exact:true})).toBeVisible();
+ await expect(library.getByRole('button',{name:'Workspace-only runbook',exact:true})).toHaveCount(0);
+ await expect(page.getByLabel('Associated project')).toHaveValue(project.id);
+ await page.getByRole('button',{name:'All documents',exact:true}).click();
+ await expect(library.getByRole('button',{name:'Workspace-only runbook',exact:true})).toBeVisible();
+
 });

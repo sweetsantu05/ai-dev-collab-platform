@@ -26,6 +26,7 @@ export type Issue = {
   version: number;
   assignee_id: string | null;
   sprint_id: string | null;
+  parent_id: string | null;
   position: number;
   labels: string[];
   estimate: number;
@@ -310,6 +311,9 @@ function Board({
             </button>
           ))}
         </nav>
+        <Link className="ghost" to={"/intelligence?view=knowledge&project=" + encodeURIComponent(path.split("/").at(-1) ?? "")}>
+          Project knowledge
+        </Link>
         {editable && tab !== "Sprints" && (
         <button className="primary" onClick={() => { setCreateStatus("todo"); setAdding(!adding); }}>
             <Plus size={16} />
@@ -938,6 +942,14 @@ function IssueDetail({
           </Form>
         )}
       </div>
+      <IssueHierarchy
+        key={i.id}
+        path={path}
+        issue={i}
+        session={session}
+        editable={workspace.role !== "viewer" && !archived}
+        onOpenIssue={onOpenIssue}
+      />
       <section className="panel issue-dependencies">
         <h2>Dependencies</h2>
         {dependencies.isPending ? <Loading /> : dependencies.error ? <ErrorNotice error={dependencies.error} retry={dependencies.refetch} /> : dependencies.data.length ? <ul>{dependencies.data.map((dependencyId) => {
@@ -957,6 +969,86 @@ function IssueDetail({
 function IssueMarkdown({ body }: { body: string }) {
   return <div className="markdown"><Markdown remarkPlugins={[remarkGfm]} skipHtml disallowedElements={["img"]} components={{ a: (props) => <a {...props} target="_blank" rel="noreferrer noopener" /> }}>{body || "No description provided."}</Markdown></div>;
 }
+type RelatedIssue = Pick<Issue, "id" | "identifier" | "title" | "status">;
+
+function IssueHierarchy({ path, issue, session, editable, onOpenIssue }: {
+  path: string;
+  issue: Issue;
+  session: Context["session"];
+  editable: boolean;
+  onOpenIssue: (id: string) => void;
+}) {
+  const [offset, setOffset] = useState(0);
+  const [query, setQuery] = useState("");
+  const issuePath = path + "/issues/" + issue.id;
+  const write = useWrite(session);
+  const hierarchy = useRead<{
+    parent: RelatedIssue | null;
+    parent_unavailable: boolean;
+    children: RelatedIssue[];
+    has_more: boolean;
+  }>(issuePath + "/hierarchy?offset=" + offset, session);
+  const candidates = useRead<RelatedIssue[]>(
+    path + "/issues?limit=50&sort=updated&q=" + encodeURIComponent(query), session,
+  );
+  function item(row: RelatedIssue) {
+    return (
+      <button type="button" className="dependency-link" data-issue-id={row.id} onClick={() => onOpenIssue(row.id)}>
+        <small>{row.identifier}</small><span>{row.title}</span><span className="pill">{readable(row.status)}</span>
+      </button>
+    );
+  }
+  return (
+    <section className="panel issue-dependencies" aria-label="Issue hierarchy">
+      <h2>Parent and subtasks</h2>
+      {hierarchy.isPending ? <Loading /> : hierarchy.error ? (
+        <ErrorNotice error={hierarchy.error} retry={hierarchy.refetch} />
+      ) : (
+        <>
+          <h3>Parent issue</h3>
+          {hierarchy.data.parent ? item(hierarchy.data.parent) : (
+            <p className="project-empty">{hierarchy.data.parent_unavailable ? "Parent issue unavailable." : "No parent issue."}</p>
+          )}
+          <h3>Subtasks</h3>
+          {hierarchy.data.children.length ? <ul>
+            {hierarchy.data.children.map(child => <li key={child.id}>{item(child)}</li>)}
+          </ul> : <p className="project-empty">No subtasks on this page.</p>}
+          {(offset > 0 || hierarchy.data.has_more) && <nav className="toolbar" aria-label="Subtask pages">
+            <button type="button" disabled={!offset} onClick={() => setOffset(value => Math.max(0, value - 25))}>Previous subtasks</button>
+            <button type="button" disabled={!hierarchy.data.has_more} onClick={() => setOffset(value => value + 25)}>Next subtasks</button>
+          </nav>}
+        </>
+      )}
+      {editable && <>
+        <label>Find a parent issue
+          <input type="search" maxLength={100} value={query} onChange={event => setQuery(event.target.value)} />
+        </label>
+        {candidates.error && <ErrorNotice error={candidates.error} retry={candidates.refetch} />}
+        <Form key={issue.version + ":" + query} submit="Save parent" reset={false} onSave={data =>
+          write(issuePath, "PATCH", { version: issue.version, parent_id: field(data, "parent") || null })
+        }>
+          <label>Select parent issue
+            <select name="parent" aria-label="Select parent issue" defaultValue={issue.parent_id ?? ""}>
+              <option value="">No parent</option>
+              {issue.parent_id && !candidates.data?.some(row => row.id === issue.parent_id) && (
+                <option value={issue.parent_id}>Current parent</option>
+              )}
+              {(candidates.data ?? []).filter(row => row.id !== issue.id).map(row => (
+                <option value={row.id} key={row.id}>{row.identifier} · {row.title}</option>
+              ))}
+            </select>
+          </label>
+        </Form>
+        <Form submit="Create subtask" onSave={data => write(path + "/issues", "POST", {
+          title: field(data, "subtask"), parent_id: issue.id,
+        })}>
+          <label>Subtask title<input name="subtask" required maxLength={180} /></label>
+        </Form>
+      </>}
+    </section>
+  );
+}
+
 function Sprints({
   workspace,
   session,

@@ -140,3 +140,7 @@ Recovered demo checkpoint `dfe112bf27408f598ddf4c0132600e0ce734bf9a` is safely p
 ### Recorded engineering history after cfb2854
 
 Retention/vector/demo evidence is pushed at `cfb285495938a68a37838ba0749b24c3c727a28c`. Migration `160_engineering_history` adds transactional lifecycle facts for issue states, finding changes and sprint closure. PostgreSQL verified the migration, reopening, UTC grouping and the sprint snapshot before backlog return. See [analytics definitions](ENGINEERING_ANALYTICS.md). Next add the issue parent/subtask workflow to the existing versioned issue editor and reconcile the remaining SPEC acceptance gaps.
+
+### Project work after 42a96bc
+
+Transactional history checkpoint `42a96bc1ccabdb9aee8e65781fbe077de74b31c2` passed both hosted runs (50246781212 and 50246787483). The following checkpoint adds the versioned hierarchy UI, scoped project knowledge, and a CI backend coverage report. Local Chromium workspace fixtures passed the hierarchy and project-library journeys. Next examine repository-to-project and issue-to-commit/PR associations, keeping fixture and real-provider acceptance distinct.

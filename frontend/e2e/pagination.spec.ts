@@ -100,4 +100,15 @@ test('issue filters search beyond the first page and navigation preserves page b
  await expect(page.getByRole('region',{name:'Authorized workspace events'})).toContainText('issue created');
  await expect(page.getByRole('region',{name:'Workspace job diagnostics'})).toContainText('No indexing or review jobs');
  expect((await new AxeBuilder({page}).include('.analytics-page').analyze()).violations).toEqual([]);
+ await page.goto('/projects/'+project.id+'?tab=Issues');
+ await page.getByLabel('Search issues').fill('Pagination task 0');
+ await page.getByText('Pagination task 0',{exact:true}).click();
+ const hierarchy=page.getByRole('region',{name:'Issue hierarchy'});
+ await hierarchy.getByLabel('Subtask title').fill('Review the telemetry');
+ await hierarchy.getByRole('button',{name:'Create subtask'}).click();
+ await hierarchy.getByRole('button',{name:/Review the telemetry/}).click();
+ await expect(hierarchy.getByRole('button',{name:/Pagination task 0/})).toBeVisible();
+ await hierarchy.getByLabel('Select parent issue').selectOption('');
+ await hierarchy.getByRole('button',{name:'Save parent'}).click();
+ await expect(hierarchy.getByText('No parent issue.')).toBeVisible();
 });

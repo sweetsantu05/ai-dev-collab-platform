@@ -591,17 +591,23 @@ def knowledge(
     user: Actor,
     offset: int = Query(0, ge=0),
     archived: bool = False,
+    project_id: UUID | None = None,
 ):
     require_member(workspace_id, db, user)
+    query = (
+        select(Knowledge, User.name)
+        .join(User, Knowledge.user_id == User.id)
+        .where(Knowledge.workspace_id == workspace_id, Knowledge.archived == archived)
+    )
+    if project_id is not None:
+        from .work import project_access
+
+        project_access(db, workspace_id, str(project_id), user)
+        query = query.where(Knowledge.project_id == str(project_id))
     return [
         doc_view(row, author)
         for row, author in db.execute(
-            select(Knowledge, User.name)
-            .join(User, Knowledge.user_id == User.id)
-            .where(
-                Knowledge.workspace_id == workspace_id, Knowledge.archived == archived
-            )
-            .order_by(Knowledge.updated_at.desc(), Knowledge.id)
+            query.order_by(Knowledge.updated_at.desc(), Knowledge.id)
             .offset(offset)
             .limit(30)
         )

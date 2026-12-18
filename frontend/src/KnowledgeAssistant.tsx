@@ -868,9 +868,12 @@ function Assistant({
 function Knowledge({ path, token }: Props) {
   const [params, setParams] = useSearchParams();
   const docId = params.get("document");
+  const projectId = params.get("project") ?? "";
+  const libraryParams = { view: "knowledge", ...(projectId ? { project: projectId } : {}) };
   const cache = useQueryClient(),
     [draftPreview, setDraftPreview] = useState<{ editorKey: string; body: string } | null>(null),
     [search, setSearch] = useState("");
+  const [projectSelection, setProjectSelection] = useState<{ formKey: string; value: string } | null>(null);
   const key = [path, token, "knowledge"];
   const projects = useQuery({
     queryKey: [path, token, "knowledge-projects"],
@@ -882,8 +885,8 @@ function Knowledge({ path, token }: Props) {
       ),
   });
   const documents = useQuery({
-    queryKey: key,
-    queryFn: () => request<Document[]>(path + "/knowledge", {}, token),
+    queryKey: [...key, "list", projectId],
+    queryFn: () => request<Document[]>(path + "/knowledge" + (projectId ? "?project_id=" + encodeURIComponent(projectId) : ""), {}, token),
   });
   const document = useQuery({
     queryKey: [...key, docId],
@@ -891,7 +894,10 @@ function Knowledge({ path, token }: Props) {
     queryFn: () => request<Document>(path + "/knowledge/" + docId, {}, token),
   });
   const selected = docId ? document.data : undefined;
+  const associatedProject = selected ? selected.project_id ?? "" : projectId;
   const editorKey = selected ? selected.id + ":" + selected.version : "new";
+  const formKey = editorKey + ":" + projectId;
+  const selectedProject = projectSelection?.formKey === formKey ? projectSelection.value : associatedProject;
   const preview = draftPreview?.editorKey === editorKey ? draftPreview.body : selected?.body ?? "";
   const save = useMutation({
     mutationFn: ({
@@ -923,7 +929,8 @@ function Knowledge({ path, token }: Props) {
     },
     onSuccess: async () => {
       setDraftPreview(null);
-      setParams({ view: "knowledge" });
+      setProjectSelection(null);
+      setParams(libraryParams);
       await Promise.all([
         cache.invalidateQueries({ queryKey: key }),
         cache.invalidateQueries({
@@ -947,13 +954,20 @@ function Knowledge({ path, token }: Props) {
         <div>
           <span className="eyebrow">KNOWLEDGE / WORKSPACE</span>
           <h3>Knowledge documents</h3>
-          <p>Keep project knowledge readable, linked and versioned.</p>
+          {projectId ? (
+            <p>Project: {projects.data?.find(project => project.id === projectId)?.name ?? "Selected project"} · <button type="button" onClick={() => {
+              setDraftPreview(null);
+              setProjectSelection(null);
+              setParams({ view: "knowledge" });
+            }}>All documents</button></p>
+          ) : <p>Keep project knowledge readable, linked and versioned.</p>}
         </div>
         <button
           disabled={save.isPending}
           onClick={() => {
             setDraftPreview(null);
-            setParams({ view: "knowledge" });
+            setProjectSelection(null);
+            setParams(libraryParams);
           }}
         >
           New document
@@ -984,8 +998,10 @@ function Knowledge({ path, token }: Props) {
                     aria-current={selected?.id === doc.id ? "page" : undefined}
                     disabled={save.isPending}
                     onClick={() => {
+                      if (doc.id === docId) return;
                       setDraftPreview(null);
-                      setParams({ view: "knowledge", document: doc.id }, { replace: true });
+                      setProjectSelection(null);
+                      setParams({ ...libraryParams, document: doc.id }, { replace: true });
                     }}
                   >
                     <strong>{doc.title}</strong>
@@ -1011,7 +1027,7 @@ function Knowledge({ path, token }: Props) {
           </div>
           <Form
         className="knowledge-editor-form"
-        key={editorKey}
+        key={formKey}
         submit={selected ? "Save document" : "Create document"}
         onSave={async (data) => {
           await save.mutateAsync({ data });
@@ -1036,11 +1052,12 @@ function Knowledge({ path, token }: Props) {
         </label>
         <label>
           Associated project
-          <select name="project_id" defaultValue={selected?.project_id ?? ""}>
+          <select name="project_id" value={selectedProject} onChange={event =>
+            setProjectSelection({ formKey, value: event.target.value })}>
             <option value="">Workspace document</option>
-            {selected?.project_id &&
-              !projects.data?.some((p) => p.id === selected.project_id) && (
-                <option value={selected.project_id}>
+            {selectedProject &&
+              !projects.data?.some((p) => p.id === selectedProject) && (
+                <option value={selectedProject}>
                   Current linked project
                 </option>
               )}

@@ -144,3 +144,7 @@ Retention/vector/demo evidence is pushed at `cfb285495938a68a37838ba0749b24c3c72
 ### Project work after 42a96bc
 
 Transactional history checkpoint `42a96bc1ccabdb9aee8e65781fbe077de74b31c2` passed both hosted runs (50246781212 and 50246787483). The following checkpoint adds the versioned hierarchy UI, scoped project knowledge, and a CI backend coverage report. Local Chromium workspace fixtures passed the hierarchy and project-library journeys. Next examine repository-to-project and issue-to-commit/PR associations, keeping fixture and real-provider acceptance distinct.
+
+### Issue repository references
+
+Hierarchy and project knowledge are pushed at `7ea18cfdd764c78097aad9068ef46da8c9c0fc21`. Migration `170_issue_repository_references` adds validated issue links to connected commits and pull requests. The project overview derives its repository list from active issues. Use the repository Chromium regression and `backend/tests/test_work_references.py` to check attachment, scope and disconnect cleanup. Continue with repository pagination and provider backoff, then private-channel manager recovery and remaining role-based acceptance. Record external-provider and deployment verification separately from synthetic runs.

@@ -14,6 +14,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ProjectSettings, type Project } from "./ProjectSettings";
+import { IssueRepositoryReferences, ProjectRepositories } from "./WorkReferences";
 import "./styles/projects-premium.css";
 export type Issue = {
   id: string;
@@ -674,6 +675,7 @@ function ProjectOverview({
           {value.recent_activity.length ? <ol className="project-activity">{value.recent_activity.slice(0, 6).map((event) => <li key={event.id}><span className="activity-dot"/><div><p>{event.summary}</p><small>{new Date(event.created_at).toLocaleString()}</small></div></li>)}</ol> : <p className="project-empty">Project updates will appear here as work moves forward.</p>}
         </section>
       </div>
+      <ProjectRepositories path={path} session={session} />
       <section className="project-surface project-deadlines">
         <header><div><span className="eyebrow">UP NEXT</span><h2>Upcoming work</h2></div><Link className="subtle" to={path + "?tab=Issues"}>View all issues</Link></header>
         {value.upcoming_deadlines.length ? <div className="project-issue-list">{value.upcoming_deadlines.map((issue) => <button className="project-issue-row" key={issue.id} data-issue-id={issue.id} onClick={() => onOpenIssue(issue.id)}><small>{issue.identifier}</small><b>{issue.title}</b><span className="pill">Due {issue.due_date}</span></button>)}</div> : <p className="project-empty">No upcoming due dates.</p>}
@@ -943,7 +945,7 @@ function IssueDetail({
         )}
       </div>
       <IssueHierarchy
-        key={i.id}
+        key={"hierarchy-" + i.id}
         path={path}
         issue={i}
         session={session}
@@ -958,6 +960,13 @@ function IssueDetail({
         })}</ul> : <p className="project-empty">No dependencies linked.</p>}
         {workspace.role !== "viewer" && !archived && <Form key={i.id} submit="Add dependency" onSave={(d) => write(url + "/dependencies", "POST", { depends_on_id: field(d, "depends_on") })}><label>Issue this depends on<select name="depends_on" required defaultValue=""><option value="" disabled>Select an issue</option>{(projectIssues.data ?? []).filter((candidate) => candidate.id !== i.id && !dependencies.data?.includes(candidate.id)).map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.identifier} · {candidate.title}</option>)}</select></label>{!(projectIssues.data ?? []).some((candidate) => candidate.id !== i.id && !dependencies.data?.includes(candidate.id)) && <small>No other active issues are available to link.</small>}</Form>}
       </section>
+      <IssueRepositoryReferences
+        key={"repository-references-" + i.id}
+        workspace={workspace}
+        session={session}
+        url={url}
+        editable={workspace.role !== "viewer" && !archived}
+      />
       <section className="panel issue-history">
         <h2>Activity</h2>
         {activity.isPending ? <Loading /> : activity.error ? <ErrorNotice error={activity.error} retry={activity.refetch} /> : activity.data.length ? <ol>{activity.data.map((event) => <li key={event.id}><p>{event.summary}</p><small>{new Date(event.created_at).toLocaleString()}</small></li>)}</ol> : <p>No activity yet.</p>}

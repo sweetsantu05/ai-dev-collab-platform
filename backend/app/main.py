@@ -17,6 +17,7 @@ from . import (
     repository_jobs,
     tools,
     work,
+    work_references,
 )
 from .db import get_db, settings
 from .http_security import BodyLimitMiddleware, install_errors
@@ -39,6 +40,7 @@ for api in (
     analytics.router,
     admin_reports.router,
     work.router,
+    work_references.router,
     collab.router,
     github_routes.router,
     repository_jobs.router,

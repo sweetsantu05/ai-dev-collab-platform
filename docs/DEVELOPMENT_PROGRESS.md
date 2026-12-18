@@ -375,3 +375,11 @@ History verification also passed five focused lifecycle/migration tests, fronten
 Added parent selection, subtask creation, linked-issue navigation and bounded browsing to the existing issue drawer. Version and same-project checks remain enforced by the server. The hierarchy endpoint hides archived destinations and ancestry traversal is bounded. Project knowledge links to a server-filtered document library and starts new documents with the project selected. The editor now preserves that selection when project options arrive asynchronously.
 
 The recovered browser run initially exposed a cleared project association and a screenshot timeout near the end of the broader workspace test. The fix keeps the project association controlled. The hierarchy checks now run in the shorter pagination workflow, leaving the original workspace journey intact. The resumed knowledge and pagination browser workflows both passed. CI now publishes backend coverage from its existing locked pytest-cov dependency.
+
+### Issue repository references
+
+Issue editors can attach and remove commits and pull requests from connected repository snapshots. The API checks the project, issue, repository workspace and selected snapshot reference before creating the association. Duplicate attachments return the existing record. The project overview lists repositories linked from active issues. Disconnecting a repository removes its links. Synthetic references open the repository inspector, and live references use server-built GitHub destinations.
+
+API checks cover commits, pull requests, duplicate attachment, invalid references, cross-workspace and cross-project requests, viewer permissions, removal and disconnect cleanup. The browser regression uses the existing synthetic repository. Provider-wide pagination, rate-limit backoff and direct project associations independent of issues remain open.
+
+A disposable PostgreSQL database passed migration upgrade, downgrade and a second upgrade. Schema inspection confirmed both cascading foreign keys and uniqueness across issue, repository, kind and reference. The first broad browser run caught a duplicate hierarchy landmark when switching issues. Distinct React keys reset each panel correctly when the active issue changes.

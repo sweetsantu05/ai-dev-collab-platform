@@ -1,0 +1,118 @@
+import {test,expect} from '@playwright/test';
+import {randomUUID} from 'node:crypto';
+import AxeBuilder from '@axe-core/playwright';
+
+test('knowledge document grounds a persistent private demo conversation',async({page})=>{
+ const account=await (await page.request.post('/api/v1/auth/register',{data:{name:'Knowledge engineer',email:'knowledge-'+randomUUID()+'@example.org',password:randomUUID()}})).json();
+ const response=await page.request.post('/api/v1/workspaces',{headers:{Authorization:'Bearer '+account.access_token},data:{name:'Knowledge lab'}});
+ expect(response.status()).toBe(201);
+ const workspace=await response.json();
+ const project=await (await page.request.post('/api/v1/workspaces/'+workspace.id+'/projects',{
+  headers:{Authorization:'Bearer '+account.access_token},data:{name:'Knowledge release',key:'KNOW'}})).json();
+ await page.goto('/intelligence');
+ await page.getByRole('button',{name:'Knowledge documents',exact:true}).click();
+ await page.getByLabel('Document title').fill('Deployment guide');
+ await page.getByLabel('Associated project').selectOption(project.id);
+ await page.getByLabel('Markdown content').fill('# Deployments\n\nRestart deployment with health checks.\n\n```typescript\nconst checks = ["liveness", "readiness"];\n```');
+ const codeBlock=page.locator('.assistant-code-block').filter({hasText:'const checks'});
+ await expect(codeBlock.getByText('typescript',{exact:true})).toBeVisible();
+ await codeBlock.getByRole('button',{name:'Expand code',exact:true}).click();
+ await expect(codeBlock.locator('pre')).toHaveClass(/assistant-code-expanded/);
+ await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+ await codeBlock.getByRole('button',{name:'Copy code',exact:true}).click();
+ await expect(codeBlock.getByRole('button',{name:'Copied code',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>navigator.clipboard.readText())).toContain('const checks');
+ await codeBlock.screenshot({path:'/tmp/devcollab-assistant-codeblock.png'});
+ await page.getByRole('button',{name:'Create document'}).click();
+ await expect(page.getByRole('button',{name:'Deployment guide',exact:true})).toBeVisible();
+ await page.getByLabel('Search documents',{exact:true}).fill('not found');
+ await expect(page.getByText('No documents match that search.')).toBeVisible();
+ await page.getByLabel('Search documents',{exact:true}).fill('deployment');
+ let finishDetail!: () => void;
+ const detailReady = new Promise<void>(resolve => { finishDetail = resolve; });
+ const detailUrl = /\/api\/v1\/workspaces\/[^/]+\/intel\/knowledge\/[^/?]+$/;
+ await page.route(detailUrl, async route => {
+  await detailReady;
+  await route.continue();
+ });
+ await page.getByRole('button',{name:'Deployment guide',exact:true}).click();
+ try {
+  await expect(page.getByLabel('Markdown content')).toHaveCount(0);
+ } finally {
+  finishDetail();
+ }
+ await expect(page.getByLabel('Associated project')).toHaveValue(project.id);
+ await page.unroute(detailUrl);
+ await page.getByLabel('Markdown content').fill('# Deployments\n\nRestart deployment with verified health checks.\n\n```typescript\nconst checks = ["liveness", "readiness"];\n```');
+ await page.getByRole('button',{name:'Save document',exact:true}).click();
+ await expect(page.getByRole('region',{name:'Knowledge document editor'}).getByText('Version 2',{exact:true})).toBeVisible();
+ await expect(page).toHaveURL(/[?&]document=/);
+ await page.getByRole('button',{name:'Deployment guide',exact:true}).click();
+ await page.getByRole('button',{name:'Inspect version 1',exact:true}).click();
+ await expect(page.getByRole('article',{name:'Document version 1'})).toContainText('Restart deployment with health checks.');
+ await page.getByRole('button',{name:'Inspect version 2',exact:true}).click();
+ await expect(page.getByRole('article',{name:'Document version 2'})).toContainText('Restart deployment with verified health checks.');
+ await page.evaluate(()=>window.scrollTo(0,0));
+ expect((await new AxeBuilder({page}).include('.knowledge-workspace').analyze()).violations).toEqual([]);
+ await page.screenshot({path:'/tmp/devcollab-knowledge-workspace-light.png'});
+ await page.setViewportSize({width:390,height:844});
+ await page.getByRole('button',{name:'Appearance settings',exact:true}).click();
+ await page.getByRole('button',{name:'Dark',exact:true}).click();
+ await page.keyboard.press('Escape');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+ expect((await new AxeBuilder({page}).include('.knowledge-workspace').analyze()).violations).toEqual([]);
+ await page.screenshot({path:'/tmp/devcollab-knowledge-workspace-dark-mobile.png'});
+ await page.setViewportSize({width:1440,height:900});
+ await page.getByRole('button',{name:'Appearance settings',exact:true}).click();
+ await page.getByRole('button',{name:'Light',exact:true}).click();
+ await page.keyboard.press('Escape');
+ await page.getByRole('button',{name:'Developer assistant',exact:true}).click();
+ await page.setViewportSize({width:390,height:844});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+ expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+ await page.evaluate(()=>window.scrollTo(0,0));
+ await page.screenshot({path:'/tmp/devcollab-assistant-mobile.png'});
+ await page.getByRole('button',{name:'Appearance settings',exact:true}).click();
+ await page.getByRole('button',{name:'Dark',exact:true}).click();
+ await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+ await page.keyboard.press('Escape');
+ expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+ await page.screenshot({path:'/tmp/devcollab-assistant-dark-mobile.png'});
+ await page.setViewportSize({width:1440,height:900});
+ await page.getByRole('button',{name:'Appearance settings',exact:true}).click();
+ await page.getByRole('button',{name:'Light',exact:true}).click();
+ await page.keyboard.press('Escape');
+ await page.getByRole('button',{name:'Review this change for security risks',exact:true}).click();
+ await expect(page.getByLabel('Question',{exact:true})).toHaveValue('Review this change for security risks');
+ await page.getByLabel('Question',{exact:true}).fill('Explain deployment restart');
+ await page.getByRole('button',{name:'Ask assistant'}).click();
+ await expect(page.getByText('demo response',{exact:true})).toBeVisible();
+ await expect(page.getByText('Restart deployment with verified health checks.',{exact:false}).first()).toBeVisible();
+ await page.setViewportSize({width:1440,height:900});
+ await page.evaluate(()=>window.scrollTo(0,0));
+ expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+ await page.screenshot({path:'/tmp/devcollab-assistant-desktop.png'});
+ await page.getByLabel('Search history',{exact:false}).fill('does not match');
+ await expect(page.getByText('No conversations match that search.')).toBeVisible();
+ await page.getByLabel('Search history',{exact:false}).fill('deployment restart');
+ await expect(page.getByRole('button',{name:'Explain deployment restart',exact:true})).toBeVisible();
+ await page.reload();
+ await page.getByRole('button',{name:'Explain deployment restart',exact:true}).click();
+ await expect(page.getByText('demo response',{exact:true})).toBeVisible();
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'Delete conversation'}).click();
+ await expect(page.getByRole('button',{name:'Explain deployment restart',exact:true})).toHaveCount(0);
+ const otherDoc=await page.request.post('/api/v1/workspaces/'+workspace.id+'/intel/knowledge',{
+  headers:{Authorization:'Bearer '+account.access_token},data:{title:'Workspace-only runbook',body:'Workspace fixture'},
+ });
+ expect(otherDoc.status()).toBe(201);
+ await page.goto('/projects/'+project.id);
+ await page.getByRole('link',{name:'Project knowledge',exact:true}).click();
+ const library=page.getByRole('complementary',{name:'Document navigation'});
+ await expect(library.getByRole('button',{name:'Deployment guide',exact:true})).toBeVisible();
+ await expect(library.getByRole('button',{name:'Workspace-only runbook',exact:true})).toHaveCount(0);
+ await expect(page.getByLabel('Associated project')).toHaveValue(project.id);
+ await page.getByRole('button',{name:'All documents',exact:true}).click();
+ await expect(library.getByRole('button',{name:'Workspace-only runbook',exact:true})).toBeVisible();
+
+});

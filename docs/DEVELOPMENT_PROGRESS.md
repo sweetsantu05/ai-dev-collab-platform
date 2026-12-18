@@ -1,0 +1,411 @@
+# Development progress
+Fetched the specification from main at 54523fe. Created feature/devcollab-initial-platform. No application existed at this commit. Backend, browser client and infrastructure acceptance gates are pending.
+
+## Recovery checkpoint — 10 December 2026
+Recovered uncommitted backend, UI and infrastructure work from the interrupted run. Repaired the missing intelligence migration, registered its router and supplied missing frontend modules/styles. Local SQLite migration upgrade, downgrade and re-upgrade pass. Backend suite passes 13 tests; Ruff passes. Production TypeScript/Vite build passes. Added a project/issue persistence regression covering stale writes and tenant isolation. Browser workflow remains under investigation after timeout; no browser acceptance claim. PostgreSQL, Redis, broker and worker integration are still unverified in this recovery run.
+
+Browser and sprint checkpoint: Chromium E2E passed (1 test, 14.6s), including register, workspace/project creation, assignment, persistent board move and 390px viewport overflow check. Corrected the assignee selector and redirected server logs during diagnosis. Vitest form retry test passes (1). Added sprint completion regression proving incomplete issues return to backlog and repeated completion conflicts. Both work-domain tests pass.
+
+AI lifecycle checkpoint: all 16 backend tests pass. Verified deterministic demo review completion through an isolated database session factory, duplicate submission idempotency, conflicting key rejection, finding resolution with version conflicts, tenant isolation and broker outage persistence. Broker failure remains visible as a durable failed job. Real Celery worker delivery and PostgreSQL concurrency still require verification. No paid calls executed.
+
+Review UI checkpoint: replaced raw findings JSON with structured evidence, source lines, severity filtering and resolve/dismiss actions. Extended Chromium E2E to submit a demo review and resolve its finding. E2E passes (1 scenario, 6.7s), frontend unit test passes, TypeScript and production build pass. Starting real Compose dependency verification next.
+
+Real service checkpoint: built devcollab-api:local with the cloud CA overlay while retaining certificate validation. Compose applied the complete migration chain to PostgreSQL and started healthy backend, Redis, RabbitMQ and Celery worker. scripts/verify_worker.py ran inside the backend container and passed registration, workspace persistence, queued demo review, RabbitMQ delivery, Celery execution and persisted finding at source line 3. Worker logs show received and succeeded. PostgreSQL concurrency/recovery guarantees and full production stack remain to be tested.
+
+## Reconciliation and real-service acceptance
+Reconciled all 25 milestone rows against source and recorded checks. PostgreSQL API race script passed 12 concurrent issue creates, stale-edit winner/loser, atomic activity, invalid-assignee rollback and outsider denial. New isolated Compose project devcollab-acceptance created fresh PostgreSQL/RabbitMQ volumes and started all six services plus migration. Frontend image built with trusted cloud CA overlay. Chromium scenario against port 18080 passed (9.2s), including real broker-backed review and resolution. Existing devcollab data was preserved.
+
+Actionlint 1.7.7 validated workflow via stdin with exit 0. Added missing frontend unit-test CI step. No remote Actions success claim. Full backend suite now passes 20 tests; Ruff passes. Four WebSocket tests cover authenticated presence, durable message revision/reconnection and malformed tokens/frames. Fixed uncaught TypeError on non-object JSON frames; policy close now returns 1008. Real socket fan-out, revoked membership and frontend reconnect tests remain.
+
+Account recovery checkpoint: added public password recovery, reset and email verification routes, with generic recovery confirmation and safe error states. Frontend tests cover generic success and expired-token preservation. Three frontend tests and production build pass. Added socket negative tests for nested workspace mismatch and revoked bearer sessions; five collaboration tests pass. Added implementation-specific learning notes about locks, version compare-and-swap and leased presence.
+
+## Phase 1 account security and member controls
+Added password-change form, current-login identification, session revocation UI and role/removal/ownership controls. Seven identity tests pass including all-login invalidation and cross-account revocation denial. Six role tests cover all five roles and owner transfer/protection. Ruff and frontend build pass. Browser account scenario exposed recovery form success state surviving navigation; recovery route now remounts when its path changes.
+
+Account Chromium scenario passes (10.7s), including profile save, password change with redirect, login with replacement password, current-session revocation, generic recovery confirmation and invalid reset-token error. Browser success confirmed recovery remount correction. Real delivered reset-token success remains covered at API level only.
+
+## Phase 1 planning workflows
+Connected project editing/date validation/archive, issue archive, labels/estimates/due dates, type/assignee/label filters, and persistent keyboard column ordering. Archived project controls are disabled. Expanded backend planning regression passes; full backend suite passes 30 tests and Ruff. Updated Chromium scenario passes failure rollback plus persistent ordering (8.1s) alongside existing issue/AI flows. Production build passes. Ordering uses stored positions with stable ID tie breaks; stale edits still return 409.
+
+## Review retry and attempt isolation
+Added retry endpoint with version precondition and retained workspace/provider consent checks. Added retry/cancel UI. Worker completion now requires its claimed row version as well as running status, preventing stale cancelled attempts overwriting a newer running attempt. Targeted lifecycle tests cover this race. Full automatic crash reconciliation remains incomplete; stalled jobs expire and require explicit retry.
+
+## Cache and collaboration acceptance
+Added Redis dashboard cache-aside reads, tenant/user/filter keys, 60-second TTL and committed activity-generation invalidation. Cache corruption/outage returns to SQL; authentication and DB rate limits remain independent. Cache/work tests (5) pass. Real Redis container smoke passed miss/roundtrip/TTL/deletion. Rebuilt API/worker and reran real PostgreSQL/RabbitMQ/Celery review smoke successfully.
+
+Seven collaboration tests now pass, including active membership revocation on heartbeat, notification preferences, recipient-only mark-read, duplicate-message prevention and activity consistency. Two authenticated Chromium contexts passed live exchange, presence, mention unread/read and reload resynchronization (11.8s). Browser fixture requires TEST_MAIL_CAPTURE_DIR for isolated development verification mail; otherwise it explicitly skips. Frontend tests 4 pass and production build passes.
+
+## Bounded scheduled job recovery
+Added migration 060_review_recovery and persisted recovery_count, Celery beat scheduler, stale queued/running redispatch and a three-recovery budget before explicit retry is required. Version fencing prevents old attempt results winning. Regression simulates SystemExit during a worker call and confirms subsequent recovery and exhaustion. Migration roundtrip passes. A real scheduler/broker/worker smoke seeded an abandoned synthetic PostgreSQL record and observed beat redispatch/completion without invoking reconciliation from the checker. This validates recovery from persisted abandoned state; an actual OS-killed production worker was not tested.
+
+## Connected knowledge and assistant
+Added knowledge document creation/edit/archive and Markdown preview; private conversation history, question submission, deletion and stored source excerpts. Existing APIs now have a connected UI. Added react-markdown/remark-gfm with locked versions, skipped raw HTML and blocked remote images; sanitizer regression passes. Keyword retrieval/demo answers are explicitly identified. Knowledge/thread API tests verify stale edits, sources, archive exclusion and same-workspace conversation privacy. Browser document-to-answer/history/delete flow passes (6.0s). Frontend suite passes 5 tests and production build passes. Lazy knowledge chunk is ~170 kB; primary bundle ~359 kB, without the previous >500 kB chunk warning.
+
+Combined checkpoint regression: full backend suite 37 passed, Ruff passed; all 4 Chromium scenarios passed together (17.2s) on isolated native development services. Frontend 5 tests/build passed. No external paid calls.
+
+## Connected repository snapshot indexing
+Added fixture/public branch snapshot ingestion, commit pinning, shared path exclusions before downloads and storage, bounded blob decoding and atomic snapshot replacement. API tests cover fixture repeated indexing, failed-branch preservation, tenant retrieval and disconnect cleanup; mocked public test verifies only eligible paths are downloaded. Browser index/search/cited assistant/disconnect flow passes (6.0s). Public network ingestion uses at most 25 eligible UTF-8 files and a 30s budget plus a bounded in-flight request. Long-running asynchronous indexing, GitHub OAuth/private credential management and embeddings remain incomplete.
+
+## Configurable embeddings and actual pgvector
+Added fixed 64-dimension pgvector storage (migration 070), provider/model-scoped retrieval, disabled-by-default configuration, deterministic hash test embeddings and a consent-checked OpenAI embedding adapter. No paid calls executed. Test vectors are explicitly labeled and do not establish semantic quality. UI supports embedding generation and vector search; assistant supports explicit vector context with stored retrieval mode.
+
+Full backend suite passes 42 tests and Ruff. Frontend suite passes 5 tests/build. Actual PostgreSQL smoke passes vector distance, model separation, tenant scope, cleanup and vector-grounded demo answer. Acceptance stack uses infrastructure/embedding-test.yaml; production/default embedding provider remains disabled. Chromium vector generation/search/grounded answer flow passes (3.9s). Corrected exact-label selector for the mode combobox. Remote GitHub Actions runs through 95ac224 report success; subsequent changes require their own CI run.
+
+## Configured GitHub access and signed webhooks
+Added admin-only configured connections using a dedicated app token and explicit repository allowlist; platform Git credentials are not reused. Added integration status and configured source selection. Migration 080 stores only delivery metadata/digest. Signed bounded webhook receiver verifies HMAC/repository scope, handles duplicate IDs/payloads and marks synchronization required. Blocking SQL work runs in a threadpool. Targeted integration tests (2), existing repository/migration tests (9), Ruff and frontend build pass. Live private access, OAuth flow and real GitHub delivery remain unverified; OAuth is explicitly unsupported.
+
+## Controlled tool registry and confirmed writes
+Added one-call allowlisted tool schemas for source search/project/issue lookup and issue drafts. Drafts are user/workspace bound, expire after ten minutes and require a separate confirmed request. Refactored issue persistence so the preview claim, domain write and audit commit atomically; PostgreSQL concurrent confirmation smoke returns one issue and one confirmation event. Unknown tools, expired previews, other-user previews, archived projects and removed membership are tested. Throttling bounds invocations; pending expired user previews are cleaned during subsequent use. UI hides drafting for read-only roles. No unrestricted shell/URL tool or autonomous recursion exists.
+
+Chromium preview/no-write/confirm/navigation scenario passes (6.0s). Captured and inspected docs/screenshots/controlled-tool-preview.png from the running synthetic workflow. Frontend tests (5) and build pass. Targeted tool suite (3) and work/migration tests (4) pass. Registry use is a controlled application workflow; model-selected tool-call orchestration is not implemented.
+
+## Command palette, global search and responsive audit
+Added Ctrl/Cmd+K native modal palette with keyboard selection, focus restoration, debounce and fetch cancellation, navigation/theme/workspace commands and grouped authorized results. Global search now includes knowledge, repositories, reviews and user-private conversations, with actual deep-link targets. Added direct repository/document reads, selected review routing and channel/conversation query navigation. SQL search test verifies tenant isolation, private threads and escaped wildcard input.
+
+Chromium palette/deep-link/theme/workspace scenario passes (11.8s), with zero axe violations on the tested overview and open dialog. Horizontal overflow checks pass at 360, 390, 768, 1024, 1440 and 1920 widths. Captured and inspected actual dark desktop and mobile dialog screenshots. This is a bounded accessibility check, not a full WCAG conformance claim. Form spacing, dark error contrast, heading order and Markdown tables were refined. Frontend tests/build pass.
+
+Navigation regression correction: the combined native suite initially had 6 passes, 1 failure and 1 expected vector skip. The failure exposed stale tab query parameters after switching from knowledge to assistant. Tab/conversation navigation now updates route state; targeted knowledge/search rerun passes 2 scenarios (13.2s). Backend full suite at this point passes 48 tests/Ruff. Do not count the initial combined run as a full pass.
+
+
+### Security and operational verification checkpoint (2026-12-10)
+- Added native 2 MiB counted-body enforcement, credential-safe validation/database errors, no-store API responses, defensive headers and SQL parameter hiding. Removed raw API query logging; Nginx access records now omit query strings.
+- Durable review status/recovery metrics are restricted by a constant-time bearer check. Dashboard provisioning includes job status. Redis outage smoke actually stopped/restored Redis and verified SQL fallback plus denied unauthenticated access.
+- Full backend regression: 58 passed, 85% statement coverage (2314 statements; 340 missed). Ruff and mypy over 20 application modules pass; missing third-party stubs are ignored. External provider malformed-output tests use fixtures only.
+- Python dependency audit: 67 distributions, no known vulnerabilities; npm production dependency audit: zero known vulnerabilities. Redacted Git history Gitleaks scan passed. Bandit retains one reviewed LOW B105 false positive for the OAuth token_type literal bearer; no high/medium findings. These scans do not certify vulnerability absence.
+- Monitoring: actual Prometheus scrape up=1, config/alert validation and Grafana database/dashboard provisioning pass. Grafana datasource query is blocked here by upstream 403 through managed networking. Full monitoring acceptance is pending; proxy/trust policy was preserved.
+- Expanded CI with pinned action revisions, dependency audits, full-history redacted secret scan, clean Compose, PostgreSQL/broker/vector/tool/reconciliation smoke checks and synthetic-mail/vector browser regression. Actionlint 1.7.7 passes. Remote result pending until pushed.
+- Docker regression initially found Nginx stale backend DNS after recreation. Added Docker DNS refresh; Nginx configuration validates. Browser rerun in progress.
+
+- Final security regression: 61 backend tests pass, 85% statement coverage (2322 statements, 341 missed). Provider streaming bounds reject oversized responses, booleans, missing vectors and nonfinite/dimension errors using mocks. All eight Docker Chromium workflows pass (28.6s) with current rebuilt images, PostgreSQL/demo-vector overlay and private synthetic mail. Earlier reruns hit the unchanged 15/5-minute registration limit; only isolated APP_ENV=test counters were cleared before the passing suite. Nginx dynamic Docker DNS fixed the stale-upstream defect. Remote basic Actions through 33ea806 are confirmed successful.
+
+
+### P0 board completeness checkpoint (2026-12-10)
+- Added POST issue /move with current project/role/version checks, relative before/after anchors, server-authoritative lane ordering and atomic float-precision rebalancing. Neighbor versions advance during rebalance; stale clients receive conflicts. Same-column pointer drops and keyboard controls use the same endpoint.
+- Board/issues/backlog now use server-side filters before bounded pagination, 50 visible rows plus one lookahead, clear page-local counts and previous/next controls. Changing filters resets the effective page. Concurrent writes may shift offset boundaries; keyset pagination is future scaling work.
+- Executed: 64 backend tests passed, Ruff and mypy passed; five frontend tests and production build passed. Browser planning/rollback/reorder scenario passed (11.2s), and a separate 54-real-issue pagination/filter scenario passed (3.7s). Actual PostgreSQL transaction smoke passed with two concurrent same-version moves yielding exactly one 200 and one 409.
+- Expanded remote Actions 48522425399 passed backend/frontend and clean Compose/service-smoke stages but failed browser regression. Logs and artifact download were denied by managed network 403; exact browser defect not yet available. Added GitHub browser reporter for actionable check annotations on the next run; no success claim or weakened gate.
+
+
+### Authentication boundary and recovery acceptance (2026-12-10)
+- Added explicit rejection of foreign Origin on cookie refresh/logout, and required the configured Origin in production in addition to the custom header/CORS boundary. Eight identity tests passed, including wrong-origin/missing-production-origin cases.
+- Shared private synthetic mail reader between browser tests. Account flow now verifies successful password reset, sign-in with the new password and single-use rejection, beyond its invalid-token scenario. Native account/collaboration browser checks passed (17s total). No mail tokens are logged.
+- PostgreSQL backup rehearsal passed: 0600 private custom-format dump restored into a separate random database; selected counts, Alembic revision and pgvector extension matched. Only the rehearsal database/temp dump were removed; original volumes were preserved. This does not verify off-host/PITR production recovery. Added the same guarded APP_ENV=test rehearsal to CI.
+- Remote Actions 48523829004: 8 browser workflows passed, account recovery failed waiting for success UI. The reporter exposed this through check annotations despite blocked log/artifact downloads. Added a direct recovery-response assertion for the next run; local success does not close the CI defect.
+
+- Final regression at this checkpoint: 65 backend tests passed, Ruff/mypy and frontend production build passed.
+
+
+### Implementation-specific learning and operations documentation
+- Added actual architecture/data/request/auth/jobs/live/RAG walkthroughs, generated route inventory, permission/threat/security documentation, test strategy/matrix and Windows/Linux/deployment/troubleshooting runbooks. Rewrote README around real capabilities, exact setup, actual screenshots and explicit gaps.
+- Learning chapters cover Python/types, validation/transactions, security/tenancy, distributed state, frontend, DSA dry runs, practical exercises, actual code paths and operations. Interview notes provide honest pitches/resume guidance, about 44 substantive backend/frontend/AI/QA/SRE questions with source references, scenarios and live modifications. This is a focused handbook, not the full suggested 150-question curriculum.
+- Demo walkthrough uses fresh synthetic registration, real persisted workflows and labeled providers; there is no public shared-password demo account or fabricated production deployment. Documentation links/source references are checked before committing.
+
+- Follow-up Actions 48537184915 again passed eight browser workflows and failed account recovery because no POST response arrived. Added safe form-validity metadata before click; local full recovery passes (6s). Matching Chrome159 download is denied here with managed403; installed Chromium156 remains available. No network policy was bypassed.
+
+
+### Knowledge revisions and project association (2026-12-10)
+- Added migration100, nullable validated project association, batched author metadata and immutable revision records. Current document updates and new snapshots share one transaction/CAS; stale edits do not create history. Legacy upgrade retains only its actually stored current version. History is tenant-authorized, read-only and paginated, including archived documents. Only current nonarchived content participates in retrieval.
+- Added frontend project selector, author/update metadata and safe Markdown revision inspector. A browser regression found a stale history cache/selection race; invalidation and disabled selection during save fix it. Native history/project/assistant browser flow passes (4.9s).
+- Executed: 69 backend tests pass, Ruff/mypy pass, five frontend tests and production build pass. Empty migration roundtrip and populated legacy snapshot upgrade pass. Actual PostgreSQL migration and concurrency smoke pass: two same-version knowledge edits yield 200/409 and exactly versions2/1. Docker combined browser regression is running; no result claimed yet.
+
+- Final Docker regression at migration100: all nine browser workflows passed (29.7s), including captured-mail recovery, pagination and historical document content. Logical restore rehearsal also passed on the upgraded stack.
+- CI efe32df diagnostic exposed an empty required email field after navigation: the test could target the outgoing login Email before the recovery route mounted. Added explicit destination heading/URL postconditions before filling, keeping validity/status assertions. This is deterministic navigation synchronization, not an arbitrary delay or disabled gate.
+
+
+### Durable assistant requests and end-to-end streaming (2026-12-11)
+- Confirmed de3a3fb remote Actions48539612907 is green for backend/frontend/integration; corrected stale resume/matrix entries. Its recorded69 backend/five frontend/nine Docker browser/PG concurrency/restore evidence is preserved.
+- Added migration110 and unique workspace/user/key request identities with input fingerprints. Separate conditional stream claim prevents duplicate consumers/provider starts. Progress and partial output persist; finalization and one conversation append commit together. Attempt fences protect cancellation/retry. Stale running attempts require explicit recovery after90 seconds. No broker generation jobs are emitted.
+- React uses authenticated NDJSON streaming, progressive safe Markdown, generation state, cancellation, status recovery, explicit retry and request-ID-only sessionStorage. Unchanged failed submissions retain their key. Nginx buffering disabled. Demo is deterministic/labeled; real OpenAI adapter consumes bounded SSE and requires DONE. No paid calls. Legacy /intel/ask remains compatible without the new request-key contract.
+- Verification:75 backend tests pass; Ruff and mypy(21 modules) pass; five frontend tests and production build pass. Real PostgreSQL concurrent create/stream claims result in one request/message. All10 then-existing Docker browser cases passed(22.2s); two targeted stream cases pass(6.6s), including a real committed response deliberately lost before the browser receives it. Added the new PostgreSQL smoke to CI; remote result for this checkpoint pending push.
+- Tests cover same-key/different-input conflict, private colleague/tenant denial, cancellation versus late completion, retained interrupted partials, fenced retries, provider failure, fragmented mocked external SSE and missing completion marker. Logical upgrade/downgrade tests pass. Cooperative cancellation may wait until a provider chunk/timeout; explicit retry can incur a new call. Retention and per-delta database write performance remain production work.
+
+
+### Specification audit and next P0 gaps (2026-12-11)
+- Confirmed streaming checkpoint31a364d Actions48725336680 green across backend/frontend/integration.
+- Added a conservative requirement-group audit covering all25 milestones in SPEC_AUDIT.md with the five requested status labels, evidence and concrete gaps. This is not final sentence-level acceptance; no complete-product claim.
+- Closed two P0 verification gaps using actual PostgreSQL: simultaneous owner transfers yield204/403 and preserve one owner; simultaneous reuse of a refresh credential yields200/401 and revokes the session. Added smoke to CI. Synthetic records only; no original data deleted.
+- Connected review language/context/external consent, explicit retry consent and remediation-copy feedback. Unchanged failed review submissions retain their key. Provider description reflects configured capability; no fake demo label for real adapters. Six frontend tests and production build pass. New browser language/context job passes(1.6s); existing planning/review browser regression passes(5.6s). Clipboard permission fallback is implemented; dedicated browser clipboard acceptance pending.
+
+
+### P0 worker termination, sprint progress and stale cancellation (2026-12-11)
+- Audit/review checkpoint f9ce5b5 is green in remote Actions48726689300 across all jobs.
+- Added actual worker termination smoke: a dedicated child worker consumes a unique synthetic queue and blocks only its Demo.review fixture. After its durable running claim, SIGKILL terminates that exact process. Only the fixture timestamp is aged; actual beat/RabbitMQ/normal worker recover it once with newer version and valid findings. Passed; fixture queue cleaned up, original services/volumes preserved. Added smoke to CI.
+- Connected sprint issue/estimate progress using the existing authorized aggregate API and native accessible progress element. Browser scenario creates/starts/completes sprint, assigns issues/estimates through UI, verifies incomplete backlog return and completed scope retention, reloads and checks390px overflow. Passed(3s). Formula: current nonarchived sprint issues; done is complete; completing detaches unfinished issues, so remaining denominator changes.
+- Added optional review version on cancellation; current UI supplies it so a delayed old command cannot cancel a newer retry. Bodyless legacy calls retain cancel-current semantics. Enhanced existing retry/late-worker regression covers stale cancellation rejection.
+- Full regression75 backend tests, six frontend tests, Ruff/mypy and production build pass. Targeted sprint browser and actual OS-kill smoke pass; next checkpoint remote result pending.
+
+
+### Assistant content erasure (2026-12-11)
+- Added private request-data erasure with attempt invalidation and key/fingerprint tombstones, preventing deleted requests from silently regenerating. Viewers may erase their own data while generation remains write-protected. Conversation deletion clears completed and pending related input/partials in the same transaction.
+- An input conversation FK plus a second post-delete sweep closes the concurrent-submit/delete gap: deletion may wait for an inserting FK transaction, so the second statement catches its newly committed request. Actual PostgreSQL concurrency/cleanup smoke passes.
+- 78 backend tests pass; targeted assistant/knowledge13 cases, Ruff/mypy and six frontend tests/production build pass. Four targeted Docker browser workflows pass(10.9s), including progressive cancellation/retry, lost completion recovery, request erasure and knowledge/history. New source disables parallel form submission during recovery/erasure. Complete fresh-window browser regression is scheduled before checkpoint.
+- Automatic retention/erasure after access revocation and load/batching evaluation remain incomplete; no complete privacy or application release claim.
+
+- Final erasure checkpoint regression:79 backend tests pass(32.67s), Ruff/mypy and six frontend tests/production build pass. All14 Docker Chromium workflows pass(28.8s) after waiting for a fresh registration window; throttles unchanged. Added stale-producer-before-provider-call acceptance and PostgreSQL concurrent submission-versus-delete cleanup. P0 checkpoint5f60166 is confirmed green in remote Actions48727913123; erasure checkpoint remote pending push.
+
+- Recovery hardening: private paginated generation metadata lets users recover after losing browser storage. Detail shows the owned original question/mode before consent; list omits input/partials/fingerprint. Mocked LLM and external embedding tests require both original keyed consent and fresh per-operation confirmation. Canonical input is unchanged; users must create a new key to grant previously absent consent.
+- Real-provider SSE now has a60-second total deadline in addition to20-second network timeouts and byte/output limits; heartbeat traffic cannot extend generation indefinitely. Tests use a provider-local clock fixture, never live API calls.
+- Final frozen-source full backend regression83 tests passed(27.23s), Ruff/mypy(21 modules) and six frontend tests/build pass. Four current Docker browser scenarios pass(10.5s), including recovery via private history after browser storage loss. Previous full14-case local suite passes; next remote CI will revalidate all14 on this exact checkpoint.
+
+### Interrupted checkpoint recovery (2026-12-11)
+- Verified remote1efb905 exactly matches saved assistant/privacy commit; push completed. Replacement environment had only initial commit and no uncommitted changes; fetched/switched to existing branch without rewriting history.
+- Actions48732800786 reports green backend/frontend/integration, including browser regression with mail/vector prerequisites. Local collection confirms14 browser workflows. Raw log download is blocked by managed403; no bypass attempted.
+- Restored locked dependencies with writable /tmp caches. Six frontend tests and production build pass again on recovered source. Corrected stale top-level continuation/matrix/audit checkpoint details; prior chronological evidence remains historical.
+- Fresh recovered-source backend regression:83 passed(40.26s), with one existing Starlette/httpx deprecation warning. This independently confirms the saved83-test checkpoint.
+
+### Reconnect and authorization failure acceptance (2026-12-11)
+- Recovered-source documentation checkpoint b9a3eca is green in Actions48749547395.
+- Added bounded live-state parsing; malformed frames close the transport and clear stale presence through the existing recovery path. Three real-hook tests verify unchanged-revision resync, reauthentication, heartbeat cleanup, 30-second capped backoff and policy-close terminal state.
+- Added deterministic backend lease expiry/viewer typing denial and invalid-control cleanup acceptance. Full86 backend tests pass(78.05s); Ruff/mypy pass. Nine frontend tests and production build pass.
+- Expanded the existing two-browser Docker workflow without extra registrations: controlled transport close while offline, durable message sent during downtime, catch-up exactly once on reconnect, then session revocation terminates the live connection. Passed(10.7s;13.4s runner). This is not a packet-loss/load benchmark.
+- Fresh Compose startup/migrations succeeded after fixing replacement-checkout host permissions only for nonsecret PostgreSQL initialization directory/SQL and Nginx config. No credentials, application authorization or TLS policy changed. Full14-case exact-source browser regression remains for remote CI; targeted local collaboration case passed.
+- Next: private channel ACLs and read cursors, including search/activity/notification authorization, then notification event completeness and durable indexing.
+
+### Private channel authorization (2026-12-11)
+- Reconnect checkpoint c0532b2 is green in Actions48750541903.
+- Migration120 adds immutable private/public channel scope, explicit current-member grants and channel-scoped activity. Legacy channels remain public. Creator and already-granted administrators manage access; no implicit private read for administrators. Composite membership FK revokes grants on workspace removal and prevents rejoin resurrection. Creator self-removal is rejected; orphan-manager recovery remains absent.
+- Shared predicates enforce current grants across REST history/writes, socket snapshots, message search, activity, mentions and retained notification/unread queries. Grant/revoke/message writes serialize on the channel parent lock. The UI creates private channels, grants/removes access and hides the active thread on policy close.
+- Actual PostgreSQL smoke passes concurrent grants(one row) and a writer proven blocked by pg_blocking_pids behind revocation, subsequently denied404 with zero persisted messages. Added to CI.
+- Frozen-source full90 backend tests pass(61.44s), Ruff/mypy22 modules pass, ten frontend tests/build pass. Migration upgrade/downgrade tests pass; downgrade refuses before schema changes if private content exists. Actionlint passes.
+- Current rebuilt Docker two-browser flow passes(19.2s;21.3s runner): offline catch-up, undiscoverable private channel, UI grant/message/revoke, live policy denial/search filtering and whole-session revocation. Initial locator failure was fixed by selecting the accessible combobox role; no authorization assertion was removed. Full14 workflow exact-source remote CI remains pending push. No paid calls.
+- Fixed live-frame bound to accommodate the server's maximum escaped Unicode names while retaining a128KiB limit; deterministic maximum-size state regression passes.
+- Next: monotonic private user/channel read cursors, then complete remaining notification events and durable indexing; all25-group audit remains partial release acceptance.
+
+### Durable channel read state and permission revalidation (2026-12-11)
+- Private-channel checkpoint38a5249 is green in Actions48752164118, including the full browser step.
+- Migration130 adds scoped monotonic read watermarks with membership cascade and nonnegative constraint. Authorized users/viewers explicitly mark displayed messages read; channel list shows persistent unread counts excluding own messages. Edits do not create unread events, deleted messages stop counting, delayed/concurrent acknowledgements cannot regress state. Other devices refresh counts within30 seconds; no automatic read claim or load benchmark.
+- Channel mutations now hold shared workspace/membership permission rows and revalidate after waiting. Actual PG test exposed stale ORM membership after a blocked removal: populate_existing does not evict a missing row. Explicit fresh-row absence now denies403 before writing. The final smoke proves the writer really blocked via pg_blocking_pids, then verifies no extra message persisted.
+- Actual PostgreSQL concurrent grants, revoke-vs-blocked-write, simultaneous first read acknowledgements, delayed older acknowledgement and workspace removal vs blocked writer all pass. Updated the existing CI smoke without adding accounts, preserving production throttles.
+- Frozen-source full91 backend tests pass(56.96s), Ruff/mypy22 modules pass, ten frontend tests/build pass. All14 rebuilt Docker Chromium workflows pass(45.8s), including private grant/revoke, unread persistence across reload, offline catch-up, assistant recovery/privacy and existing planning/vector/review workflows. No paid calls.
+- Remaining: full notification events/navigation, durable asynchronous indexing, retention/performance, analytics/exports, assistant code UX and broader QA/deployment/learning acceptance. The all25-group audit remains conservative; no product-complete claim.
+
+### Review and continuation checkpoint (2026-12-11)
+- Read-state implementation e73405d is pushed; remote Actions48753220221 is confirmed fully green across backend/frontend/integration, including fresh stack/service workflows, isolated backup/restore, configured14-workflow browser step and monitoring. Raw log download remains managed403; this remote assertion uses successful job/step metadata, backed by exact-source local91/ten/all14 evidence.
+- Draft PR#1 created against main for review only: https://github.com/sweetsantu05/ai-dev-collab-platform/pull/1. No merge/main changes.
+- Replaced accumulated stale continuation fragments with exact current checkpoint/runtime/commands, verified evidence and prioritized next actions. Preserved historical results in this log and TEST_RESULTS.md.
+
+### DevCollab Liquid foundations and shell (2026-12-11)
+- User's new32-section LIQUID_GLASS_BRIEF.md makes visual/frontend quality the immediate priority while preserving original product/security requirements. Actual baseline audit captured28 sanitized images across public/protected routes and themes; Apple references all blocked by managed403, no bypass/claimed reading. GitHub maps checked e73405d author/committer to sweetsantu05; feature branch/draft PR remain outside main, no history rewrite.
+- Implemented original mark/favicon, bundled OFL Geist/JetBrains Mono, semantic light/dark/material/motion tokens, native readable overlays, preference persistence/bootstrap, reduced transparency/motion, grouped floating shell, true compact preference, mobile focus-managed drawer/safe-area dock, real notifications/filter/read controls and profile menu. No backend/auth contract changes or mocked product data.
+- Browser review corrected badge contrast, board heading/nested channel landmark, closed-drawer duplicate selectors and mobile toolbar crowding. Streaming buttons now remain above bounded output in a sticky toolbar; duplicate test passages were made unique so retrieval deduplication cannot collapse the cancellation window. Header authentication failures now show session-ended feedback; revocation E2E proves API401 plus an authorized terminal UI state instead of requiring a timing race.
+- Final local verification:91 backend tests(53.65s), ten frontend tests and TS/Vite build pass. All14 Docker workflows pass(51.1s), including three reviewed real component snapshot comparisons; separate snapshot comparison and all three streaming cases pass.34 final route/theme/width captures have zero axe findings/overflow/page errors. Six real shell interaction states are retained. No full WCAG/all-screen/manual-device claim.
+- Measured local initial-load diagnostics: overview LCP444ms/CLS0.02336; projects536ms/0.02334, single samples,1440x900, Linux headless Chromium156, localhost/shared Cloud/no throttling. No Lighthouse/INP/field/60fps result claimed. Current gzip sizes reported by Vite: main116.06kB, deferred knowledge54.52kB, CSS9.32kB.
+- Next original landing/authentication, then onboarding/dashboard/dedicated workspaces. The new UI_UX_PROGRESS.md records evidence and continuation; full redesign/final report remain unfinished. Push this coherent foundation checkpoint and verify remote CI.
+
+### DevCollab Liquid public product and secure forms (2026-12-11)
+- Foundation4ba45de verified green in Actions48763560115. Built original landing with genuine synthetic interface captures, preview dialog, source/learning links; redesigned login/signup/verify/forgot/reset while preserving session, consent and recovery contracts. Password visibility, guidance, themes and mobile forms are real controls.
+- Fixed generated public asset permissions for unprivileged Nginx (previous bootstrap/favicon/showcase403), externalized CSP-blocked tiny font, and aligned accessible labels. No secret/source-directory permission changes or CSP weakening.
+- Deferred private route modules, kept shell mounted across route suspension, rendered public root independently of cookie refresh, and preloaded only the root theme-specific hero. A gated real-refresh browser test proves the public page can render during session recovery without changing protected authorization.
+- Final ten frontend tests/build pass; all15 rebuilt Docker workflows pass(1.2m), including three reviewed pinned component snapshots.38 final public captures show zero detected axe/overflow/broken images/resource failures. Desktop light landing/mobile dark registration manually reviewed. Existing91-backend evidence is from unchanged foundation source; no new backend result claimed.
+- Lighthouse13.8 mobile simulation: performance97/accessibility100/best practices96; FCP1058ms,LCP2664ms,CLS0.01458,TBT36ms; previous local sample88/100/92 retained. Local shared Cloud/single samples, not field/INP/controlled capacity evidence. Expected anonymous refresh401 remains.
+- Next guided onboarding/actual-data dashboard, then dedicated product routes and comprehensive visual acceptance. Full redesign remains incomplete; verify this checkpoint remote CI after push.
+
+### Guided onboarding and workspace dashboard (2026-12-16)
+- Added optional user/workspace-scoped first-run guide using existing project, issue, invitation, GitHub fixture and AI capability APIs. Users can skip and resume; actual project/issue/repository data informs progress. The fixture repository is explicitly identified as synthetic.
+- Replaced the basic overview with actual dashboard API data, including aggregate metrics, project completion, assigned issues, activity, active sprint progress, deadlines, AI reviews, repositories, and unread notifications. Added backend dashboard fields and cache regression coverage for assigned issues, project progress, and active sprints.
+- Browser verification passed the complete guided setup and existing project board/AI review persistence flow in Docker Chromium (1 workflow,24.7s). Frontend unit tests (10), build, Ruff/mypy, and focused backend cache tests (2) pass. Full backend run had90 passes and one stale cache-count expectation; that assertion is corrected, but the full suite has not yet been rerun. Dashboard desktop screenshot reviewed and390px dashboard check had no horizontal overflow.
+- Full backend suite passes91 tests after correcting one stale cache-count assertion; the original UI 10 tests/build, Ruff/mypy, focused cache tests, and the guided setup/board/review browser flow all pass. Desktop and390px dashboard captures were reviewed; the mobile page had no horizontal overflow. No main changes. The full visual redesign and broader route/theme/accessibility review remain incomplete; check remote CI after pushing this feature branch.
+- First pushed Actions runs passed backend and frontend jobs; integration found a stale “Workspace overview” assertion and an axe finding for an aside nested within the main landmark. Updated the test to assert the personalized heading and changed the dashboard side column to a regular div. Follow-up73dc91e passes Actions49759441166 across backend, frontend and integration, including all15 browser workflows and service/restore checks.
+
+### Project workspace overview and issue drawer (2026-12-16)
+
+- Implemented the first dedicated project-workspace visual slice on `feature/devcollab-initial-platform`, continuing from `599a47f10f7c0253204a7fcc53b6302728dc3b94`. The completed onboarding/dashboard flow remains intact and is not recreated.
+- Project overview uses the existing scoped dashboard endpoint for real issue counts, status breakdown, activity and due dates. Archived projects avoid misleading zero-value metrics. Project search now checks name/key/description; status and grid/list controls are available.
+- Project views are addressable as Overview, Board, Issues, Backlog and Sprints. Issue filters include status, sprint, priority, type, assignee, label and supported server sort modes. Issue detail is a native modal drawer with direct URL state, real update/comment/activity/archive operations, viewer and archived read-only handling, Escape close and focus return.
+- Visual evidence: `docs/assets/liquid/projects/project-overview-light-1440.png` and `docs/assets/liquid/projects/issue-drawer-light-1440.png`; both are synthetic browser-fixture data. Inspected captures. The browser journey checks 390px page width and axe on overview and drawer.
+- Validation: frontend 5 test files/10 tests passed; production build passed; Docker Chromium guided setup/project/issue journey passed (1); sprint create/assignment/progress/completion journey passed (1); collaboration private-access/reconnect journey passed (1). Collaboration timeout investigation located a cold public-channel reconnect exceeding the previous default 5-second assertion wait. That assertion now allows 15 seconds without changing expected state/assertions or retries; per-test ceiling is90 seconds. Focused run passed in55.9s. Main untouched.
+- Next: project issue edge cases and advanced filtering, then Kanban interaction/visual redesign and sprint planning UX. Do not claim overall redesign completion.
+
+### Kanban and sprint planning (2026-12-16)
+
+- Redesigned Kanban columns and cards, added drop target feedback, collapsible columns and lane-scoped quick create; existing keyboard status/reorder actions, persistent backend ordering, optimistic rollback and error feedback remain intact. Browser coverage verifies an actual drag from To Do to Backlog and reload persistence.
+- Added tenant-authorized `/issues/counts`, applying the same server filters as issue listing and counting all matching non-archived issues by status. Board lanes and issue totals no longer mistake the visible 50-row page for the project total. Added regression coverage for priority/type/label combinations, archiving and unauthorized access.
+- Sprint planning lists sprint issues and backlog, supports direct versioned assignment/reassignment, validates end date against start date, preserves progress/estimate totals and explains unfinished issue handling on completion. No backend security or concurrency policy changes.
+- Axe identified low contrast in the sticky breadcrumb when glass overlays sprint content. Changed breadcrumb text to the existing main-text token; axe now passes on overview, Kanban light/dark, issue drawer light/dark and sprint planning.
+- Reviewed and retained synthetic fixtures in `docs/assets/liquid/projects/`: overview, issue drawer, Kanban light/dark and sprint-card captures. Workspace and sprint routes pass mobile390px overflow checks.
+- Validation: backend92 tests; Ruff and mypy22 modules; frontend unit5 files/10 tests; production build; Docker Chromium workspace and sprint workflows pass (2), covering filter totals, drag order persistence, issue drawer keyboard focus, sprint date edge, backlog assignment/progress/complete behavior. The collaboration timeout fix from the previous checkpoint is separately green (55.9s focused run); retries remain zero.
+- Next continue issue management edge cases and further sprint/board polish. Overall redesign remains incomplete; main untouched.
+
+### Issue detail authoring and dependency links (2026-12-16)
+
+- Added safe Markdown rendering for issue descriptions and a Write/Preview authoring mode that preserves text while switching. Raw HTML and images do not render; external Markdown links use `noopener`/`noreferrer`.
+- Added real project-scoped issue dependency navigation, add and remove controls on top of existing endpoints. Existing server checks still enforce project membership, duplicate prevention, cycle rejection and write permissions. Candidate reads use the endpoint's 100-item maximum.
+- Improved focus restoration after a save replaces the original board card. Issue-local forms are keyed to clear stale errors/success states when switching between issues in the drawer.
+- The Docker Chromium workflow saves Markdown, checks safe preview, creates/removes a dependency, verifies cycle rejection and stale error cleanup, and retains keyboard Escape/focus restoration plus axe checks. Axe and no-overflow checks also pass with the drawer open at 390px. Frontend 5-file/10-test suite and production build pass. Reviewed screenshots: `docs/assets/liquid/projects/issue-dependencies-dark-1440.png` and `issue-dependencies-dark-mobile-390.png`.
+- Remaining work includes deeper issue/filter edge cases, sprint lifecycle details and broad route/theme/viewport acceptance. The redesign is unfinished; `main` remains unchanged.
+
+### AI assistant workspace (2026-12-16)
+
+- Reorganized the existing assistant into a responsive conversation workspace with a private history sidebar, local search over the API's recent history, saved-generation recovery, clearer source-backed conversation cards and an explicit demo-provider label. Added suggested prompts and an auto-growing composer with Enter-to-send and Shift+Enter newline behavior.
+- Kept the assistant request API unchanged: workspace-wide keyword/vector retrieval, explicit external-processing consent, durable request identities, stream cancellation, retry, recovery, and erasure all retain the existing contracts. Project/repository selectors remain out of the UI because the current assistant endpoint does not accept scoped project/repository context.
+- Visual review found and removed a sticky-composer overlap with answer text. Responsive layout was reviewed at1440px and390px; axe checks pass at mobile width in both light and dark themes, with no horizontal overflow. Screenshots: `docs/assets/liquid/assistant/assistant-desktop-1440.png`, `assistant-mobile-390.png`, and `assistant-dark-mobile-390.png`.
+- Validation: frontend 5 test files/10 tests and production build pass. Docker Chromium knowledge workflow passes with suggested prompts, local history search, mobile axe/overflow and conversation persistence. All three assistant streaming workflows pass, including Enter/Shift+Enter, cancellation/recovery, lost-completion idempotency and request-data erasure (4 browser workflows total).
+- Actions for preceding `8c907e2` reported backend/frontend success but integration browser-step failure; GitHub's workflow log endpoint returned managed403, so the failing browser case is not identifiable from current metadata. The focused local project workflow passes and collaboration assertions/security were not weakened. Check Actions on this next push.
+- Remaining brief work includes assistant code-block UX, project/repository-scoped context only if supported by a deliberate backend contract, AI review/repository/knowledge/collaboration route polish, and broad theme/viewport acceptance. No overall redesign completion claim; `main` remains unchanged.
+
+### Assistant fenced code blocks (2026-12-16)
+
+- Added safe fenced-code presentation to shared assistant/knowledge Markdown: language labels, copy-to-clipboard with success/failure status, and expand/collapse for long blocks. The renderer remains escaped and text-only.
+- Added unit and real-browser coverage. Frontend tests pass (5 files/11 tests), TypeScript/Vite production build passes, and Docker Chromium knowledge workflow passes after creating/editing a backend-backed document and verifying clipboard contents. Reviewed `docs/assets/liquid/assistant/assistant-codeblock-1440.png`.
+- Actions for parent `69fc9b2` have backend/frontend checks passing and integration failing, with no failed test name in available check metadata. Managed log access was denied; no assertions or security checks were weakened. Recheck this milestone's run and diagnose through accessible evidence.
+- Remaining work: AI review/repository/knowledge/collaboration route polish and complete theme/viewport/accessibility acceptance. Redesign remains incomplete; `main` remains unchanged.
+
+### AI code review workspace (2026-12-16)
+
+- Replaced the all-jobs vertical review page with a real-data workspace: a source/context composer and consent, provider status, selectable recent review history and a focused result pane. New jobs select their returned ID. Changing selection replaces the URL query, preserving standard browser Back navigation.
+- Existing review behavior remains: durable submission key handling, asynchronous status refresh, consent on retries, cancellation, versioned resolve/reopen/dismiss actions, severity filter and remediation clipboard copy. Demo-provider disclosure and the “source is never executed” notice remain prominent. No backend or security controls changed.
+- Local frontend suite (5 files/11 tests) and production build pass. Docker Chromium workspace flow passes against the synthetic demo reviewer; finding resolution, history selection, light desktop axe, dark mobile axe and 390px overflow are covered. Screenshots reviewed at `docs/assets/liquid/reviews/review-workspace-light-1440.png` and `review-workspace-dark-mobile-390.png`.
+- The pushed parent `0c60dc5` has backend/frontend checks passing and the integration browser-regression step failing. Available GitHub job metadata names the step but not the test; managed log access denied the failure log. Local workspace passes, and the focused collaboration reconnect/access flow just passed in18.6s with retries still zero. Do not relax assertions, retries or security; remote failure attribution remains unresolved.
+- Remaining visual work includes repository intelligence, knowledge and collaboration route polish, then full light/dark/reduced-motion/reduced-transparency/viewport review. The complete redesign is still pending; `main` is untouched.
+
+### Repository intelligence workspace (2026-12-16)
+
+- Reframed `GitHubPanel` as a real source workspace with a connection surface, connected repository snapshot cards, and a distinct workspace code/knowledge search pane. Preserved real branch/commit/PR/diff details, sync, snapshot indexing, vector generation and search citations.
+- Kept explicit external embedding consent and current capability gating. No fabricated GitHub feature, index progress or new backend contract was added; current bounded snapshot indexing remains a separate backend backlog item.
+- Validation: frontend 5 files/11 tests and production build pass. Docker Chromium repository journey passes (5.6s): connect the labeled fixture, index, search and inspect README citation, confirm assistant retrieval, disconnect, and verify citation removal. Axe passes at light desktop and dark mobile; page has no horizontal overflow at390px. Reviewed `docs/assets/liquid/repositories/repository-workspace-light-1440.png` and `repository-workspace-dark-mobile-390.png`.
+- Remaining: focused repository file navigation/syntax display polish, knowledge and collaboration routes, notification/settings surfaces and complete theme/viewport acceptance. `main` remains unchanged.
+
+### Collaboration workspace (2026-12-16)
+
+- Refined the channel sidebar, thread status/history/composer and inbox/activity surfaces while preserving workspace-channel permission data, private access grants, live socket messaging, mentions, edit/delete, reconnect catch-up, explicit read cursors and notification preferences. Mobile bottom navigation is accounted for; the composer’s bounds are verified above it without overlaying or removing message controls.
+- Validation: frontend unit suite (5 files/11 tests) and production build pass. Docker Chromium private/public collaboration workflow passes (21.4s) with two browsers, synthetic invite verification, unread/read persistence, offline WebSocket catch-up, private channel denial/grant/revoke, and session logout. Axe passes on desktop light/mobile dark; mobile page width is390px and composer clears the dock. Screenshots are in `docs/assets/liquid/collaboration/`.
+- Remote Actions for `6f5e085` show backend/frontend success and integration browser regression failure. Test-level failure logs remain inaccessible. Focused local collaboration has passed three recent runs (18.6–22.6s); the 15-second reconnect-state wait, 90-second ceiling and `retries=0` are unchanged. Root cause for the remote-only failure remains undetermined.
+- Remaining: knowledge/editor and notification/settings polish, route-wide reduced-motion/transparency/themes/width checks and final performance/visual acceptance. `main` remains unchanged.
+
+### Knowledge workspace (2026-12-16)
+
+- Reworked the real knowledge documents route into a searchable library and responsive editing workspace. Search matches title, author and tags; document selection is reflected in the URL. The document editor and safely rendered Markdown preview sit side by side on desktop and stack on narrow screens.
+- Existing backend document CRUD, project association, revisions, retrieval and safe Markdown behavior remain intact. Revision history stays immutable and excluded from active retrieval.
+- Verification: frontend unit suite (5 files/11 tests), production build and focused Docker Chromium knowledge journey (1) pass. The browser journey checks empty search results, document creation/save, project association, historical version content, safe code blocks and private assistant retrieval. Desktop light and mobile dark axe checks report zero findings; 390px has no horizontal overflow. Reviewed captures are in `docs/assets/liquid/knowledge/`.
+- Two remote `97c5c5a` workflow attempts are recorded: the first had a backend pytest failure and skipped integration; the follow-up passed backend and frontend but failed the integration “Browser regression with synthetic mail and embeddings” step. The available job metadata does not identify the test or failure detail, and managed log access is denied. The focused knowledge workflow passes locally. The remote browser failure cause remains unknown.
+- Next: notification/settings polish and broad route/theme/viewport/accessibility/performance review. Full redesign remains unfinished; preserve `main`.
+
+### Notification center and workspace preferences (2026-12-16)
+
+- Added an API-backed workspace notification toggle to the global center with immediate state feedback, rollback on request failure, and preference persistence across reload. The center also labels actual event kinds and retains read/unread filters, individual/bulk read actions, and the latest-page empty state.
+- Added channel navigation for existing message notifications. `GET /notifications` returns the channel ID only for `message.*` event records visible through the existing current-permission predicate. The private-channel test checks a granted member receives the ID and that the notice disappears after revocation. No broader event coverage was invented.
+- Fixed axe findings in the new populated center (status marker semantics and light-mode event label contrast) and command palette category text contrast. No accessibility assertion was weakened.
+- Validation: backend Ruff plus collaboration/private-channel tests (14 passed); frontend unit suite (5 files/11 tests) and build; Docker Chromium command/search settings flow and two-browser collaboration/private access flow (2 passed). Axe passes for notification center desktop, populated light theme and mobile dark theme; no page horizontal overflow at390px. Screenshots are under `docs/assets/liquid/notifications/`.
+- Next: broad route-level viewport/theme/accessibility/performance acceptance and continue remaining feature backlog. Preserve `main`.
+
+### Account and workspace settings (2026-12-16)
+
+- Polished profile/security settings while retaining current account APIs and flows. Added active workspace name and role, with owner/admin rename gated in the UI and sent through the existing authorized workspace endpoint. Workspace creation and invitation flows remain intact.
+- Focused Docker Chromium account and workspace journeys pass; workspace journey includes onboarding, project, issue/review, accessibility, and mobile overflow coverage. Frontend tests/build pass. Fixed the review status badge contrast discovered by axe without changing assertions.
+- Captures: `assets/liquid/settings/`. Remaining visual transformation and full acceptance are still in progress.
+
+### Cross-route acceptance fixes (2026-12-16)
+
+Collaboration read-action disabled styling now preserves dark-mode text contrast; its two-browser workflow passes. The pagination E2E now navigates to the Issues tab and asserts the real total count plus 50/4 rows across pages, preserving its filtering and boundary checks. Focused browser flows pass; frontend 11 unit tests and production build pass. A broader run passed 13/15; the two later tests encountered the documented registration cap after earlier local runs. A clean isolated stack attempt was blocked by Docker filesystem exhaustion. Assertions/security controls and registration limits were not weakened.
+
+### Release integration diagnosis and theme correction
+
+- The integration job for `776d2af` failed in the landing-page axe check. GitHub check annotations identify the two mismatched button foreground/background pairs during a theme change. Applying shared button backgrounds immediately keeps contrast aligned with the text while preserving the border, shadow and press transitions.
+- The landing test retains its accessibility, focus and signup checks and now exercises both themes at all requested widths. The review workflow reports synthetic account and workspace creation status before opening the review UI.
+- Baseline Docker Chromium run on the existing healthy stack after the registration window cleared passed 15/15 in 1.4 minutes. The rebuilt landing workflow passed in 5.8 seconds. Backend 92 pytest cases, Ruff, mypy and frontend 11 unit tests and production build passed.
+
+### Dedicated My Work
+
+Added a workspace-scoped assignment query with bounded paging. It returns the current user's assignments ordered by due date, with explicit open, completed and cancelled views in the UI. The browser journey covers 25/1 rows over two pages, reload, issue drawer navigation and Back, status reset, and desktop-light and 320 px dark axe checks. The API test covers isolation, archived issues and projects, due date ordering, completed filtering and nonmember denial. All fixtures are synthetic.
+
+The full test rerun on the deployed theme-fix source `f3defe5` passed all 15 browser workflows in 1.6 minutes using two Chromium workers and the existing PostgreSQL, Redis, RabbitMQ, deterministic embeddings and synthetic mail stack. The My Work tree separately passed all 93 backend tests, Ruff, mypy, all 11 frontend tests and the production build. The PowerShell guide now covers fast-forward updates, module launches, dependency locks and port selection. Windows commands were reviewed in Linux and were not executed on Windows.
+
+### Review notification outcomes
+
+Review completion and failure notices open the corresponding review. The inbox resolves IDs in one bounded query and checks the recipient, workspace and review existence before returning a destination. Existing message visibility checks still govern private-channel notices. A broker rejection or invalid execution mode now records a failure outcome only if the queued version still matches. Recovery exhaustion records the outcome in the same transaction as its fenced update. Existing per-review, per-outcome deduplication and workspace preferences apply.
+
+Focused Intel, collaboration and private-channel regressions passed (18 tests). Chromium on the migrated SQLite test stack verified a completed demo review and notification deep link, with axe on the notification panel. The API test verifies duplicate submission produces one notice, another workspace has none, and a deleted review has no destination. Frontend 11 unit tests and production build passed.
+
+The review notification checkpoint also passed the full 93-test backend suite, Ruff and mypy. Added a release checklist documenting the current evidence and remaining gates.
+
+### Keep opening surfaces readable
+
+The push check for `5432543` passed backend, frontend, service workflows and backup restore. Its browser suite passed 14/15. The collaboration case failed the notification axe assertion before its reconnect steps, with 4.28:1 helper-text contrast in the opening panel. The PR run for the same source passed all jobs, consistent with the failure depending on animation timing.
+
+The shared entrance animation now keeps dialogs and popovers fully opaque while retaining movement. A local comparison of the previous and corrected keyframes measured opening opacity 0 and 1 respectively. The existing two-browser test now asserts full opacity on the notification panel's opening event and retains the original axe, reconnect and authorization assertions. The corrected production frontend passed the collaboration and landing workflows (2/2) against the existing Compose services. Frontend 11 unit tests and production build passed.
+
+### Work, sprint, repository and invitation notifications
+
+Issue assignment and removal, explicit mentions, relevant comments and subscribed status changes now create event-specific notices in the issue transaction. Recipient calculation deduplicates overlapping roles, filters to current members, excludes the actor, and honors the existing workspace preference. Sprint transitions notify the project owner and sprint participants. Repository synchronization updates notify workspace managers when repository state changes, and signed webhook changes alert managers when a sync first becomes necessary. The inbox resolves issue, sprint and repository destinations in batches and drops the link when the target is unavailable. Private channel predicates remain authoritative.
+
+Verified users can open pending workspace invitations in the notification center even before joining a workspace. The durable invitation is the source of truth and is separate from workspace unread/read counts. Inviting an address again with the same role reuses its pending invitation. The existing 30-second polling and collaboration invalidation are supplemented by a refresh on opening the panel. Older notifications use a server cursor. Dedicated push delivery for all event kinds and an invitation read ledger remain open.
+
+Local verification: 95 passed in the full backend run, then all three notification-specific cases passed after adding the sprint/repository regression. Ruff, mypy, 11 frontend tests and production build passed. Native SQLite Chromium passed the two-user invitation/assignment/subscription, collaboration reconnect and private access workflow in 28.5 seconds. Sprint and repository browser journeys also passed on the native fixture stack.
+
+### Durable repository indexing
+
+The repository UI now submits an idempotent indexing job and shows queued, running, completed, failed and cancelled states, actual eligible files examined, cancellation and fresh retry. PostgreSQL enforces one active job per connection. Celery claims each attempt atomically and beat redelivers queued work after a broker outage or recovers an expired worker claim. Publication checks current connection and requester role and fences by the active attempt. Cancellation, disconnect and permissions changed during a fetch cannot publish. The old snapshot remains available until the replacement and stale vector cleanup commit together. A repeat of the same branch/commit and index format keeps the existing embeddings. Changed snapshots remain bounded whole replacements.
+
+Local 101 backend tests, Ruff, mypy, 11 frontend tests and production build passed. Native Chromium repository, review and two-browser collaboration paths passed. An isolated database and dedicated RabbitMQ queue on the Docker services verified actual PostgreSQL/Celery publication after terminating a worker that held the claim, with the old snapshot still available until recovery. The normal CI worker smoke also submits and polls a fixture indexing job using the same synthetic account as the review smoke.
+
+### Analytics, report exports and CI regression repairs
+
+Added UTC date-filtered engineering analytics, current project/issue status and workload, completion trend and lead time, sprint estimates, review finding breakdown and workspace assistant/repository activity. Added owner/admin CSV and JSON exports with a 500-row bound, rate limiting, tenant authorization and CSV formula escaping. Verified daily grouping, lead-time arithmetic and CSV against PostgreSQL in an isolated database.
+
+Fixed a knowledge editor race reported in the notification CI runs. The editor now waits for the authoritative document detail instead of staging selection from both the list and detail query. The browser test holds the detail response until it observes the loading state, then verifies the edited immutable revision. Fixed the CI sprint test race by waiting for the successful completion PATCH before reading unfinished issue state. Existing postconditions still apply.
+
+Verification: full backend 103 tests, Ruff and mypy; 11 frontend unit tests and production build. After the immediate-completion timestamp fix, seven focused analytics/work tests passed. The Chromium portfolio fixture passed project-filtered analytics, the CSV download with a neutralized formula, and the axe/viewport checks at desktop light and 320 px dark. The knowledge and sprint browser reproductions passed. The isolated Docker PostgreSQL fixture confirmed the new analytics query and CSV path.
+
+### Workspace audit and job diagnostics
+
+Owners and admins can inspect the paginated workspace event log and scoped job counts. Administrative membership and invitation changes now leave transactional entries. The administrative entries are excluded from the general activity feed. All audit queries preserve private-channel grants, including for owners and admins. The feature displays persisted event summaries and coarse counts, without provider credentials or infrastructure addresses.
+
+Full backend run: 104 passed. Ruff, mypy, 11 frontend unit tests and production build passed. The browser journey verified the audit page, event filter and axe. Negative API tests verify role downgrade, cross-role access and private-channel confidentiality.
+
+### Reproducible synthetic demo
+
+Added a loopback-only development seed that uses the actual authentication, verified invitations, issue/sprint, knowledge, repository job, AI review and collaboration APIs. The same namespace reuses its existing fixture and deterministic job/message keys. Ran it twice with generated private credentials on the migrated local test stack and confirmed one workspace, project, document, review and message; two members; four issues; a searchable two-chunk fixture and a recorded completed issue. Updated the demo walkthrough and the learning handbook with current release flows and interview prompts.
+
+### Recovery verification, demo captures and scheduled retention
+
+The interrupted isolated pgvector browser pass was recovered from the persisted test result. A follow-up PostgreSQL service check used a disposable database and confirmed deterministic 64-dimensional retrieval and citations, model and tenant separation, a fenced replacement job, stale-vector removal before re-embedding, retrieval from the replacement branch, and cleanup on disconnect. Vector citations now include repository and branch alongside commit and line range. The indexed fixture is synthetic and the embedding provider is deterministic.
+
+Ran the portfolio seed twice, then signed in through Chromium and verified the synthetic dashboard and recorded analytics. Reviewed desktop light and 390 px dark captures. Both scoped analytics axe runs passed and the 390 px check found no horizontal page overflow.
+
+Added the bounded Celery beat retention sweep for expired challenges, invitations, unconfirmed previews, old rate buckets and sessions beyond their replay grace period. Assistant content redaction is explicit opt-in and preserves the durable request key and active work. Focused retention, identity and tool tests passed (13). The isolated PostgreSQL sweep removed the expired challenge, retained the unexpired record and did no additional work on repeat.
+
+### Transactional engineering history
+
+Added original issue status, reopen and completion facts, with cycle time starting at the first recorded in-progress transition in each cycle. Existing set-of-currently-done counts remain unchanged. Sprint closure records linked issue/point totals before backlog return, and actual review finding changes are captured with optimistic concurrency in the same transaction. There is no synthetic backfill. PostgreSQL verification in a disposable database passed migration, UTC grouping, reopening with two separate completions, and sprint completion snapshots. Retention and vector replacement also passed in that database.
+
+History verification also passed five focused lifecycle/migration tests, frontend unit tests and build, and the existing Chromium pagination/analytics/export/audit and sprint journeys. The analytics flow verifies that creating a done issue appears in recorded completions with no invented cycle-time sample.
+
+### Issue hierarchy and project knowledge
+
+Added parent selection, subtask creation, linked-issue navigation and bounded browsing to the existing issue drawer. Version and same-project checks remain enforced by the server. The hierarchy endpoint hides archived destinations and ancestry traversal is bounded. Project knowledge links to a server-filtered document library and starts new documents with the project selected. The editor now preserves that selection when project options arrive asynchronously.
+
+The recovered browser run initially exposed a cleared project association and a screenshot timeout near the end of the broader workspace test. The fix keeps the project association controlled. The hierarchy checks now run in the shorter pagination workflow, leaving the original workspace journey intact. The resumed knowledge and pagination browser workflows both passed. CI now publishes backend coverage from its existing locked pytest-cov dependency.
+
+### Issue repository references
+
+Issue editors can attach and remove commits and pull requests from connected repository snapshots. The API checks the project, issue, repository workspace and selected snapshot reference before creating the association. Duplicate attachments return the existing record. The project overview lists repositories linked from active issues. Disconnecting a repository removes its links. Synthetic references open the repository inspector, and live references use server-built GitHub destinations.
+
+API checks cover commits, pull requests, duplicate attachment, invalid references, cross-workspace and cross-project requests, viewer permissions, removal and disconnect cleanup. The browser regression uses the existing synthetic repository. Provider-wide pagination, rate-limit backoff and direct project associations independent of issues remain open.
+
+A disposable PostgreSQL database passed migration upgrade, downgrade and a second upgrade. Schema inspection confirmed both cascading foreign keys and uniqueness across issue, repository, kind and reference. The first broad browser run caught a duplicate hierarchy landmark when switching issues. Distinct React keys reset each panel correctly when the active issue changes.
+
+### Bounded GitHub reads
+
+GitHub metadata synchronization now reads up to three pages each for branches, commits and pull requests. Pull request details read up to three pages of changed files. Requests construct pages on the fixed GitHub API host, share a read deadline and retry a transient network or upstream failure once. Throttled responses return `Retry-After`, and a failed sync preserves the previous snapshot and its timestamp. Public connections make unauthenticated reads. Configured reads require the token and repository allowlist on every request. The repository page displays the last synchronization time, pending updates and preview limits.
+
+Transport-fixture tests verify the second page, the page cap, the fixed host, credential scope, a transient retry, a throttled sync preserving its snapshot, and local revocation of configured reads. Unauthenticated live checks read this repository and retrieved 60 commits and 60 pull requests from `pytest-dev/pytest`. Live private repository behavior requires an authorized integration.
+
+### Browser and rate-limit regression stability
+
+Saving a knowledge revision keeps the document open and updates the editor from the server response. The browser regression checks the active document URL and both stored revisions. Creation keeps the existing loading gate for the first detail read. The repository journey inspects the linked reference with axe and captures the rendered panel. The guided setup and workspace test has 90 seconds for its existing assertions and visual captures, after the trace showed the 60-second budget expiring during the final workspace settings checks.
+
+The login throttle test controls the fixed-window clock. It verifies 20 failed logins, the 21st response and `Retry-After`, then the first failed login in the new window. The application throttle is exercised directly with its existing limit and database counter.
+
+The full native Chromium run passed 14 workflows, including collaboration reconnect and access revocation. The pgvector-only case is skipped in SQLite. The production frontend build and 11 frontend unit tests also passed. Reviewed the issue drawer on mobile and the linked pull request panel on desktop.
+
+### Private-channel manager recovery
+
+Migration 180 adds a unique management designation on an existing private grant and backfills eligible original creators. Grant mutations and management transfers serialize on the channel lock. Transfer and recovery preserve the existing read grants. Workspace removal cascades the grant and a viewer downgrade clears the management designation. Current-grant filtering applies to the new channel audit events.
+
+The 16 focused API and migration tests, Ruff, mypy, Vite build and 11 frontend tests passed. The isolated PostgreSQL check produced one successful recovery and one conflict under concurrent requests. The same fixture verified duplicate grants, grant revocation against a blocked message writer, workspace removal against a blocked writer, and concurrent read acknowledgements. The native two-user Chromium journey passed with manager transfer in both directions, existing WebSocket revocation checks and scoped axe scans.
+
+### Direct project repositories
+
+Migration 190 adds direct project associations with cascading foreign keys and uniqueness per project and repository. The project accepts existing workspace connections only, preserves read access on archived projects, and keeps issue references independent. The project overview distinguishes references inherited from issues and lets editors associate repositories from a paged workspace list. Project knowledge keeps its existing project filter. Assistant retrieval is still workspace-scoped and does not imply a project filter from the association.
+
+Six focused repository and migration tests, the Vite build and 11 frontend tests passed. The native Chromium workflow attached a repository before any issue reference existed, removed the project association while retaining the issue reference, reattached it, and verified disconnect cleanup. The 390 px project repository panel passed scoped axe and horizontal-width checks. The screenshot was reviewed with synthetic data.

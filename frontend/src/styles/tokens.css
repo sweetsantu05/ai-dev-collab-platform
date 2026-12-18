@@ -1,0 +1,85 @@
+:root {
+  font-family: "Geist Variable", Inter, system-ui, sans-serif;
+  color-scheme: light;
+  font-size: 14px;
+  font-synthesis: none;
+  --canvas: #f4f6fc;
+  --surface: #fff;
+  --surface-alt: #eef1f8;
+  --surface-hover: #e9edf7;
+  --ink: #20263a;
+  --muted: #5d687f;
+  --faint: #667087;
+  --line: #dce1ed;
+  --line-strong: #8490a7;
+  --accent: #5746c9;
+  --accent-soft: #ede9fc;
+  --accent-ink: #fff;
+  --secondary: #317a80;
+  --success: #20734e;
+  --warning: #96611a;
+  --danger: #b02e4e;
+  --nav-solid: #edf0f8;
+  --glass: rgb(245 247 253 / 0.82);
+  --glass-edge: rgb(255 255 255 / 0.9);
+  --overlay: #fbfcff;
+  --scrim: rgb(22 27 48 / 0.28);
+  --ambient-a: rgb(169 156 255 / 0.13);
+  --ambient-b: rgb(142 221 221 / 0.12);
+  --shadow-sm: 0 2px 4px rgb(34 44 75 / 0.03), 0 8px 24px rgb(34 44 75 / 0.04);
+  --shadow-glass:
+    inset 0 1px 0 var(--glass-edge), 0 12px 38px -18px rgb(38 49 85 / 0.24),
+    0 2px 5px rgb(38 49 85 / 0.04);
+  --shadow-overlay:
+    inset 0 1px 0 var(--glass-edge), 0 24px 70px -18px rgb(24 30 58 / 0.32);
+  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --duration-fast: 140ms;
+  --duration: 220ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  color: var(--ink);
+  background: var(--canvas);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0c0e17;
+  --surface: #171b27;
+  --surface-alt: #1d2231;
+  --surface-hover: #262d40;
+  --ink: #edf0fc;
+  --muted: #a9b2c9;
+  --faint: #9aa5bd;
+  --line: #30374a;
+  --line-strong: #67758f;
+  --accent: #b5a8ff;
+  --accent-soft: #2c2646;
+  --accent-ink: #1c1537;
+  --secondary: #8edddd;
+  --success: #89dbaf;
+  --warning: #f1c680;
+  --danger: #ffa5b8;
+  --nav-solid: #181c29;
+  --glass: rgb(24 28 41 / 0.84);
+  --glass-edge: rgb(255 255 255 / 0.09);
+  --overlay: #202536;
+  --scrim: rgb(3 5 12 / 0.6);
+  --ambient-a: rgb(148 125 255 / 0.1);
+  --ambient-b: rgb(87 191 202 / 0.07);
+  --shadow-sm:
+    inset 0 1px 0 rgb(255 255 255 / 0.025), 0 8px 28px rgb(0 0 0 / 0.12);
+  --shadow-glass:
+    inset 0 1px 0 var(--glass-edge), 0 18px 40px -22px rgb(0 0 0 / 0.7);
+  --shadow-overlay:
+    inset 0 1px 0 var(--glass-edge), 0 28px 80px -16px rgb(0 0 0 / 0.65);
+}

@@ -1,0 +1,255 @@
+{
+  "phase": "before",
+  "baseURL": "http://localhost:18080",
+  "results": [
+    {
+      "name": "landing",
+      "path": "/",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "login",
+      "path": "/login",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "registration",
+      "path": "/register",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "forgot",
+      "path": "/forgot-password",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "reset",
+      "path": "/reset-password",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "verification",
+      "path": "/verify-email",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "overview",
+      "path": "/overview",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "projects",
+      "path": "/projects",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "board",
+      "path": "/projects/4060c21b-b2ca-4043-917d-e7c0d5b8826b",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "name": "issues",
+      "path": "/projects/4060c21b-b2ca-4043-917d-e7c0d5b8826b?tab=Issues",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "backlog",
+      "path": "/projects/4060c21b-b2ca-4043-917d-e7c0d5b8826b?tab=Backlog",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "sprints",
+      "path": "/projects/4060c21b-b2ca-4043-917d-e7c0d5b8826b?tab=Sprints",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "issue-detail",
+      "path": "/projects/4060c21b-b2ca-4043-917d-e7c0d5b8826b?issue=53376bf2-ceb6-4bb9-81ac-4f109dcad2d2",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "assistant",
+      "path": "/intelligence",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "knowledge",
+      "path": "/intelligence?view=knowledge",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "repositories",
+      "path": "/repositories",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "messaging",
+      "path": "/collaboration",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": [
+        {
+          "id": "landmark-complementary-is-top-level",
+          "impact": "moderate",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "name": "members",
+      "path": "/team",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "account",
+      "path": "/account",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "workspaces",
+      "path": "/workspaces",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "not-found",
+      "path": "/not-a-route",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "overview",
+      "path": "/overview",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "board",
+      "path": "/projects/4060c21b-b2ca-4043-917d-e7c0d5b8826b",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "violations": [
+        {
+          "id": "heading-order",
+          "impact": "moderate",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "name": "assistant",
+      "path": "/intelligence",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "messaging",
+      "path": "/collaboration",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "violations": [
+        {
+          "id": "landmark-complementary-is-top-level",
+          "impact": "moderate",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "name": "responsive-overview",
+      "path": "/overview",
+      "width": 320,
+      "theme": "dark",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "responsive-overview",
+      "path": "/overview",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "responsive-overview",
+      "path": "/overview",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "violations": []
+    }
+  ],
+  "errors": []
+}

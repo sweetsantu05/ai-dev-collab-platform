@@ -1,0 +1,5 @@
+# Explicit deterministic vector testing only. Never imply semantic model quality.
+services:
+  backend:
+    environment:
+      EMBEDDING_PROVIDER: demo

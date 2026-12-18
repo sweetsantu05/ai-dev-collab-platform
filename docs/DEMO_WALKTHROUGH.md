@@ -1,0 +1,34 @@
+# Demonstrate the actual application
+
+Use an isolated local development/test stack, not production data. Register a fresh synthetic account; there is no published shared-password demo account. Keep AI_PROVIDER=demo and use the explicit demo embedding overlay only when PostgreSQL vector demonstration is desired. Capture screenshots only from the real running UI.
+
+## Seed the synthetic workspace
+
+Run on an isolated Compose development project with the test-mail overlay and `AI_PROVIDER=demo`. Choose a development-only password of at least 12 characters and load it into `DEVCOLLAB_DEMO_PASSWORD` in your shell. Then run from the checkout root:
+
+```bash
+docker compose -f compose.yaml -f infrastructure/test-mail.yaml up -d --wait
+docker compose -f compose.yaml -f infrastructure/test-mail.yaml exec -T -e DEVCOLLAB_DEMO_PASSWORD backend python - < scripts/seed_demo.py
+unset DEVCOLLAB_DEMO_PASSWORD
+```
+
+Sign in as `demo-portfolio-lead@example.org` or `demo-portfolio-dev@example.org` with the password you chose. Open **Compass Engineering (synthetic portfolio)**. You can set `DEVCOLLAB_DEMO_NAMESPACE` to a new lowercase name and pass it through Compose with `exec -e DEVCOLLAB_DEMO_NAMESPACE` for a separate fixture. The script requires loopback, development/test settings and local synthetic mail capture. It uses normal registrations, invitation verification, API permissions, review and indexing jobs. With the same namespace and credentials it reuses the account and fixture resources without replacing their content. Rerunning after an incomplete run continues the workflow.
+
+In PowerShell, use `Get-Content scripts/seed_demo.py -Raw | docker compose -f compose.yaml -f infrastructure/test-mail.yaml exec -T -e DEVCOLLAB_DEMO_PASSWORD backend python -`. Keep the seed password private and remove it from the shell environment when finished.
+
+## Present the application
+
+1. Open Overview in the seeded workspace. The delivery counts come from four synthetic issues and the two seeded sprints. A newly created workspace starts empty.
+2. Create project DEMO, then two issues. Assign yourself, add a comment, change priority and move a card using the status control. Reorder using arrows or pointer drop, reload and show persistence.
+3. Filter by priority/type/label; explain page-local counts and server-side pagination. Create/start a dated sprint, assign an issue and show actual completion progress.
+4. Open Repositories, connect the labeled synthetic fixture, choose its branch and index. Search an actual fixture symbol; inspect commit/path/line citations. Do not present this as access to a real private repository.
+5. Open AI studio and submit Python containing a bare `except:`. Wait for the durable demo review, inspect the narrow rule finding, resolve and reopen it. Explain why this is deterministic demo behavior rather than a general model.
+6. Add a knowledge document about your synthetic release. Ask a matching question, inspect quoted sources and reload conversation history. If demo vectors are enabled, demonstrate explicitly labeled test-vector retrieval; do not claim semantic accuracy.
+7. Open controlled issue drafting, preview a new issue, show no issue was created, then explicitly confirm. Follow the created issue link. Explain private expiry/current authorization/atomic confirmation.
+8. With a second verified synthetic account/invitation and private test mail capture, send a mention. Show the second browser's message, unread notice, read state and reload persistence. Do not expose tokens in the presentation.
+9. Use Ctrl/Cmd+K to search and navigate. Switch themes and demonstrate Escape/focus. Open Analytics to contrast current workload with completions during a selected UTC period, then export a scoped report as the demo owner.
+10. Finish with SYSTEM_ARCHITECTURE.md, one PostgreSQL race test, the current CI outcome and a feature-matrix gap. Honest limitations are part of the engineering demonstration.
+
+For a short recording, use steps1–2,4–7 and10. Before recording, run the appropriate browser suite and reset only your own disposable synthetic data. Never replace a failed workflow with a staged screenshot claiming success.
+
+Current synthetic captures: [desktop workspace](assets/liquid/demo/desktop.png) and [mobile analytics](assets/liquid/demo/mobile.png). The verified run used two fictional members, four distinct issue priorities, an active sprint, a completed sprint, and the actual persisted chart data.

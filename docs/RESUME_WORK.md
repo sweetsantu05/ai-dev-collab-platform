@@ -124,3 +124,11 @@ Engineering analytics and manager exports are available from **Analytics**. See 
 ### Administration after dde9190
 
 Analytics and report exports are pushed at `dde9190f656184840a3ae60575146a2469ab5bc5`. The workspace audit and job diagnostics use manager authorization and the existing private-channel visibility predicate. Membership and invitation audit entries are excluded from general activity. Local 104 backend tests, frontend tests/build and three focused Chromium workflows passed. Automated retention and broader administrative audit history remain open.
+
+### Synthetic demo after 61f0b41
+
+Audit checkpoint `61f0b41bfa96fd7639f16ca9f71ec64d67784f75` adds manager-only audit events and queue/review diagnostics. The next checkpoint adds [repeatable synthetic seeding](DEMO_WALKTHROUGH.md) and [release workflow learning diagrams](learning/RELEASE_WORKFLOWS.md). Repeated seeding passed against the real local app without duplicate fixture records. Continue historical metrics, retention, remaining links and integration boundaries before production acceptance. Check the exact final SHA in both hosted runs, and preserve the draft PR and main.
+
+### Interrupted-session recovery
+
+The demo seed and presentation changes survived in the workspace and are now included in the recovery checkpoint. The interrupted isolated PostgreSQL vector browser run completed successfully, as recorded by Playwright's persisted result and the API log for vector search and the assistant citation workflow. This was deterministic test retrieval. Audit source `61f0b41bfa96fd7639f16ca9f71ec64d67784f75` passed both hosted runs (49864044910 and 49864059037). The native run passed 14 workflows, with the vector case intentionally disabled there. Next implement bounded retention without removing replay or request identity records.

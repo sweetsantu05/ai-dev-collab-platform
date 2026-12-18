@@ -18,3 +18,5 @@ For each chapter: run the referenced test; draw the data flow from memory; expla
 Continue with the [actual code walkthrough](08_CODE_WALKTHROUGH.md) and [operations fundamentals](09_OPERATIONS.md).
 
 A four-week learning route: week one Python/HTTP and a small API change; week two SQL/auth and an authorization test; week three React/optimistic state and a browser regression; week four worker/retrieval/deployment and a measured incident exercise. Adjust pacing to what you can explain without reading the handbook.
+
+For the current release workflows, read [notifications, durable indexing, analytics, and interview prompts](RELEASE_WORKFLOWS.md).

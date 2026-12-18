@@ -351,3 +351,7 @@ Verification: full backend 103 tests, Ruff and mypy; 11 frontend unit tests and 
 Owners and admins can inspect the paginated workspace event log and scoped job counts. Administrative membership and invitation changes now leave transactional entries. The administrative entries are excluded from the general activity feed. All audit queries preserve private-channel grants, including for owners and admins. The feature displays persisted event summaries and coarse counts, without provider credentials or infrastructure addresses.
 
 Full backend run: 104 passed. Ruff, mypy, 11 frontend unit tests and production build passed. The browser journey verified the audit page, event filter and axe. Negative API tests verify role downgrade, cross-role access and private-channel confidentiality.
+
+### Reproducible synthetic demo
+
+Added a loopback-only development seed that uses the actual authentication, verified invitations, issue/sprint, knowledge, repository job, AI review and collaboration APIs. The same namespace reuses its existing fixture and deterministic job/message keys. Ran it twice with generated private credentials on the migrated local test stack and confirmed one workspace, project, document, review and message; two members; four issues; a searchable two-chunk fixture and a recorded completed issue. Updated the demo walkthrough and the learning handbook with current release flows and interview prompts.

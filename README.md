@@ -60,14 +60,14 @@ Captured from the running application with synthetic data:
 
 ![My Work with synthetic assignments, dark theme at 320 pixels](docs/assets/liquid/my-work/dark-320.png)
 
-[Project board](docs/assets/liquid/projects/kanban-dark-1440.png) · [AI review](docs/assets/liquid/reviews/review-workspace-light-1440.png) · [Mobile collaboration](docs/assets/liquid/collaboration/collaboration-dark-mobile-390.png)
+[Project board](docs/assets/liquid/projects/kanban-dark-1440.png) · [AI review](docs/assets/liquid/reviews/review-workspace-light-1440.png) · [Mobile collaboration](docs/assets/liquid/collaboration/collaboration-dark-mobile-390.png) · [Engineering analytics](docs/assets/liquid/analytics/light-1440.png)
 
 ## Deployment, security and learning
 
-The [release checklist](docs/RELEASE_CHECKLIST.md) records what has been verified and what is still needed before a merge.
+The [engineering analytics guide](docs/ENGINEERING_ANALYTICS.md) explains the metrics, workspace scope, and report limits. The [synthetic demo](docs/DEMO_WALKTHROUGH.md) shows how to seed and present the working application. The [release checklist](docs/RELEASE_CHECKLIST.md) records what has been verified and what is still needed before a merge.
 
 No production deployment is claimed. Read [production preparation](docs/deployment/PRODUCTION_DEPLOYMENT.md), [backup/recovery](docs/deployment/BACKUP_AND_RECOVERY.md), [threat model](docs/security/THREAT_MODEL.md), [permission matrix](docs/security/PERMISSION_MATRIX.md) and [security review](docs/security/SECURITY_REVIEW.md). Report vulnerabilities privately to the repository owner through GitHub private reporting if available; do not post credentials or exploit details publicly.
 
-Known gaps include OAuth/live private GitHub acceptance, real mail, large asynchronous/incremental indexing, autonomous model tool selection, advanced analytics and complete load/accessibility/security acceptance. Managed Cloud Grafana datasource queries currently receive upstream403; scrape/config/provisioning checks pass separately. A local logical backup restore rehearsal does not certify production off-host/PITR recovery.
+Known gaps include OAuth/live private GitHub acceptance, real mail, large incremental indexing, autonomous model tool selection, historical analytics and complete load/accessibility/security acceptance. Managed Cloud Grafana datasource queries currently receive upstream403; scrape/config/provisioning checks pass separately. A local logical backup restore rehearsal does not certify production off-host/PITR recovery.
 
 Start the [learning handbook](docs/learning/00_START_HERE.md), [interview practice](docs/interview/00_PROJECT_PITCH.md) and [demo walkthrough](docs/DEMO_WALKTHROUGH.md). Contributions should use a development branch, preserve tenant checks/transaction boundaries, include behavioral negative tests, update the matrix/progress and use synthetic providers. Explain AI assistance honestly and never claim unverified production outcomes.

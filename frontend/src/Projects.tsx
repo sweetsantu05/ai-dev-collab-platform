@@ -675,7 +675,7 @@ function ProjectOverview({
           {value.recent_activity.length ? <ol className="project-activity">{value.recent_activity.slice(0, 6).map((event) => <li key={event.id}><span className="activity-dot"/><div><p>{event.summary}</p><small>{new Date(event.created_at).toLocaleString()}</small></div></li>)}</ol> : <p className="project-empty">Project updates will appear here as work moves forward.</p>}
         </section>
       </div>
-      <ProjectRepositories path={path} session={session} />
+      <ProjectRepositories workspace={workspace} path={path} session={session} editable={!archived && workspace.role !== "viewer"} />
       <section className="project-surface project-deadlines">
         <header><div><span className="eyebrow">UP NEXT</span><h2>Upcoming work</h2></div><Link className="subtle" to={path + "?tab=Issues"}>View all issues</Link></header>
         {value.upcoming_deadlines.length ? <div className="project-issue-list">{value.upcoming_deadlines.map((issue) => <button className="project-issue-row" key={issue.id} data-issue-id={issue.id} onClick={() => onOpenIssue(issue.id)}><small>{issue.identifier}</small><b>{issue.title}</b><span className="pill">Due {issue.due_date}</span></button>)}</div> : <p className="project-empty">No upcoming due dates.</p>}

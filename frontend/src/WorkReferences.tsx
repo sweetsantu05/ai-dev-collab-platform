@@ -22,24 +22,69 @@ interface Reference {
   external: boolean;
 }
 
-export function ProjectRepositories({ session, path }: { session: Context["session"]; path: string }) {
-  const repositories = useRead<ConnectedRepo[]>(path + "/repository-references", session);
+export function ProjectRepositories({ workspace, session, path, editable }: Context & { path: string; editable: boolean }) {
+  const directPath = path + "/repositories";
+  const direct = useRead<ConnectedRepo[]>(directPath, session);
+  const issueLinks = useRead<ConnectedRepo[]>(path + "/repository-references", session);
+  const write = useWrite(session);
+  const directIds = new Set(direct.data?.map(repository => repository.id));
+  const linkedIds = new Set(issueLinks.data?.map(repository => repository.id));
+  const repositories = [
+    ...(direct.data ?? []),
+    ...(issueLinks.data ?? []).filter(repository => !directIds.has(repository.id)),
+  ].sort((first, second) => first.slug.localeCompare(second.slug));
   return (
     <section className="project-surface project-repositories" aria-label="Project repositories">
       <header><h2>Project repositories</h2><Link to="/repositories">All repositories</Link></header>
-      {repositories.isPending ? <Loading /> : repositories.error ? (
-        <ErrorNotice error={repositories.error} retry={repositories.refetch} />
-      ) : repositories.data.length ? (
+      {direct.error && <ErrorNotice error={direct.error} retry={direct.refetch} />}
+      {issueLinks.error && <ErrorNotice error={issueLinks.error} retry={issueLinks.refetch} />}
+      {(direct.isPending || issueLinks.isPending) ? <Loading /> : repositories.length ? (
         <ul>
-          {repositories.data.map(repo => (
+          {repositories.map(repo => (
             <li key={repo.id}>
               <Link to={"/repositories?repository=" + repo.id}>{repo.slug}</Link>
               {repo.mode === "fixture" && <span className="pill">Synthetic fixture</span>}
+              {linkedIds.has(repo.id) && <span className="pill">Linked from issues</span>}
+              {editable && directIds.has(repo.id) && (
+                <Form submit={"Remove " + repo.slug + " from project"} onSave={() => write(directPath + "/" + repo.id, "DELETE")}>
+                  <></>
+                </Form>
+              )}
             </li>
           ))}
         </ul>
-      ) : <p className="project-empty">Repositories linked to project issues appear here.</p>}
+      ) : !direct.error && !issueLinks.error && <p className="project-empty">No repositories associated with this project.</p>}
+      {editable && direct.data && <AssociateRepository workspace={workspace} session={session} path={directPath} directIds={directIds} />}
     </section>
+  );
+}
+
+function AssociateRepository({ workspace, session, path, directIds }: Context & { path: string; directIds: Set<string> }) {
+  const [offset, setOffset] = useState(0);
+  const connections = useRead<ConnectedRepo[]>(base(workspace) + "/github?offset=" + offset, session);
+  const write = useWrite(session);
+  if (connections.isPending) return <Loading />;
+  if (connections.error) return <ErrorNotice error={connections.error} retry={connections.refetch} />;
+  const available = connections.data.filter(repository => !directIds.has(repository.id));
+  return (
+    <>
+      {available.length ? (
+        <Form key={offset} submit="Associate repository" onSave={data => write(path + "/" + field(data, "repository"), "PUT")}>
+          <label>Workspace repository
+            <select name="repository" required defaultValue="">
+              <option value="">Select a connected repository</option>
+              {available.map(repo => <option key={repo.id} value={repo.id}>{repo.slug}</option>)}
+            </select>
+          </label>
+        </Form>
+      ) : <p className="project-empty">No additional workspace repositories on this page.</p>}
+      {(offset > 0 || connections.data.length === 50) && (
+        <nav className="toolbar" aria-label="Workspace repository pages">
+          <button type="button" disabled={offset === 0} onClick={() => setOffset(offset - 50)}>Previous repositories</button>
+          <button type="button" disabled={connections.data.length < 50} onClick={() => setOffset(offset + 50)}>Next repositories</button>
+        </nav>
+      )}
+    </>
   );
 }
 

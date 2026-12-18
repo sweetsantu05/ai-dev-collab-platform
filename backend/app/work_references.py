@@ -25,6 +25,18 @@ DB = Annotated[Session, Depends(get_db)]
 Actor = Annotated[User, Depends(current_user)]
 
 
+class ProjectRepository(Base):
+    __tablename__ = "project_repositories"
+    __table_args__ = (Index("ix_project_repositories_repository_id", "repository_id"),)
+
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True
+    )
+    repository_id: Mapped[str] = mapped_column(
+        ForeignKey("github_connections.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
 class WorkReference(Base):
     __tablename__ = "issue_repository_references"
     __table_args__ = (
@@ -220,3 +232,68 @@ def project_repositories(workspace_id: str, project_id: str, db: DB, user: Actor
         .limit(50)
     )
     return [dict(row) for row in rows.mappings()]
+
+
+@router.get("/repositories")
+def directly_associated_repositories(
+    workspace_id: str, project_id: str, db: DB, user: Actor
+):
+    project_access(db, workspace_id, project_id, user)
+    rows = db.execute(
+        select(Connection.id, Connection.slug, Connection.mode)
+        .join(ProjectRepository)
+        .where(
+            ProjectRepository.project_id == project_id,
+            Connection.workspace_id == workspace_id,
+        )
+        .order_by(Connection.slug, Connection.id)
+    )
+    return [dict(row) for row in rows.mappings()]
+
+
+@router.put("/repositories/{repository_id}", status_code=204)
+def associate_repository(
+    workspace_id: str, project_id: str, repository_id: UUID, db: DB, user: Actor
+):
+    project = project_access(db, workspace_id, project_id, user, True)
+    repo = connection(db, workspace_id, str(repository_id), lock=True)
+    if db.get(ProjectRepository, (project.id, repo.id)) is None:
+        existing = db.scalars(
+            select(ProjectRepository.repository_id)
+            .where(ProjectRepository.project_id == project.id)
+            .limit(50)
+        ).all()
+        if len(existing) == 50:
+            raise HTTPException(
+                422, "A project can have at most 50 connected repositories"
+            )
+        db.add(ProjectRepository(project_id=project.id, repository_id=repo.id))
+        event(
+            db,
+            project,
+            user,
+            "repository.project_connected",
+            "Connected a repository to the project",
+        )
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.delete("/repositories/{repository_id}", status_code=204)
+def dissociate_repository(
+    workspace_id: str, project_id: str, repository_id: UUID, db: DB, user: Actor
+):
+    project = project_access(db, workspace_id, project_id, user, True)
+    repo = connection(db, workspace_id, str(repository_id), lock=True)
+    association = db.get(ProjectRepository, (project.id, repo.id))
+    if association is not None:
+        db.delete(association)
+        event(
+            db,
+            project,
+            user,
+            "repository.project_disconnected",
+            "Removed a repository from the project",
+        )
+    db.commit()
+    return Response(status_code=204)

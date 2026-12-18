@@ -160,3 +160,7 @@ GitHub reliability checkpoint `ad3ed13facee4d1ae792f118ada90e716643d5d2` is push
 ### Private-channel manager recovery
 
 At `fc2fbc9`, both hosted checks passed (50257101169 and 50257109783). Migration 180 records the designated channel manager on their explicit grant. Workspace removal deletes the grant and downgrading to viewer clears its management designation. A current write-capable grantee can recover an otherwise unmanaged channel without changing the set of readers. An authorized manager can transfer management to an existing write-capable grantee. A channel with no eligible granted member stays sealed. Channel audit events follow the existing current-grant filter. Next, implement direct project repository associations from SPEC §14.
+
+### Direct project repositories
+
+Private-channel recovery is pushed at `1c978d34e1e98e1fcdd9fdc3b1cabb52014eaba6`. Migration 190 adds direct associations to workspace repositories. Run `backend/tests/test_work_references.py` and the repository Chromium workflow for cross-workspace denial, viewer and archived-project permissions, independent issue links and disconnect cleanup. Project knowledge stays scoped by its existing project filter. Continue with migration-failure and resource-exhaustion acceptance, then review project-scoped assistant context.

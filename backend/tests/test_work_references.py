@@ -1,4 +1,5 @@
 from app.auth import Membership
+from app.work_references import ProjectRepository
 
 
 def test_link_known_references_and_remove_on_disconnect(
@@ -98,6 +99,94 @@ def test_link_known_references_and_remove_on_disconnect(
     )
     assert client.get(references, headers=headers).json() == []
     assert client.get(project + "/repository-references", headers=headers).json() == []
+
+
+def test_project_repository_associations_are_scoped_and_disconnect_cascades(
+    client, alice, workspace_id, session_factory
+):
+    headers = alice["headers"]
+    root = f"/api/v1/workspaces/{workspace_id}"
+
+    def project(workspace, key):
+        result = client.post(
+            workspace + "/projects", headers=headers, json={"name": key, "key": key}
+        )
+        assert result.status_code == 201
+        return result.json()
+
+    def repository(workspace):
+        result = client.post(
+            workspace + "/github",
+            headers=headers,
+            json={"slug": "example/compass", "mode": "fixture"},
+        )
+        assert result.status_code == 201
+        return result.json()
+
+    first = project(root, "ONE")
+    second = project(root, "TWO")
+    other = client.post("/api/v1/workspaces", headers=headers, json={"name": "Other"})
+    assert other.status_code == 201
+    foreign = repository(f"/api/v1/workspaces/{other.json()['id']}")
+    connected = repository(root)
+    first_path = root + "/projects/" + first["id"]
+    first_list = first_path + "/repositories"
+    second_list = root + "/projects/" + second["id"] + "/repositories"
+    target = first_list + "/" + connected["id"]
+
+    assert (
+        client.put(first_list + "/" + foreign["id"], headers=headers).status_code == 404
+    )
+    for _ in range(2):
+        assert client.put(target, headers=headers).status_code == 204
+    assert [row["id"] for row in client.get(first_list, headers=headers).json()] == [
+        connected["id"]
+    ]
+    assert client.get(second_list, headers=headers).json() == []
+    assert (
+        client.get(first_path + "/repository-references", headers=headers).json() == []
+    )
+
+    account = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "project-repo-viewer@example.org",
+            "password": "Example password for test",
+            "name": "Reader",
+        },
+    )
+    assert account.status_code == 201
+    reader = account.json()
+    reader_headers = {"Authorization": "Bearer " + reader["access_token"]}
+    assert client.get(first_list, headers=reader_headers).status_code == 404
+    with session_factory.begin() as db:
+        db.add(
+            Membership(
+                workspace_id=workspace_id, user_id=reader["user"]["id"], role="viewer"
+            )
+        )
+    assert client.get(first_list, headers=reader_headers).status_code == 200
+    assert client.delete(target, headers=reader_headers).status_code == 403
+    assert client.delete(target, headers=headers).status_code == 204
+    assert client.get(first_list, headers=headers).json() == []
+    assert client.put(target, headers=headers).status_code == 204
+    assert (
+        client.patch(
+            first_path,
+            headers=headers,
+            json={"status": "archived"},
+        ).status_code
+        == 200
+    )
+    assert client.get(first_list, headers=headers).status_code == 200
+    assert client.delete(target, headers=headers).status_code == 409
+    assert (
+        client.delete(root + "/github/" + connected["id"], headers=headers).status_code
+        == 204
+    )
+    assert client.get(first_list, headers=headers).json() == []
+    with session_factory() as db:
+        assert db.get(ProjectRepository, (first["id"], connected["id"])) is None
 
 
 def test_cross_workspace_repository_cannot_be_linked(client, alice, workspace_id):

@@ -31,7 +31,7 @@ Evidence: backend pytest (91 after channel read-cursor acceptance), ten Vitest c
 |5 / 30|Typed client, coordinated refresh, logout cleanup, loading/error/success forms|VERIFIED|api.ts and frontend form/browser regressions|
 |6 / 14,15|Projects/issues/comments/assignment/labels/types/priority/dates/estimates/archive persistence|PARTIALLY_VERIFIED|work.py, schemas and API/browser tests; full field-specific browser matrix pending|
 |6 / 15|Parents/subtasks, dependency cycle/self/foreign checks and stale-write conflicts|PARTIALLY_VERIFIED|Server validation/graph tests and PG issue races; dedicated subtask/dependency UI limited|
-|6 / 14|Project repository/document/analytics views and project member policies|PARTIALLY_VERIFIED|Project overview derives repositories from active issue links and opens a project-filtered knowledge library. Dedicated project analytics and project member policies remain open.|
+|6 / 14|Project repository/document/analytics views and project member policies|PARTIALLY_VERIFIED|Project overview manages direct repository associations and lists active issue references. API and Chromium tests cover link and disconnect behavior. The project-filtered knowledge library is available. Dedicated project analytics and project member policies remain open.|
 |7 / 16|Persistent drag/keyboard movement, optimistic rollback, relative anchors/rebalance|VERIFIED|Board ordering API/PG race and browser rollback/reload tests; touch-specific acceptance separate|
 |7 / 15,16|Server filtering/pagination/page counts and backlog|VERIFIED|54-issue browser pagination plus API bounded queries; offset shifts documented|
 |7 / 16,27|Sprint create/start/complete, invalid transitions, incomplete return and estimates|PARTIALLY_VERIFIED|API sprint lifecycle/estimate aggregate; full create/assign/start/complete/progress/mobile browser acceptance now passes|
@@ -112,7 +112,7 @@ Evidence: backend pytest (91 after channel read-cursor acceptance), ten Vitest c
 
 ## Next priority from this audit
 
-Priority P0 gaps include startup and migration failures, resource exhaustion and role-based browser acceptance. Priority P1 gaps include direct project repository associations, large repository indexing, private-channel manager recovery, non-channel push notices and external integration acceptance. See [RESUME_WORK.md](RESUME_WORK.md) for the latest exact-SHA evidence.
+Priority P0 gaps include startup and migration failures, resource exhaustion and broader role-based browser acceptance. Priority P1 gaps include large repository indexing, project-scoped assistant context, non-channel push notices and external integration acceptance. See [RESUME_WORK.md](RESUME_WORK.md) for the latest exact-SHA evidence.
 
 The dedicated My Work page required by section 29 is implemented. The tenant and assignment filters, archive handling, and pagination have backend regression coverage. Chromium verified desktop light and 320 px dark on a migrated SQLite test stack. See the latest resume checkpoint for PostgreSQL/CI status. The broader route and interaction acceptance remains partial.
 

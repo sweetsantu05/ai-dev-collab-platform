@@ -156,3 +156,7 @@ Repository reference checkpoint `206ac9bf9435d1f65a2cf8c7f4aa9594b11e27c6` is pu
 ### Acceptance follow-up
 
 GitHub reliability checkpoint `ad3ed13facee4d1ae792f118ada90e716643d5d2` is pushed. The follow-up keeps the knowledge editor open after saving an existing document, gives the full workspace browser journey time for its existing checks, and tests both sides of the login rate-limit window with a controlled clock. Run the full frontend Chromium suite and backend coverage checks, then consult the exact head SHA in the draft PR before release. The native SQLite run excludes pgvector. The Docker integration workflow runs the separate pgvector browser case with deterministic embeddings.
+
+### Private-channel manager recovery
+
+At `fc2fbc9`, both hosted checks passed (50257101169 and 50257109783). Migration 180 records the designated channel manager on their explicit grant. Workspace removal deletes the grant and downgrading to viewer clears its management designation. A current write-capable grantee can recover an otherwise unmanaged channel without changing the set of readers. An authorized manager can transfer management to an existing write-capable grantee. A channel with no eligible granted member stays sealed. Channel audit events follow the existing current-grant filter. Next, implement direct project repository associations from SPEC §14.

@@ -1,5 +1,6 @@
 """Real PostgreSQL grant races and revocation/write ordering; synthetic fixtures only."""
 
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
@@ -10,7 +11,7 @@ from app.collab_models import Channel, ChannelAccess, Message
 from app.db import SessionLocal
 from sqlalchemy import func, select, text
 
-root = "http://localhost:8000/api/v1"
+root = os.getenv("DEVCOLLAB_TEST_BASE_URL", "http://localhost:8000/api/v1")
 with httpx.Client(base_url=root, timeout=30) as client:
 
     def account():
@@ -173,3 +174,22 @@ with httpx.Client(base_url=root, timeout=30) as client:
     print(
         "PASS: workspace removal rejects a blocked writer after permission revalidation"
     )
+
+    with SessionLocal.begin() as db:
+        db.add(Membership(workspace_id=wid, user_id=member, role="developer"))
+    assert grant(0) == 204
+    with SessionLocal.begin() as db:
+        db.delete(db.get(Membership, (wid, owner)))
+
+    def recover(_):
+        return httpx.post(
+            root + path + "/manager/recover", headers=other_headers, timeout=30
+        ).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(recover, range(2))) == [204, 409]
+    with SessionLocal() as db:
+        assert db.get(ChannelAccess, (cid, member)).manager
+        assert db.get(ChannelAccess, (cid, owner)) is None
+    assert client.get(path + "/messages", headers=headers).status_code == 404
+    print("PASS: concurrent recovery assigns one existing grant after the manager leaves")

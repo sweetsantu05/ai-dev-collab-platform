@@ -10,6 +10,7 @@ from sqlalchemy import (
     Index,
     String,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -38,6 +39,13 @@ class Channel(Base):
 class ChannelAccess(Base):
     __tablename__ = "discussion_channel_access"
     __table_args__ = (
+        Index(
+            "uq_discussion_channel_manager",
+            "channel_id",
+            unique=True,
+            postgresql_where=text("manager"),
+            sqlite_where=text("manager"),
+        ),
         ForeignKeyConstraint(
             ["workspace_id", "user_id"],
             ["memberships.workspace_id", "memberships.user_id"],
@@ -49,6 +57,7 @@ class ChannelAccess(Base):
     )
     user_id: Mapped[str] = mapped_column(String(36), primary_key=True)
     workspace_id: Mapped[str] = mapped_column(String(36))
+    manager: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
 
 
 class Message(Base):

@@ -397,3 +397,9 @@ Saving a knowledge revision keeps the document open and updates the editor from 
 The login throttle test controls the fixed-window clock. It verifies 20 failed logins, the 21st response and `Retry-After`, then the first failed login in the new window. The application throttle is exercised directly with its existing limit and database counter.
 
 The full native Chromium run passed 14 workflows, including collaboration reconnect and access revocation. The pgvector-only case is skipped in SQLite. The production frontend build and 11 frontend unit tests also passed. Reviewed the issue drawer on mobile and the linked pull request panel on desktop.
+
+### Private-channel manager recovery
+
+Migration 180 adds a unique management designation on an existing private grant and backfills eligible original creators. Grant mutations and management transfers serialize on the channel lock. Transfer and recovery preserve the existing read grants. Workspace removal cascades the grant and a viewer downgrade clears the management designation. Current-grant filtering applies to the new channel audit events.
+
+The 16 focused API and migration tests, Ruff, mypy, Vite build and 11 frontend tests passed. The isolated PostgreSQL check produced one successful recovery and one conflict under concurrent requests. The same fixture verified duplicate grants, grant revocation against a blocked message writer, workspace removal against a blocked writer, and concurrent read acknowledgements. The native two-user Chromium journey passed with manager transfer in both directions, existing WebSocket revocation checks and scoped axe scans.

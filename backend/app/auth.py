@@ -723,6 +723,18 @@ def assign_role(
         raise HTTPException(403, "Owner permission required")
     if target.role != data.role:
         target.role = data.role
+        if data.role == "viewer":
+            from .collab_models import ChannelAccess
+
+            db.execute(
+                update(ChannelAccess)
+                .where(
+                    ChannelAccess.workspace_id == workspace_id,
+                    ChannelAccess.user_id == target_id,
+                    ChannelAccess.manager,
+                )
+                .values(manager=False)
+            )
         record_admin_event(
             db,
             workspace_id,

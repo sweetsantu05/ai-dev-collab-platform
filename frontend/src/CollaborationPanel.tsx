@@ -21,6 +21,7 @@ interface Channel {
   name: string;
   private: boolean;
   can_manage: boolean;
+  can_recover: boolean;
   unread: number;
 }
 interface Msg {
@@ -419,27 +420,39 @@ function Thread({
 function ChannelMembers({workspaceId, accessToken, channel, members, write}: ThreadProps) {
   const grants = useQuery({
     queryKey: ["discussion", workspaceId, accessToken, channel.id, "access"],
-    queryFn: ({signal}) => request<{id: string; name: string}[]>(
+    queryFn: ({signal}) => request<{id: string; name: string; manager: boolean; can_receive_management: boolean}[]>(
       "/workspaces/"+workspaceId+"/channels/"+channel.id+"/members", {signal}, accessToken),
   });
   const change = useMutation({
-    mutationFn: ({id, method}: {id: string; method: string}) =>
-      write("/channels/"+channel.id+"/members/"+id, json(method)),
+    mutationFn: ({path, method}: {path: string; method: string}) =>
+      write("/channels/"+channel.id+path, json(method)),
   });
+  const recipients = grants.data?.filter(member => !member.manager && member.can_receive_management) ?? [];
   return <details><summary>Private channel access</summary>
     {grants.error && <ErrorNotice error={grants.error} />}
-    <ul>{grants.data?.map(member => <li key={member.id}>{member.name}{channel.can_manage &&
+    <ul>{grants.data?.map(member => <li key={member.id}>{member.name}{member.manager && " · Manager"}{channel.can_manage && !member.manager &&
       <button disabled={change.isPending} onClick={() => {
-        if (window.confirm("Remove this member's channel access?")) change.mutate({id:member.id,method:"DELETE"});
+        if (window.confirm("Remove this member's channel access?")) change.mutate({path:"/members/"+member.id,method:"DELETE"});
       }}>Remove channel access for {member.name}</button>}</li>)}</ul>
+    {channel.can_recover && <Form submit="Recover channel management" onSave={async () => {
+      await change.mutateAsync({path:"/manager/recover",method:"POST"});
+    }}><p>There is no eligible manager. You can take over because you already have channel access.</p></Form>}
     {channel.can_manage && <Form submit="Grant channel access" onSave={async data => {
-      await change.mutateAsync({id:field(data,"member"),method:"PUT"});
+      await change.mutateAsync({path:"/members/"+field(data,"member"),method:"PUT"});
     }}><label>Workspace member<select name="member" required>
       <option value="">Select a member</option>
       {members.filter(member => !grants.data?.some(grant => grant.id === member.id)).map(member =>
         <option key={member.id} value={member.id}>{member.name}</option>)}
     </select></label></Form>}
+    {channel.can_manage && recipients.length > 0 && <Form submit="Transfer channel management" onSave={async data => {
+      if (window.confirm("Transfer channel management to this member?")) {
+        await change.mutateAsync({path:"/manager/"+field(data,"manager"),method:"PUT"});
+      }
+    }}><label>New channel manager<select name="manager" required defaultValue="">
+      <option value="">Select a granted member</option>
+      {recipients.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}
+    </select></label></Form>}
     {change.error && <ErrorNotice error={change.error} />}
-    <small>Privacy is fixed at creation. The creator retains access; workspace removal revokes all channel grants.</small>
+    <small>Privacy is fixed at creation. Workspace removal revokes channel access. Transferring management keeps existing access in place.</small>
   </details>;
 }

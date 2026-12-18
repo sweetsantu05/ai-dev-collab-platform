@@ -58,6 +58,24 @@ class Preferences(Input):
     enabled: bool
 
 
+def eligible_channel_managers():
+    return (
+        select(ChannelAccess.user_id)
+        .join(
+            Membership,
+            (Membership.user_id == ChannelAccess.user_id)
+            & (Membership.workspace_id == ChannelAccess.workspace_id),
+        )
+        .where(
+            ChannelAccess.channel_id == Channel.id,
+            ChannelAccess.workspace_id == Channel.workspace_id,
+            Membership.role != "viewer",
+            ChannelAccess.manager | Membership.role.in_(["owner", "admin"]),
+        )
+        .correlate(Channel)
+    )
+
+
 def record_activity(
     db: Session,
     workspace_id: str,
@@ -158,11 +176,18 @@ def channels(workspace_id: str, db: DB, user: Viewer):
             "name": c.name,
             "project_id": c.project_id,
             "private": c.private,
-            "can_manage": member.role != "viewer"
-            and (c.creator_id == user.id or member.role in {"owner", "admin"}),
+            "can_manage": c.private and can_manage,
+            "can_recover": c.private and member.role != "viewer" and not has_manager,
         }
-        for c, count in db.execute(
-            select(Channel, unread)
+        for c, count, can_manage, has_manager in db.execute(
+            select(
+                Channel,
+                unread,
+                eligible_channel_managers()
+                .where(ChannelAccess.user_id == user.id)
+                .exists(),
+                eligible_channel_managers().exists(),
+            )
             .where(Channel.workspace_id == workspace_id, visible_channel(user.id))
             .order_by(Channel.name)
         )
@@ -194,7 +219,10 @@ def create_channel(workspace_id: str, data: ChannelInput, db: DB, user: Viewer):
     if channel.private:
         db.add(
             ChannelAccess(
-                channel_id=channel.id, workspace_id=workspace_id, user_id=user.id
+                channel_id=channel.id,
+                workspace_id=workspace_id,
+                user_id=user.id,
+                manager=True,
             )
         )
         db.flush()
@@ -611,16 +639,76 @@ def search(
 router.include_router(live_router)
 
 
-def manage_channel(workspace_id, channel_id, db, user):
-    member = require_member(workspace_id, db, user, write=True)
+def locked_private_channel(workspace_id, channel_id, db, user):
+    require_member(workspace_id, db, user, write=True)
     channel = channel_for(db, workspace_id, channel_id, user.id, lock=True, write=True)
     if not channel.private:
         raise HTTPException(422, "Public channels inherit workspace membership")
-    if channel.creator_id != user.id and member.role not in {"owner", "admin"}:
-        raise HTTPException(
-            403, "Only the creator or an authorized administrator may manage access"
-        )
     return channel
+
+
+def manage_channel(workspace_id, channel_id, db, user):
+    channel = locked_private_channel(workspace_id, channel_id, db, user)
+    if not db.scalar(
+        select(Channel.id).where(
+            Channel.id == channel_id,
+            eligible_channel_managers()
+            .where(ChannelAccess.user_id == user.id)
+            .exists(),
+        )
+    ):
+        raise HTTPException(403, "Private channel management permission required")
+    return channel
+
+
+@router.post("/channels/{channel_id}/manager/recover", status_code=204)
+def recover_channel_manager(workspace_id: str, channel_id: str, db: DB, user: Viewer):
+    channel = locked_private_channel(workspace_id, channel_id, db, user)
+    if db.scalar(
+        select(Channel.id).where(
+            Channel.id == channel_id, eligible_channel_managers().exists()
+        )
+    ):
+        raise HTTPException(409, "This channel already has an eligible manager")
+    grant = db.get(ChannelAccess, (channel_id, user.id))
+    if grant is None or grant.workspace_id != workspace_id:
+        raise HTTPException(404, "Channel not found")
+    assign_channel_manager(db, channel, user, grant, "recovered")
+
+
+@router.put("/channels/{channel_id}/manager/{member_id}", status_code=204)
+def transfer_channel_manager(
+    workspace_id: str, channel_id: str, member_id: UUID, db: DB, user: Viewer
+):
+    channel = manage_channel(workspace_id, channel_id, db, user)
+    target = db.get(ChannelAccess, (channel_id, str(member_id)))
+    member = db.get(Membership, (workspace_id, str(member_id)))
+    if target is None or target.workspace_id != workspace_id or member is None:
+        raise HTTPException(404, "Channel member not found")
+    if member.role == "viewer":
+        raise HTTPException(422, "A viewer cannot manage channel access")
+    assign_channel_manager(db, channel, user, target, "transferred")
+
+
+def assign_channel_manager(
+    db: Session, channel: Channel, user: User, target: ChannelAccess, action: str
+) -> None:
+    if not target.manager:
+        db.execute(
+            update(ChannelAccess)
+            .where(ChannelAccess.channel_id == channel.id, ChannelAccess.manager)
+            .values(manager=False)
+        )
+        target.manager = True
+        record_activity(
+            db,
+            channel.workspace_id,
+            user.id,
+            f"channel.manager_{action}",
+            f"Private channel management {action}",
+            channel_id=channel.id,
+        )
+    db.commit()
 
 
 @router.get("/channels/{channel_id}/members")
@@ -628,11 +716,24 @@ def channel_members(workspace_id: str, channel_id: str, db: DB, user: Viewer):
     require_member(workspace_id, db, user)
     channel_for(db, workspace_id, channel_id, user.id)
     return [
-        {"id": id_, "name": name}
-        for id_, name in db.execute(
-            select(User.id, User.name)
+        {
+            "id": id_,
+            "name": name,
+            "manager": manager,
+            "can_receive_management": role != "viewer",
+        }
+        for id_, name, manager, role in db.execute(
+            select(User.id, User.name, ChannelAccess.manager, Membership.role)
             .join(ChannelAccess, ChannelAccess.user_id == User.id)
-            .where(ChannelAccess.channel_id == channel_id)
+            .join(
+                Membership,
+                (Membership.workspace_id == ChannelAccess.workspace_id)
+                & (Membership.user_id == ChannelAccess.user_id),
+            )
+            .where(
+                ChannelAccess.channel_id == channel_id,
+                ChannelAccess.workspace_id == workspace_id,
+            )
             .order_by(User.name)
             .limit(1000)
         )
@@ -655,6 +756,14 @@ def grant_channel(
                 channel_id=channel_id, workspace_id=workspace_id, user_id=target
             )
         )
+        record_activity(
+            db,
+            workspace_id,
+            user.id,
+            "channel.access_granted",
+            "Granted private channel access",
+            channel_id=channel_id,
+        )
     db.commit()
 
 
@@ -662,13 +771,23 @@ def grant_channel(
 def revoke_channel(
     workspace_id: str, channel_id: str, member_id: UUID, db: DB, user: Viewer
 ):
-    channel = manage_channel(workspace_id, channel_id, db, user)
+    manage_channel(workspace_id, channel_id, db, user)
     target = str(member_id)
-    if target == channel.creator_id:
-        raise HTTPException(409, "The channel creator must retain access")
     grant = db.get(ChannelAccess, (channel_id, target))
     if grant:
+        if grant.manager:
+            raise HTTPException(
+                409, "Transfer channel management before removing this grant"
+            )
         db.delete(grant)
+        record_activity(
+            db,
+            workspace_id,
+            user.id,
+            "channel.access_revoked",
+            "Revoked private channel access",
+            channel_id=channel_id,
+        )
     db.commit()
 
 

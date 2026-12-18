@@ -203,6 +203,119 @@ def test_private_grants_reject_foreign_members_and_viewer_management(
     )
 
 
+def test_private_channel_management_survives_departure_and_downgrade(
+    client, alice, workspace_id, db
+):
+    creator, creator_headers, _ = peer(client, db, workspace_id)
+    deputy, deputy_headers, _ = peer(client, db, workspace_id, "qa")
+    viewer, viewer_headers, _ = peer(client, db, workspace_id, "viewer")
+    root = f"/api/v1/workspaces/{workspace_id}"
+    owner_headers = alice["headers"]
+    created = client.post(
+        root + "/channels",
+        headers=creator_headers,
+        json={"name": "Private custody", "private": True},
+    )
+    assert created.status_code == 201
+    path = root + "/channels/" + created.json()["id"]
+    recovery = path + "/manager/recover"
+    for member_id in (deputy, viewer):
+        assert (
+            client.put(
+                path + "/members/" + member_id, headers=creator_headers
+            ).status_code
+            == 204
+        )
+    assert (
+        client.post(
+            path + "/messages",
+            headers=creator_headers,
+            json={"body": "Existing private history", "client_id": str(uuid4())},
+        ).status_code
+        == 201
+    )
+    assert client.post(recovery, headers=deputy_headers).status_code == 409
+    assert client.post(recovery, headers=owner_headers).status_code == 404
+    assert (
+        client.put(path + "/manager/" + viewer, headers=creator_headers).status_code
+        == 422
+    )
+    assert (
+        client.put(
+            path + "/manager/" + alice["user"]["id"], headers=creator_headers
+        ).status_code
+        == 404
+    )
+
+    assert (
+        client.delete(root + "/members/" + creator, headers=owner_headers).status_code
+        == 204
+    )
+    assert (
+        client.get(root + "/channels", headers=deputy_headers).json()[0]["can_recover"]
+        is True
+    )
+    assert client.post(recovery, headers=viewer_headers).status_code == 403
+    assert client.post(recovery, headers=deputy_headers).status_code == 204
+    assert client.get(path + "/messages", headers=owner_headers).status_code == 404
+    assert client.get(root + "/admin/audit", headers=owner_headers).status_code == 200
+    assert (
+        "channel.manager_recovered"
+        not in client.get(root + "/activity", headers=owner_headers).text
+    )
+    assert (
+        "channel.manager_recovered"
+        in client.get(root + "/activity", headers=deputy_headers).text
+    )
+    assert (
+        client.get(root + "/notifications", headers=viewer_headers).json()["unread"]
+        == 0
+    )
+
+    assert (
+        client.patch(
+            root + "/members/" + deputy, headers=owner_headers, json={"role": "viewer"}
+        ).status_code
+        == 204
+    )
+    assert (
+        client.patch(
+            root + "/members/" + viewer,
+            headers=owner_headers,
+            json={"role": "developer"},
+        ).status_code
+        == 204
+    )
+    assert client.post(recovery, headers=viewer_headers).status_code == 204
+    assert (
+        client.patch(
+            root + "/members/" + deputy, headers=owner_headers, json={"role": "qa"}
+        ).status_code
+        == 204
+    )
+    assert (
+        client.put(path + "/manager/" + deputy, headers=viewer_headers).status_code
+        == 204
+    )
+    assert (
+        client.get(root + "/channels", headers=viewer_headers).json()[0]["can_manage"]
+        is False
+    )
+    assert (
+        client.get(root + "/channels", headers=deputy_headers).json()[0]["can_manage"]
+        is True
+    )
+    assert (
+        "Existing private history"
+        in client.get(path + "/messages", headers=viewer_headers).text
+    )
+    assert (
+        client.post(root + "/ownership/" + viewer, headers=owner_headers).status_code
+        == 204
+    )
+    assert client.get(path + "/messages", headers=owner_headers).status_code == 404
+
+
 def test_read_cursors_are_private_monotonic_and_exclude_own_messages(
     client, alice, workspace_id, db
 ):

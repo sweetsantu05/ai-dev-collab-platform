@@ -193,6 +193,8 @@ def vector_search(db: Session, workspace_id: str, query: str, allow_external: bo
                 "first_line": chunk.first_line,
                 "last_line": chunk.last_line,
                 "commit": chunk.commit_sha,
+                "branch": chunk.branch,
+                "repository_id": chunk.repository_id,
                 "similarity": 1 - float(score),
             }
             for chunk, score in rows

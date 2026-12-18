@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     app_env: Literal["development", "test", "production"] = "development"
     frontend_origin: str = "http://localhost:5173"
     mail_capture_dir: str | None = None
+    assistant_request_retention_days: int = Field(default=0, ge=0, le=3650)
 
     @model_validator(mode="after")
     def validate_security(self):

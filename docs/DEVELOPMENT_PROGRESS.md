@@ -355,3 +355,11 @@ Full backend run: 104 passed. Ruff, mypy, 11 frontend unit tests and production 
 ### Reproducible synthetic demo
 
 Added a loopback-only development seed that uses the actual authentication, verified invitations, issue/sprint, knowledge, repository job, AI review and collaboration APIs. The same namespace reuses its existing fixture and deterministic job/message keys. Ran it twice with generated private credentials on the migrated local test stack and confirmed one workspace, project, document, review and message; two members; four issues; a searchable two-chunk fixture and a recorded completed issue. Updated the demo walkthrough and the learning handbook with current release flows and interview prompts.
+
+### Recovery verification, demo captures and scheduled retention
+
+The interrupted isolated pgvector browser pass was recovered from the persisted test result. A follow-up PostgreSQL service check used a disposable database and confirmed deterministic 64-dimensional retrieval and citations, model and tenant separation, a fenced replacement job, stale-vector removal before re-embedding, retrieval from the replacement branch, and cleanup on disconnect. Vector citations now include repository and branch alongside commit and line range. The indexed fixture is synthetic and the embedding provider is deterministic.
+
+Ran the portfolio seed twice, then signed in through Chromium and verified the synthetic dashboard and recorded analytics. Reviewed desktop light and 390 px dark captures. Both scoped analytics axe runs passed and the 390 px check found no horizontal page overflow.
+
+Added the bounded Celery beat retention sweep for expired challenges, invitations, unconfirmed previews, old rate buckets and sessions beyond their replay grace period. Assistant content redaction is explicit opt-in and preserves the durable request key and active work. Focused retention, identity and tool tests passed (13). The isolated PostgreSQL sweep removed the expired challenge, retained the unexpired record and did no additional work on repeat.

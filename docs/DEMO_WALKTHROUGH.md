@@ -30,3 +30,5 @@ In PowerShell, use `Get-Content scripts/seed_demo.py -Raw | docker compose -f co
 10. Finish with SYSTEM_ARCHITECTURE.md, one PostgreSQL race test, the current CI outcome and a feature-matrix gap. Honest limitations are part of the engineering demonstration.
 
 For a short recording, use steps1–2,4–7 and10. Before recording, run the appropriate browser suite and reset only your own disposable synthetic data. Never replace a failed workflow with a staged screenshot claiming success.
+
+Current synthetic captures: [desktop workspace](assets/liquid/demo/desktop.png) and [mobile analytics](assets/liquid/demo/mobile.png). The verified run used two fictional members, four distinct issue priorities, an active sprint, a completed sprint, and the actual persisted chart data.

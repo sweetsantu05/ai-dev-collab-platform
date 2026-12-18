@@ -42,8 +42,12 @@ celery_app.conf.update(
     broker_connection_timeout=4,
     task_publish_retry=False,
     worker_prefetch_multiplier=1,
-    imports=("app.repository_jobs",),
+    imports=("app.repository_jobs", "app.retention"),
     beat_schedule={
+        "cleanup-expired-records": {
+            "task": "devcollab.cleanup_expired_records",
+            "schedule": 300.0,
+        },
         "recover-reviews": {"task": "devcollab.reconcile_reviews", "schedule": 60.0},
         "recover-indexing": {
             "task": "devcollab.reconcile_index_jobs",

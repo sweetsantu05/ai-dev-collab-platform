@@ -122,11 +122,18 @@ def seed(owner, teammate, namespace, password, mail_dir):
             "end_date": (today + timedelta(days=7)).isoformat(),
         },
     )
-    for title, status, assignment, sprint, points in (
-        ("Publish route normalization", "done", owner_user["id"], history, 3),
-        ("Add a readiness check", "in_progress", teammate_user["id"], cycle, 5),
-        ("Document rollback steps", "todo", owner_user["id"], cycle, 2),
-        ("Plan release observations", "backlog", teammate_user["id"], None, 3),
+    for title, status, assignment, sprint, points, priority in (
+        ("Publish route normalization", "done", owner_user["id"], history, 3, "medium"),
+        (
+            "Add a readiness check",
+            "in_progress",
+            teammate_user["id"],
+            cycle,
+            5,
+            "urgent",
+        ),
+        ("Document rollback steps", "todo", owner_user["id"], cycle, 2, "high"),
+        ("Plan release observations", "backlog", teammate_user["id"], None, 3, "low"),
     ):
         ensure(
             owner,
@@ -138,6 +145,7 @@ def seed(owner, teammate, namespace, password, mail_dir):
                 "assignee_id": assignment,
                 "sprint_id": sprint["id"] if sprint else None,
                 "estimate": points,
+                "priority": priority,
             },
         )
     if history["status"] == "planned":

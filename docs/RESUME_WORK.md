@@ -132,3 +132,7 @@ Audit checkpoint `61f0b41bfa96fd7639f16ca9f71ec64d67784f75` adds manager-only au
 ### Interrupted-session recovery
 
 The demo seed and presentation changes survived in the workspace and are now included in the recovery checkpoint. The interrupted isolated PostgreSQL vector browser run completed successfully, as recorded by Playwright's persisted result and the API log for vector search and the assistant citation workflow. This was deterministic test retrieval. Audit source `61f0b41bfa96fd7639f16ca9f71ec64d67784f75` passed both hosted runs (49864044910 and 49864059037). The native run passed 14 workflows, with the vector case intentionally disabled there. Next implement bounded retention without removing replay or request identity records.
+
+### Retention and PostgreSQL follow-up after dfe112b
+
+Recovered demo checkpoint `dfe112bf27408f598ddf4c0132600e0ce734bf9a` is safely pushed. The additional [demo captures](DEMO_WALKTHROUGH.md) are synthetic. The real pgvector follow-up now covers replacement, stale vectors, branch citations and mismatched-connection rejection in the existing worker integration smoke. The new [retention policy](deployment/RETENTION.md) runs via beat and keeps active/revoked-session replay data until expiration plus grace. Assistant processing payload cleanup defaults off. Next implement historical issue cycles, finding transitions and sprint completion snapshots without deriving synthetic history from current status.

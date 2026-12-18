@@ -81,6 +81,7 @@ class Issue(Base):
     estimate: Mapped[int] = mapped_column(default=0)
     due_date: Mapped[date | None]
     completed_at: Mapped[datetime | None]
+    cycle_started_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=now)
     updated_at: Mapped[datetime] = mapped_column(default=now, onupdate=now)
     position: Mapped[float]

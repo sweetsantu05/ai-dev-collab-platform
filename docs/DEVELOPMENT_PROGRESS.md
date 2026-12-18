@@ -363,3 +363,9 @@ The interrupted isolated pgvector browser pass was recovered from the persisted 
 Ran the portfolio seed twice, then signed in through Chromium and verified the synthetic dashboard and recorded analytics. Reviewed desktop light and 390 px dark captures. Both scoped analytics axe runs passed and the 390 px check found no horizontal page overflow.
 
 Added the bounded Celery beat retention sweep for expired challenges, invitations, unconfirmed previews, old rate buckets and sessions beyond their replay grace period. Assistant content redaction is explicit opt-in and preserves the durable request key and active work. Focused retention, identity and tool tests passed (13). The isolated PostgreSQL sweep removed the expired challenge, retained the unexpired record and did no additional work on repeat.
+
+### Transactional engineering history
+
+Added original issue status, reopen and completion facts, with cycle time starting at the first recorded in-progress transition in each cycle. Existing set-of-currently-done counts remain unchanged. Sprint closure records linked issue/point totals before backlog return, and actual review finding changes are captured with optimistic concurrency in the same transaction. There is no synthetic backfill. PostgreSQL verification in a disposable database passed migration, UTC grouping, reopening with two separate completions, and sprint completion snapshots. Retention and vector replacement also passed in that database.
+
+History verification also passed five focused lifecycle/migration tests, frontend unit tests and build, and the existing Chromium pagination/analytics/export/audit and sprint journeys. The analytics flow verifies that creating a done issue appears in recorded completions with no invented cycle-time sample.

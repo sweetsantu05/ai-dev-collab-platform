@@ -5,7 +5,7 @@ from datetime import date
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import case, func, select, update
+from sqlalchemy import JSON, case, func, insert, literal, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
@@ -13,6 +13,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from . import work_schemas as s
 from .auth import Membership, User, current_user, require_member
 from .db import get_db
+from .engineering_history import EngineeringEvent, record_issue_status
 from .work_models import (
     Activity,
     Comment,
@@ -318,6 +319,7 @@ def persist_issue(
         issue,
         recipients=set(),
     )
+    record_issue_status(db, project, issue, None, created_at)
     assignment_notice(db, project, user, issue, None)
     return issue
 
@@ -444,8 +446,9 @@ def edit_issue(
         raise HTTPException(
             409, "Reopen a closed issue into the backlog or todo column first"
         )
+    changed_at = now()
     if old != new:
-        fields["completed_at"] = now() if new == "done" else None
+        fields["completed_at"] = changed_at if new == "done" else None
     if not db.scalar(
         update(Issue)
         .where(Issue.id == issue_id, Issue.version == data.version)
@@ -459,6 +462,7 @@ def edit_issue(
         else f"Updated {issue.identifier}"
     )
     db.refresh(issue)
+    record_issue_status(db, project, issue, old, changed_at)
     event(db, project, user, "issue.updated", summary, issue, recipients=set())
     assignment_notice(db, project, user, issue, previous_assignee)
     status_notice(db, project, user, issue, old)
@@ -540,9 +544,11 @@ def move_issue(
         position = issue.position
     previous = issue.status
     issue.status, issue.position = data.status, position
+    changed_at = now()
     if previous != data.status:
-        issue.completed_at = now() if data.status == "done" else None
+        issue.completed_at = changed_at if data.status == "done" else None
     issue.version += 1
+    record_issue_status(db, project, issue, previous, changed_at)
     event(
         db,
         project,
@@ -834,15 +840,7 @@ def transition_sprint(
         ):
             raise HTTPException(409, "Complete the active sprint first")
     else:
-        db.execute(
-            update(Issue)
-            .where(
-                Issue.sprint_id == sprint_id,
-                Issue.status.not_in(["done", "cancelled"]),
-                ~Issue.archived,
-            )
-            .values(sprint_id=None, status="backlog", version=Issue.version + 1)
-        )
+        record_sprint_completion(db, project, sprint)
     sprint.status = data.status
     event(
         db,
@@ -855,6 +853,72 @@ def transition_sprint(
     )
     db.commit()
     return sprint
+
+
+def record_sprint_completion(db: Session, project: Project, sprint: Sprint) -> None:
+    at = now()
+    scope = (
+        Issue.sprint_id == sprint.id,
+        Issue.project_id == project.id,
+        ~Issue.archived,
+    )
+    total, done, estimate, done_estimate = db.execute(
+        select(
+            func.count(),
+            func.count(case((Issue.status == "done", 1))),
+            func.coalesce(func.sum(Issue.estimate), 0),
+            func.coalesce(
+                func.sum(case((Issue.status == "done", Issue.estimate), else_=0)), 0
+            ),
+        ).where(*scope)
+    ).one()
+    db.add(
+        EngineeringEvent(
+            workspace_id=project.workspace_id,
+            project_id=project.id,
+            entity_id=sprint.id,
+            kind="sprint_completed",
+            previous="active",
+            state="completed",
+            occurred_at=at,
+            measures={
+                "issues": total,
+                "done": done,
+                "estimate": estimate,
+                "done_estimate": done_estimate,
+            },
+        )
+    )
+    unfinished = Issue.status.not_in(["done", "cancelled"])
+    db.execute(
+        insert(EngineeringEvent).from_select(
+            [
+                "workspace_id",
+                "project_id",
+                "entity_id",
+                "kind",
+                "previous",
+                "state",
+                "occurred_at",
+                "measures",
+            ],
+            select(
+                literal(project.workspace_id),
+                literal(project.id),
+                Issue.id,
+                literal("issue_status"),
+                Issue.status,
+                literal("backlog"),
+                literal(at),
+                literal({}, type_=JSON),
+            ).where(*scope, unfinished, Issue.status != "backlog"),
+        )
+    )
+    db.execute(
+        update(Issue)
+        .where(*scope, unfinished)
+        .values(sprint_id=None, status="backlog", version=Issue.version + 1)
+    )
 
 
 @router.get(P + "/sprints/{sprint_id}/progress")

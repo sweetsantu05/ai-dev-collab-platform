@@ -136,3 +136,7 @@ The demo seed and presentation changes survived in the workspace and are now inc
 ### Retention and PostgreSQL follow-up after dfe112b
 
 Recovered demo checkpoint `dfe112bf27408f598ddf4c0132600e0ce734bf9a` is safely pushed. The additional [demo captures](DEMO_WALKTHROUGH.md) are synthetic. The real pgvector follow-up now covers replacement, stale vectors, branch citations and mismatched-connection rejection in the existing worker integration smoke. The new [retention policy](deployment/RETENTION.md) runs via beat and keeps active/revoked-session replay data until expiration plus grace. Assistant processing payload cleanup defaults off. Next implement historical issue cycles, finding transitions and sprint completion snapshots without deriving synthetic history from current status.
+
+### Recorded engineering history after cfb2854
+
+Retention/vector/demo evidence is pushed at `cfb285495938a68a37838ba0749b24c3c727a28c`. Migration `160_engineering_history` adds transactional lifecycle facts for issue states, finding changes and sprint closure. PostgreSQL verified the migration, reopening, UTC grouping and the sprint snapshot before backlog return. See [analytics definitions](ENGINEERING_ANALYTICS.md). Next add the issue parent/subtask workflow to the existing versioned issue editor and reconcile the remaining SPEC acceptance gaps.

@@ -18,6 +18,7 @@ from .ai_provider import ProviderError, provider
 from .auth import User, current_user, require_member
 from .collab import record_activity
 from .db import SessionLocal, get_db
+from .engineering_history import EngineeringEvent
 from .intel_models import Conversation, Knowledge, KnowledgeRevision, Review, now
 from .retrieval import SECRET, index_snapshot, remove_snapshot, retrieve
 
@@ -501,8 +502,22 @@ def mark_finding(
     findings = list(row.findings)
     if not 0 <= index < len(findings):
         raise HTTPException(404, "Finding unavailable")
+    previous = findings[index].get("status", "open")
     findings[index] = {**findings[index], "status": body.status}
-    guarded_update(db, Review, row, body.version, {"findings": findings})
+    guarded_update(db, Review, row, body.version, {"findings": findings}, commit=False)
+    if previous != body.status:
+        db.add(
+            EngineeringEvent(
+                workspace_id=workspace_id,
+                entity_id=row.id,
+                kind="finding_status",
+                previous=previous,
+                state=body.status,
+                occurred_at=now(),
+                measures={"index": index},
+            )
+        )
+    db.commit()
     return {"version": row.version, "findings": row.findings}
 
 

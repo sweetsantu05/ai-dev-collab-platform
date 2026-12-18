@@ -70,6 +70,11 @@ test('issue filters search beyond the first page and navigation preserves page b
  await expect(page).toHaveURL(/project_id=/);
  await expect(trend).toContainText('1 completed');
  await expect(page.getByRole('heading',{name:'Code reviews submitted'})).toHaveCount(0);
+ const history=page.getByRole('region',{name:'Recorded engineering history'});
+ await history.getByText('Completed transitions by day',{exact:true}).click();
+ await expect(history.getByRole('definition')).toHaveText('1');
+ await expect(history.getByText(/Cycle time is unavailable/)).toBeVisible();
+
  await page.getByLabel('Report',{exact:true}).selectOption('issues');
  const download=page.waitForEvent('download');
  await page.getByRole('button',{name:'Download report'}).click();

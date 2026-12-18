@@ -21,6 +21,14 @@ interface Metrics {
     issues: number; done: number; estimate: number; done_estimate: number;
   }[];
   sprints_limited: boolean;
+  history: {
+    completions: { day: string; count: number }[];
+    cycle_time_hours: number | null;
+    cycle_time_samples: number;
+    sprint_snapshots: { id: number; name: string; completed_at: string; issues: number; done: number; estimate: number; done_estimate: number }[];
+    sprint_snapshots_limited: boolean;
+    finding_changes: Counts | null;
+  };
   intelligence: {
     review_states: Counts;
     finding_severity: Counts;
@@ -128,6 +136,35 @@ export default function Analytics({ workspace, session }: Context) {
             </ul> : <p className="caption">No sprints overlap this period.</p>}
             {data.sprints_limited && <p className="caption">Showing the most recent 50 sprints.</p>}
           </section>
+          <section className="panel" aria-label="Recorded engineering history">
+            <h2>Recorded engineering history</h2>
+            <p className="caption">Events captured since history tracking began. Reopened issues remain in the recorded series.</p>
+            {data.history.completions.length ? (
+              <details>
+                <summary>Completed transitions by day</summary>
+                <dl className="analytics-data">{data.history.completions.map(day => (
+                  <div key={day.day}><dt>{day.day}</dt><dd>{day.count}</dd></div>
+                ))}</dl>
+              </details>
+            ) : <p>No completion transitions are recorded in this period.</p>}
+            <p>{data.history.cycle_time_hours === null
+              ? "Cycle time is unavailable until tracked work reaches completion."
+              : `Mean cycle time: ${data.history.cycle_time_hours} hours across ${data.history.cycle_time_samples} recorded samples.`}
+            </p>
+            <h3>Sprint completion snapshots</h3>
+            {data.history.sprint_snapshots.length ? (
+              <ul className="analytics-sprints">{data.history.sprint_snapshots.map(sprint => (
+                <li key={sprint.id}>
+                  <div><strong>{sprint.name}</strong><small><time dateTime={sprint.completed_at}>{sprint.completed_at.slice(0,10)} UTC</time></small></div>
+                  <span>{sprint.done} / {sprint.issues} issues · {sprint.done_estimate} / {sprint.estimate} points</span>
+                </li>
+              ))}</ul>
+            ) : <p>No sprint completions are recorded in this period.</p>}
+            {data.history.sprint_snapshots_limited && <p className="caption">Showing the latest 50 sprint snapshots.</p>}
+          </section>
+          {data.history.finding_changes && (
+            <Breakdown title="Recorded finding status changes" values={data.history.finding_changes} />
+          )}
           {intelligence && <>
             <div className="analytics-grid">
               <Breakdown title="Code reviews submitted" values={intelligence.review_states} />

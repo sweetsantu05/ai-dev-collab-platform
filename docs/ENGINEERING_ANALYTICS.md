@@ -15,3 +15,14 @@ Open **Analytics** in an active workspace. The selected project and UTC date ran
 Intelligence activity is workspace-wide because the current review and assistant records have no project relationship. It is hidden when a project filter is active. There is no historical finding resolution trend or precise cycle time from the moment work started in older data.
 
 Owners and admins can download bounded CSV or JSON for current projects, current issues, sprints in the period, or the issue analytics summary. Exports are limited to 500 rows and scoped by workspace and optional project. CSV cells with formula prefixes are escaped, and both response formats disable caching. JSON preserves original text. The API applies a 15-request per five-minute peer limit to exports.
+
+## Recorded history
+
+Migration `160_engineering_history` starts recording the following events. Existing records are not backfilled from mutable state.
+
+- **Completion transitions** count each recorded transition to done. Reopening an issue leaves earlier completions in the historical view. The current-state completion chart retains its existing definition.
+- **Cycle time** measures the first recorded entry to in progress in the current cycle through completion. Reopening after done or cancelled resets the cycle. Issues with missing starts or invalid durations contribute to completion counts but not the average.
+- **Sprint completion snapshots** preserve linked counts and estimates before unfinished work returns to backlog. The screen shows the latest 50 recorded completions in the selected range.
+- **Finding status changes** count actual status transitions, including reopened findings. Identical status writes are ignored. This view remains workspace-wide.
+
+Historical days are grouped in UTC. Archived projects are excluded from project analytics. Archiving an issue does not erase its recorded completion history. Report exports include daily recorded completion counts and cycle-time sample size.

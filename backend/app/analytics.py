@@ -21,6 +21,7 @@ from .auth import (
     throttle,
 )
 from .db import get_db
+from .engineering_history import EngineeringEvent
 from .github_routes import Connection, WebhookDelivery
 from .intel_models import Review
 from .work_models import Issue, Project, Sprint
@@ -159,6 +160,82 @@ def intelligence_metrics(
     }
 
 
+def historical_metrics(
+    db: Session,
+    workspace_id: str,
+    project_id: str | None,
+    project_scope: list[Any],
+    start: datetime,
+    stop: datetime,
+) -> dict:
+    evt = EngineeringEvent
+    period = (
+        evt.workspace_id == workspace_id,
+        evt.occurred_at >= start,
+        evt.occurred_at < stop,
+    )
+    utc_time = (
+        func.timezone("UTC", evt.occurred_at)
+        if db.get_bind().dialect.name == "postgresql"
+        else evt.occurred_at
+    )
+    day = func.date(utc_time)
+    project_permission = (
+        select(Project.id).where(*project_scope, Project.id == evt.project_id).exists()
+    )
+    completions = db.execute(
+        select(
+            day,
+            func.count(),
+            func.sum(evt.duration_seconds),
+            func.count(evt.duration_seconds),
+        )
+        .where(
+            *period, project_permission, evt.kind == "issue_status", evt.state == "done"
+        )
+        .group_by(day)
+        .order_by(day)
+    ).all()
+    hours = sum(float(seconds or 0) for _, _, seconds, _ in completions) / 3600
+    samples = sum(count for _, _, _, count in completions)
+    sprints = db.execute(
+        select(evt.id, Sprint.name, evt.occurred_at, evt.measures)
+        .join(Sprint, Sprint.id == evt.entity_id)
+        .where(*period, project_permission, evt.kind == "sprint_completed")
+        .order_by(evt.occurred_at.desc(), evt.id.desc())
+        .limit(51)
+    ).all()
+    finding_changes = None
+    if not project_id:
+        finding_changes = dict(
+            db.execute(
+                select(evt.state, func.count())
+                .where(*period, evt.kind == "finding_status")
+                .group_by(evt.state)
+            )
+            .tuples()
+            .all()
+        )
+    return {
+        "completions": [
+            {"day": str(value), "count": count} for value, count, _, _ in completions
+        ],
+        "cycle_time_hours": round(hours / samples, 1) if samples else None,
+        "cycle_time_samples": samples,
+        "sprint_snapshots": [
+            {
+                "id": event_id,
+                "name": name,
+                "completed_at": completed.replace(tzinfo=UTC),
+                **values,
+            }
+            for event_id, name, completed, values in sprints[:50]
+        ],
+        "sprint_snapshots_limited": len(sprints) > 50,
+        "finding_changes": finding_changes,
+    }
+
+
 def report(
     db: Session,
     workspace_id: str,
@@ -257,6 +334,7 @@ def report(
         "workload_limited": len(work) > 50,
         "sprints": [dict(row) for row in sprint_rows[:50]],
         "sprints_limited": len(sprint_rows) > 50,
+        "history": historical_metrics(db, workspace_id, project_id, scope, first, stop),
         "intelligence": None
         if project_id
         else intelligence_metrics(db, workspace_id, first, stop),
@@ -301,6 +379,26 @@ def export_rows(
                 "metric": "mean lead time hours",
                 "label": "selected period",
                 "value": values["lead_time_hours"],
+            },
+        ]
+        rows += [
+            {
+                "metric": "recorded completion transitions",
+                "label": item["day"],
+                "value": item["count"],
+            }
+            for item in values["history"]["completions"]
+        ]
+        rows += [
+            {
+                "metric": "mean cycle time hours",
+                "label": "recorded cycles",
+                "value": values["history"]["cycle_time_hours"],
+            },
+            {
+                "metric": "cycle time samples",
+                "label": "recorded cycles",
+                "value": values["history"]["cycle_time_samples"],
             },
         ]
         return ["metric", "label", "value"], rows

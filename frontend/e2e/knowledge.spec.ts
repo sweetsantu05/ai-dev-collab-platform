@@ -45,6 +45,8 @@ test('knowledge document grounds a persistent private demo conversation',async({
  await page.unroute(detailUrl);
  await page.getByLabel('Markdown content').fill('# Deployments\n\nRestart deployment with verified health checks.\n\n```typescript\nconst checks = ["liveness", "readiness"];\n```');
  await page.getByRole('button',{name:'Save document',exact:true}).click();
+ await expect(page.getByRole('region',{name:'Knowledge document editor'}).getByText('Version 2',{exact:true})).toBeVisible();
+ await expect(page).toHaveURL(/[?&]document=/);
  await page.getByRole('button',{name:'Deployment guide',exact:true}).click();
  await page.getByRole('button',{name:'Inspect version 1',exact:true}).click();
  await expect(page.getByRole('article',{name:'Document version 1'})).toContainText('Restart deployment with health checks.');

@@ -389,3 +389,11 @@ A disposable PostgreSQL database passed migration upgrade, downgrade and a secon
 GitHub metadata synchronization now reads up to three pages each for branches, commits and pull requests. Pull request details read up to three pages of changed files. Requests construct pages on the fixed GitHub API host, share a read deadline and retry a transient network or upstream failure once. Throttled responses return `Retry-After`, and a failed sync preserves the previous snapshot and its timestamp. Public connections make unauthenticated reads. Configured reads require the token and repository allowlist on every request. The repository page displays the last synchronization time, pending updates and preview limits.
 
 Transport-fixture tests verify the second page, the page cap, the fixed host, credential scope, a transient retry, a throttled sync preserving its snapshot, and local revocation of configured reads. Unauthenticated live checks read this repository and retrieved 60 commits and 60 pull requests from `pytest-dev/pytest`. Live private repository behavior requires an authorized integration.
+
+### Browser and rate-limit regression stability
+
+Saving a knowledge revision keeps the document open and updates the editor from the server response. The browser regression checks the active document URL and both stored revisions. Creation keeps the existing loading gate for the first detail read. The repository journey inspects the linked reference with axe and captures the rendered panel. The guided setup and workspace test has 90 seconds for its existing assertions and visual captures, after the trace showed the 60-second budget expiring during the final workspace settings checks.
+
+The login throttle test controls the fixed-window clock. It verifies 20 failed logins, the 21st response and `Retry-After`, then the first failed login in the new window. The application throttle is exercised directly with its existing limit and database counter.
+
+The full native Chromium run passed 14 workflows, including collaboration reconnect and access revocation. The pgvector-only case is skipped in SQLite. The production frontend build and 11 frontend unit tests also passed. Reviewed the issue drawer on mobile and the linked pull request panel on desktop.

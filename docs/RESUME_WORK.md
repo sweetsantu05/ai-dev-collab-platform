@@ -152,3 +152,7 @@ Hierarchy and project knowledge are pushed at `7ea18cfdd764c78097aad9068ef46da8c
 ### Bounded GitHub reads
 
 Repository reference checkpoint `206ac9bf9435d1f65a2cf8c7f4aa9594b11e27c6` is pushed. GitHub snapshots now use capped pagination, retry one transient read, and return `Retry-After` on throttles. Failed synchronization preserves the previous snapshot. The repo card reports sync time and preview limits. Recheck with `backend/tests/test_github_integration.py` and the synthetic repository Chromium flow. Continue with private-channel manager recovery, direct project repository associations, and real-provider acceptance when authorized credentials are available.
+
+### Acceptance follow-up
+
+GitHub reliability checkpoint `ad3ed13facee4d1ae792f118ada90e716643d5d2` is pushed. The follow-up keeps the knowledge editor open after saving an existing document, gives the full workspace browser journey time for its existing checks, and tests both sides of the login rate-limit window with a controlled clock. Run the full frontend Chromium suite and backend coverage checks, then consult the exact head SHA in the draft PR before release. The native SQLite run excludes pgvector. The Docker integration workflow runs the separate pgvector browser case with deterministic embeddings.

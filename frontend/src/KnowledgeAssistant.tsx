@@ -916,7 +916,7 @@ function Knowledge({ path, token }: Props) {
           .map((s) => s.trim())
           .filter(Boolean),
       };
-      return request(
+      return request<Document>(
         path + "/knowledge" + (selected ? "/" + selected.id : ""),
         json(
           selected ? "PUT" : "POST",
@@ -927,10 +927,14 @@ function Knowledge({ path, token }: Props) {
         token,
       );
     },
-    onSuccess: async () => {
+    onSuccess: async (saved, { archive }) => {
       setDraftPreview(null);
       setProjectSelection(null);
-      setParams(libraryParams);
+      if (!docId || archive || (projectId && saved.project_id !== projectId)) {
+        setParams(libraryParams);
+      } else {
+        cache.setQueryData([...key, saved.id], saved);
+      }
       await Promise.all([
         cache.invalidateQueries({ queryKey: key }),
         cache.invalidateQueries({
@@ -955,7 +959,7 @@ function Knowledge({ path, token }: Props) {
           <span className="eyebrow">KNOWLEDGE / WORKSPACE</span>
           <h3>Knowledge documents</h3>
           {projectId ? (
-            <p>Project: {projects.data?.find(project => project.id === projectId)?.name ?? "Selected project"} · <button type="button" onClick={() => {
+            <p>Project: {projects.data?.find(project => project.id === projectId)?.name ?? "Selected project"} · <button type="button" disabled={save.isPending} onClick={() => {
               setDraftPreview(null);
               setProjectSelection(null);
               setParams({ view: "knowledge" });

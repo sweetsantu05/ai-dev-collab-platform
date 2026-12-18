@@ -1,5 +1,6 @@
 import json
 
+from app import auth
 from app.auth import COOKIE
 from app.db import settings
 
@@ -101,20 +102,19 @@ def test_workspace_access_and_invitation(
     assert client.get(base + "/members", headers=headers).status_code == 404
 
 
-def test_rate_limit_and_invalid_password(client, alice):
+def test_rate_limit_and_invalid_password(client, alice, monkeypatch):
+    timestamp = auth.now() // 300 * 300 + 1
+    monkeypatch.setattr(auth, "now", lambda: timestamp)
+    credentials = {"email": alice["user"]["email"], "password": "incorrect"}
     for _ in range(20):
-        response = client.post(
-            AUTH + "login",
-            json={"email": alice["user"]["email"], "password": "incorrect"},
-        )
+        response = client.post(AUTH + "login", json=credentials)
         assert response.status_code == 401
-    assert (
-        client.post(
-            AUTH + "login",
-            json={"email": alice["user"]["email"], "password": "incorrect"},
-        ).status_code
-        == 429
-    )
+    limited = client.post(AUTH + "login", json=credentials)
+    assert limited.status_code == 429
+    assert limited.headers["Retry-After"] == "299"
+
+    timestamp += 299
+    assert client.post(AUTH + "login", json=credentials).status_code == 401
 
 
 def test_password_change_invalidates_every_login(client, alice):

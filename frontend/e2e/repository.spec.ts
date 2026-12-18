@@ -47,6 +47,8 @@ test('synthetic repository indexing produces cited sources and disconnect clears
  await links.getByLabel('Commit or pull request').selectOption('pull:1');
  await links.getByRole('button',{name:'Link repository reference'}).click();
  await expect(links.getByRole('link',{name:'Pull request #1'})).toBeVisible();
+ expect((await new AxeBuilder({page}).include('.issue-repositories').analyze()).violations).toEqual([]);
+ await links.screenshot({path:'/tmp/devcollab-linked-issue-repository.png'});
  await page.keyboard.press('Escape');
  await page.getByRole('button',{name:'Overview',exact:true}).click();
  await expect(page.getByRole('region',{name:'Project repositories'}).getByRole('link',{name:'example/compass'})).toBeVisible();

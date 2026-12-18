@@ -5,6 +5,9 @@ import AxeBuilder from "@axe-core/playwright";
 test("guided setup creates a real workspace and project work persists", async ({
   page,
 }) => {
+  // The visual pass can reach workspace settings before the final axe and
+  // screenshot steps run out of time on a loaded worker.
+  test.setTimeout(90_000);
   page.on("pageerror", (error) => console.error("Browser page error:", error));
   await page.goto("/register");
   await page.getByLabel("Name", { exact: true }).fill("Browser engineer");

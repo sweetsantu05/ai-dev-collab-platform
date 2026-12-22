@@ -419,3 +419,7 @@ Two demo seed runs preserved one workspace, two members, one project, four issue
 ### Premium frontend baseline, shell loading and tablet dashboard
 
 Audited six public routes and seventeen authenticated views with a synthetic backend. Added the static workspace loading state, focusable skip-link landmarks, and a tablet KPI layout that keeps setup status labels intact. Moved settings code behind a route boundary, retaining the existing request and cache rules. The [premium frontend audit](PREMIUM_FRONTEND_AUDIT.md) records the 390 to 1440 pixel screenshot comparisons, nine width checks, scoped axe scans, build sizes and alternating production-preview timings.
+
+### Premium frontend browser follow-up
+
+The expanded viewport sweep passed 414 checks across 23 views, two themes and nine widths. A loaded browser run checked the retried assistant conversation while it was still receiving data. The regression now checks the retry stream's HTTP response and waits for the terminal conversation UI within the existing test budget. The three focused streaming workflows passed, covering cancellation and retry, lost completion recovery, and erasure.

@@ -55,10 +55,16 @@ test("assistant streams demo output, cancels and retries one durable request", a
   await expect(generation).toContainText("cancelled");
   await expect(generation.locator(".markdown")).not.toBeEmpty();
 
-  await generation
-    .getByRole("button", { name: "Retry stopped generation", exact: true })
-    .click();
-  await expect(page.getByText("demo response", { exact: true })).toBeVisible();
+  const [retriedStream] = await Promise.all([
+    page.waitForResponse(response =>
+      response.url().endsWith("/stream") && response.request().method() === "POST"
+    ),
+    generation.getByRole("button", { name: "Retry stopped generation", exact: true }).click(),
+  ]);
+  expect(retriedStream.status()).toBe(200);
+  // The app renders the conversation after the terminal frame. The
+  // browser's response can remain open after that frame has been consumed.
+  await page.getByText("demo response", { exact: true }).waitFor({ state: "visible" });
   const threads = await (
     await page.request.get(root + "/intel/conversations", { headers })
   ).json();

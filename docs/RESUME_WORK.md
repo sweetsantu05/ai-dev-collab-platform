@@ -172,3 +172,5 @@ Direct project repositories are pushed at `3082abc222aeb823a55c3f899cbf7c1da0785
 ### Premium frontend refinement
 
 Release checkpoint `8245b01fd8ab3dd65520b059331f145ac14a853c` passed hosted push 51119348380 and PR 51119365130, including Docker integration. The next frontend checkpoint improves workspace loading, landmark focus and tablet dashboard layout. Settings now load in a route bundle. Continue with keyboard and touch acceptance for large project and repository lists, then review compact empty and error states. Project-scoped assistant retrieval remains an independent functional gap. [Premium frontend audit](PREMIUM_FRONTEND_AUDIT.md)
+
+The shell and tablet checkpoint is pushed at `5f9401f53efbd31d828f0a1f08944f6baa84c99b`. The follow-up preserves the streaming regression's durable-request assertions while synchronizing on the rendered terminal conversation. The audit now includes 414 width checks. Verify the exact latest commit in the draft PR.

@@ -18,6 +18,8 @@ The shell’s glass navigation and solid reading surfaces already give the dashb
 
 The delayed workspace state fit 320, 375, 390, 430, 768, 1024, 1280, 1440 and 1920 px. A dark, reduced-motion Chromium run reported zero scoped axe findings at 390 and 1440 px. The 768 px dashboard check also passed scoped axe. The workspace skip link focused the main region after keyboard activation.
 
+The revised build passed 414 horizontal-width checks across the same 23 views, two themes and nine widths. That sweep checked layout bounds. It did not exercise overlays or every interactive state in each view.
+
 ## Production build and landing sample
 
 | Entry asset | Baseline | Refined |

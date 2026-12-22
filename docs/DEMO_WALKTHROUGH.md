@@ -29,6 +29,18 @@ In PowerShell, use `Get-Content scripts/seed_demo.py -Raw | docker compose -f co
 9. Use Ctrl/Cmd+K to search and navigate. Switch themes and demonstrate Escape/focus. Open Analytics to contrast current workload with completions during a selected UTC period, then export a scoped report as the demo owner.
 10. Finish with SYSTEM_ARCHITECTURE.md, one PostgreSQL race test, the current CI outcome and a feature-matrix gap. Honest limitations are part of the engineering demonstration.
 
-For a short recording, use steps1–2,4–7 and10. Before recording, run the appropriate browser suite and reset only your own disposable synthetic data. Never replace a failed workflow with a staged screenshot claiming success.
+## Eight-minute portfolio walkthrough
 
-Current synthetic captures: [desktop workspace](assets/liquid/demo/desktop.png) and [mobile analytics](assets/liquid/demo/mobile.png). The verified run used two fictional members, four distinct issue priorities, an active sprint, a completed sprint, and the actual persisted chart data.
+| Time | What to show |
+|---|---|
+| 0:00–0:50 | Sign in with the seeded lead, open the synthetic workspace and explain the dashboard. Show guided setup with a separate empty workspace if time permits. |
+| 0:50–2:10 | Open CMP and create a subtask from an issue. Move it on the board, assign yourself, and show its sprint and My Work entry. |
+| 2:10–3:25 | Open the synthetic repository and its completed indexing job. Associate it with CMP and attach its sample pull request to an issue. Explain what a repository reference stores. |
+| 3:25–4:55 | Open a project knowledge document and ask a matching question in the demo assistant. Show a stored citation and resolve a finding from the seeded review. |
+| 4:55–6:15 | Switch to the seeded teammate in a separate browser session. Send a mention, mark it read, then show the private channel grant controls and explain manager recovery. |
+| 6:15–7:30 | Filter Analytics to the project and export CSV and JSON as the owner. Open the administration audit and diagnostics views and identify an event generated during the walkthrough. |
+| 7:30–8:00 | Show the architecture diagram, the current Actions run and the external integrations that require independent verification. |
+
+Rehearse only against disposable synthetic data. In the release rehearsal, running the seed twice on the same migrated SQLite database preserved one workspace, two members, one project, four issues, two sprints, one repository, one document, one review and one message.
+
+Current synthetic captures include the [desktop workspace](assets/liquid/demo/desktop.png), [mobile analytics](assets/liquid/demo/mobile.png), and [project repository panel](assets/liquid/projects/repository-association-light-390.png).

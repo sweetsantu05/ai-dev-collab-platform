@@ -1,5 +1,9 @@
 """ASGI entry point for the DevCollab modular monolith."""
 
+from functools import cache
+from pathlib import Path
+
+from alembic.script import ScriptDirectory
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -60,7 +64,16 @@ def live():
 @app.get("/api/v1/health/ready", include_in_schema=False)
 def ready(db: Session = Depends(get_db)):
     try:
+        applied = db.scalars(text("SELECT version_num FROM alembic_version")).all()
+        if set(applied) != migration_heads():
+            raise HTTPException(503, "Database unavailable or migrations pending")
         db.execute(text("SELECT id FROM users LIMIT 1"))
     except SQLAlchemyError:
         raise HTTPException(503, "Database unavailable or migrations pending") from None
     return {"status": "ready"}
+
+
+@cache
+def migration_heads() -> frozenset[str]:
+    scripts = ScriptDirectory(str(Path(__file__).resolve().parents[1] / "migrations"))
+    return frozenset(scripts.get_heads())

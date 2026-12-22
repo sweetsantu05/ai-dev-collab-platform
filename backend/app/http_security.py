@@ -3,7 +3,12 @@
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import IntegrityError, OperationalError, SQLAlchemyError
+from sqlalchemy.exc import (
+    IntegrityError,
+    OperationalError,
+    SQLAlchemyError,
+    TimeoutError,
+)
 
 
 class BodyLimitMiddleware:
@@ -71,6 +76,6 @@ def install_errors(app: FastAPI):
     async def database_error(request: Request, exc: SQLAlchemyError):
         if isinstance(exc, IntegrityError):
             return JSONResponse({"detail": "Data conflicts with current state"}, 409)
-        if isinstance(exc, OperationalError):
+        if isinstance(exc, (OperationalError, TimeoutError)):
             return JSONResponse({"detail": "Database temporarily unavailable"}, 503)
         return JSONResponse({"detail": "Data operation failed"}, 500)

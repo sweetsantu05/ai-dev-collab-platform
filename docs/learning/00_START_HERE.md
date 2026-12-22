@@ -20,3 +20,5 @@ Continue with the [actual code walkthrough](08_CODE_WALKTHROUGH.md) and [operati
 A four-week learning route: week one Python/HTTP and a small API change; week two SQL/auth and an authorization test; week three React/optimistic state and a browser regression; week four worker/retrieval/deployment and a measured incident exercise. Adjust pacing to what you can explain without reading the handbook.
 
 For the current release workflows, read [notifications, durable indexing, analytics, and interview prompts](RELEASE_WORKFLOWS.md).
+
+Read the [release engineering case studies](RELEASE_ENGINEERING_CASES.md) after the identity, SQL and operations chapters. They trace private channel recovery, direct project repository links, and a database failure rehearsal to the actual implementation and test evidence.

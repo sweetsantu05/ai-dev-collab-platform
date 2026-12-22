@@ -4,16 +4,25 @@ The draft PR is the review surface. Record the exact commit and the Actions run 
 
 | Gate | Current evidence and remaining work |
 |---|---|
-| Backend, frontend and integration CI | The theme correction passed all three jobs at `f3defe5`. Check the job results for the proposed release commit. |
-| Browser and accessibility | The theme checkpoint passed 15 Chromium workflows in hosted CI. [Release acceptance](testing/RELEASE_ACCEPTANCE.md) records 25 sampled views in both themes, focused workflows and screenshots. Finish interaction-state, keyboard and assistive technology acceptance. |
-| Functional requirements | Confirm each release requirement in the feature matrix. Core notification families, asynchronous indexing, analytics, scoped exports and audit diagnostics are implemented. Full notification push delivery, historical analytics, retention and other partial rows remain open. |
-| Data integrity and isolation | Re-run the existing real-service concurrency, worker recovery, tenant and backup checks for the release commit. Verify any new schema migration and rollback against an isolated dataset. |
-| Performance | Record current route and API measurements with workload, environment and dataset. Historical lab measurements cover a limited sample. |
-| Deployment | Rehearse documented Linux, Windows and production-like startup. Verify TLS, persistent secrets, monitoring, backup and recovery with the intended infrastructure before any live release. |
-| Portfolio demonstration | Rehearse the walkthrough using synthetic data. Seed the fixture twice on an isolated stack, then validate the learning materials and screenshots against the release candidate. |
+| Backend, frontend and integration CI | The baseline `fc2fbc9` passed push run 50257101169 and PR run 50257109783. Use the [draft PR checks](https://github.com/sweetsantu05/ai-dev-collab-platform/pull/1/checks) for the proposed SHA. |
+| Browser and accessibility | Collaboration transfer and revocation, project repository lifecycle, and the 390 px repository panel passed Chromium. [Release acceptance](testing/RELEASE_ACCEPTANCE.md) contains the broader historical width and theme sweep. Assistive technology and additional interaction-state coverage remain open. |
+| Functional requirements | Manager recovery and direct project repository associations are implemented. Continue project-scoped assistant retrieval, broader role coverage, incremental indexing and notification push according to the [specification audit](SPEC_AUDIT.md). |
+| Data integrity and isolation | PostgreSQL verified concurrent manager recovery, revoked writers, stale and failed migrations, pool exhaustion and temporary connection refusal. Hosted integration also checks workers, vectors and isolated restore on the proposed revision. |
+| Performance | [Release acceptance](testing/RELEASE_ACCEPTANCE.md) records issue-page and analytics samples for a 120-issue project. PostgreSQL query plans, CPU-limited tests, production traffic and WebSocket scale remain open. |
+| Deployment | Local smoke tests cover staging the correct Alembic revision, readiness and connection recovery. Rehearse on the intended Windows host and production infrastructure. Keep earlier images and a tested backup for rollback. |
+| Portfolio demonstration | Seeding twice preserved the fixture counts. The [eight-minute walkthrough](DEMO_WALKTHROUGH.md) and [learning handbook](learning/00_START_HERE.md) link to current workflows and synthetic screenshots. |
 
 ## Unreleased changes
 
 Theme changes now apply matched foreground and background colors to shared buttons. My Work shows workspace-scoped assignments with status filtering and direct links to issues. Review completion and failure notices link to existing reviews when the destination is still available to the recipient. Windows setup documents fast-forward updates, health checks, and Python and npm module entry points. The new checkpoints add work notifications, fenced indexing jobs, engineering analytics, scoped exports, manager audit and diagnostics, and an idempotent synthetic demo. See the feature matrix for the remaining requirements.
 
-The exact release candidate and its acceptance evidence are still pending. See the [feature matrix](FEATURE_MATRIX.md), [specification audit](SPEC_AUDIT.md) and [latest checkpoint](RESUME_WORK.md).
+## External acceptance
+
+| Integration | Prerequisites and owner verification |
+|---|---|
+| Live private GitHub | Use a dedicated read-only integration credential and an explicit test-repository allowlist. Follow the [GitHub integration setup](security/GITHUB_INTEGRATION.md), connect the authorized repo, exercise sync and indexing, revoke access, then confirm the failure is visible and the prior snapshot is preserved. GitHub OAuth itself remains unimplemented. |
+| Identity federation and email | Identity federation and production SMTP delivery require adapters, provider configuration and isolated test identities. Synthetic mail capture verifies application flows. Before live acceptance, verify email ownership, delivery and link expiry with an approved test inbox. |
+| Live model and embedding adapters | Configure an approved provider and model in a staging environment. Verify explicit consent, model and tenant separation, timeouts and provider failure bounds using non-sensitive fixtures. The regression suite uses deterministic providers or mocks. |
+| Production operations | Supply staging DNS/TLS, alert destinations, off-host backup storage and representative traffic. Rehearse restore and rollback before production rollout. |
+
+The portfolio and production release decisions use different evidence. Keep the PR in draft while the agreed merge gates are open. See the [feature matrix](FEATURE_MATRIX.md) and [latest checkpoint](RESUME_WORK.md).

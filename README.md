@@ -16,10 +16,10 @@ The interface uses floating navigation, solid reading surfaces, responsive contr
 
 - Accounts, Argon2 passwords, rotating refresh cookies, revocable sessions, profile/password controls and development recovery capture.
 - Tenant-scoped workspaces, roles, invitations and ownership. Projects include versioned issues, comments, dependencies, sprints, filtered pagination and persistent board ordering with optimistic rollback. My Work lists the current user's assignments across projects in the active workspace.
-- Authorized WebSockets, temporary presence/typing, persisted messages, notifications/preferences/read state and activity history.
+- Authorized WebSockets, persisted messages, presence, unread state and notifications. Explicit grants protect private channels. Existing grantees can transfer or recover channel management when eligible.
 - Durable streaming assistant requests with idempotent keys, cancellation/recovery, explicit request-data cleanup and source references.
 - Durable demo AI review with findings, cancellation/retry and bounded Celery reconciliation; knowledge CRUD/project links/revision history and private conversations with source citations.
-- Synthetic and bounded approved GitHub snapshots, keyword search, configurable pgvector retrieval and safe configured-token/webhook integration.
+- Synthetic and approved GitHub snapshots, project repository associations, issue references to commits and pull requests, keyword search, configurable pgvector retrieval, and configured-token/webhook integration.
 - Expiring private tool previews with explicit atomic issue confirmation; grouped command palette, theme and responsive navigation.
 
 FastAPI/Python 3.12, SQLAlchemy/Alembic, PostgreSQL/pgvector, Redis, RabbitMQ/Celery, React/TypeScript, TanStack Query, Vite, Nginx, pytest/Vitest/Playwright and Prometheus/Grafana form the stack. A modular monolith owns business transactions; API, worker and scheduler run as separate processes. See the [architecture diagram](docs/architecture/SYSTEM_ARCHITECTURE.md).
@@ -60,7 +60,7 @@ Captured from the running application with synthetic data:
 
 ![My Work with synthetic assignments, dark theme at 320 pixels](docs/assets/liquid/my-work/dark-320.png)
 
-[Project board](docs/assets/liquid/projects/kanban-dark-1440.png) · [AI review](docs/assets/liquid/reviews/review-workspace-light-1440.png) · [Mobile collaboration](docs/assets/liquid/collaboration/collaboration-dark-mobile-390.png) · [Engineering analytics](docs/assets/liquid/analytics/light-1440.png)
+[Project board](docs/assets/liquid/projects/kanban-dark-1440.png) · [Mobile project repository panel](docs/assets/liquid/projects/repository-association-light-390.png) · [AI review](docs/assets/liquid/reviews/review-workspace-light-1440.png) · [Mobile collaboration](docs/assets/liquid/collaboration/collaboration-dark-mobile-390.png) · [Engineering analytics](docs/assets/liquid/analytics/light-1440.png)
 
 ## Deployment, security and learning
 

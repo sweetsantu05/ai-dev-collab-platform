@@ -409,3 +409,9 @@ The 16 focused API and migration tests, Ruff, mypy, Vite build and 11 frontend t
 Migration 190 adds direct project associations with cascading foreign keys and uniqueness per project and repository. The project accepts existing workspace connections only, preserves read access on archived projects, and keeps issue references independent. The project overview distinguishes references inherited from issues and lets editors associate repositories from a paged workspace list. Project knowledge keeps its existing project filter. Assistant retrieval is still workspace-scoped and does not imply a project filter from the association.
 
 Six focused repository and migration tests, the Vite build and 11 frontend tests passed. The native Chromium workflow attached a repository before any issue reference existed, removed the project association while retaining the issue reference, reattached it, and verified disconnect cleanup. The 390 px project repository panel passed scoped axe and horizontal-width checks. The screenshot was reviewed with synthetic data.
+
+### Readiness and release rehearsal
+
+Readiness checks the Alembic revision and a core table. The API returns a sanitized 503 for timed-out pool checkout. The disposable PostgreSQL rehearsal passed for blank and stale schemas, a deliberately failed migration followed by restart readiness, single-connection pool saturation, and database connection refusal and recovery. Liveness stayed available. CI now runs this rehearsal alongside the existing service checks.
+
+Two demo seed runs preserved one workspace, two members, one project, four issues, two sprints, one repository, one document, one review and one message. The local 120-issue pagination and analytics timing samples are recorded in the release acceptance notes. The Windows guide describes native module commands, and the eight-minute demo guide and release engineering case studies use the current workflows.

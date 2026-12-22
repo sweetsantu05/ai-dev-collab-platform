@@ -23,3 +23,21 @@ Three fresh browser contexts per width visited the public landing page over loca
 | 1440 × 900 | 476, 512, 528 ms | 1092, 1040, 1016 ms | 0.0137 each |
 
 Production bundle size was 333.65 kB for the main JavaScript entry, or 104.68 kB gzip according to Vite. Route chunks and assets load separately. Production performance, representative backend throughput and real-user Core Web Vitals remain unmeasured in this session.
+
+## Release-candidate lab checks
+
+- The PostgreSQL rehearsal provisions a randomly named database. It checks blank and stale schemas, a failed migration followed by successful repair, pool checkout exhaustion and readmission, and connection refusal with independent liveness. It drops only the database it created. Run it with `docker compose exec -T backend python - < scripts/verify_release_database.py`.
+- Native Chromium verified transfer controls in both directions and repository association at 390 pixels. The repository panel passed scoped axe and the page-width assertion. The checked-in screenshot is a panel crop from the running application.
+- The Vite build for the project association checkpoint reported a 334.38 kB main JavaScript bundle, 104.87 kB gzip. Route chunks are separate.
+- After the readiness changes, the full backend suite passed 116 tests with 89% statement coverage. The native Chromium suite passed 14 workflows and skipped its PostgreSQL-only vector workflow. The CI integration suite runs that workflow against PostgreSQL with deterministic embeddings.
+
+### Local backend timing sample
+
+FastAPI and SQLite ran on loopback in the Cloud development environment. One synthetic project contained 120 issues, independently of the four-issue demo project. Pagination returned 50, 50 and 20 unique issues. After one warm-up request per endpoint, one HTTP client used four threads for 24 successful requests per workload. Other acceptance checks were running on the same host. These are end-to-end local wall-clock samples.
+
+| Workload | Median | p95 |
+|---|---:|---:|
+| Second issue page, 50 of 120 records | 52.96 ms | 70.93 ms |
+| Project analytics, 120 issues | 95.88 ms | 246.39 ms |
+
+These measurements cover those two routes and fixture sizes. Larger datasets, PostgreSQL query plans, WebSocket load and production performance remain open.

@@ -164,3 +164,7 @@ At `fc2fbc9`, both hosted checks passed (50257101169 and 50257109783). Migration
 ### Direct project repositories
 
 Private-channel recovery is pushed at `1c978d34e1e98e1fcdd9fdc3b1cabb52014eaba6`. Migration 190 adds direct associations to workspace repositories. Run `backend/tests/test_work_references.py` and the repository Chromium workflow for cross-workspace denial, viewer and archived-project permissions, independent issue links and disconnect cleanup. Project knowledge stays scoped by its existing project filter. Continue with migration-failure and resource-exhaustion acceptance, then review project-scoped assistant context.
+
+### Database readiness and release rehearsal
+
+Direct project repositories are pushed at `3082abc222aeb823a55c3f899cbf7c1da07852b5`. Readiness now validates the applied Alembic revision and a core table. PostgreSQL checkout exhaustion is a sanitized 503. The new CI fixture verifies failed migrations, pool saturation and temporary database refusal using a database it creates. The seed was run twice and the stable record counts and 120-issue timing sample are documented in [release acceptance](testing/RELEASE_ACCEPTANCE.md). The next open functional task is project-scoped assistant context. Preserve current authorization, request idempotency, consent and citations when adding a scope.

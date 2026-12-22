@@ -15,7 +15,7 @@ Evidence: backend pytest (91 after channel read-cursor acceptance), ten Vitest c
 |1 / 07–10|Modular monolith, readable modules, human-oriented comments and decisions|PARTIALLY_VERIFIED|App modules and architecture/learning docs; full maintainability review pending|
 |2 / 11,32|Migrations, FK/unique/check/nullability constraints, UTC, normalized records|PARTIALLY_VERIFIED|SQLite upgrade/downgrade, populated legacy upgrade and actual PostgreSQL migrations; complete data dictionary/index review pending|
 |2 / 11,32,39|Safe validation/errors, body limits, versioned API, request IDs, bounded lists|PARTIALLY_VERIFIED|http_security tests pass; channels and some lists still need a complete bound audit|
-|2 / 38|Liveness independent of DB; database readiness|VERIFIED|main.py and HTTP security unavailable-DB test|
+|2 / 38|Liveness independent of DB; database readiness|VERIFIED|Disposable PostgreSQL rehearsal covers blank/stale/failed migrations, connection refusal, saturated pool and recovery. Readiness requires the bundled Alembic revision and a usable core table.|
 |2 / 39,40|Pool exhaustion/capacity, all startup failures and migration failure rehearsal|IMPLEMENTED_UNVERIFIED|Pooling/health exist; representative exhaustion/load/failure rehearsal absent|
 |3 / 12|Registration/login/profile/logout, password change and current-session revocation|VERIFIED|Identity API and account browser scenarios|
 |3 / 12|Argon2, JWT issuer/audience/expiry/live sessions, rotation/replay, hashed challenges|PARTIALLY_VERIFIED|Identity tests; true PostgreSQL concurrent replay now passes and revokes the session|
@@ -112,7 +112,7 @@ Evidence: backend pytest (91 after channel read-cursor acceptance), ten Vitest c
 
 ## Next priority from this audit
 
-Priority P0 gaps include startup and migration failures, resource exhaustion and broader role-based browser acceptance. Priority P1 gaps include large repository indexing, project-scoped assistant context, non-channel push notices and external integration acceptance. See [RESUME_WORK.md](RESUME_WORK.md) for the latest exact-SHA evidence.
+Priority P0 gaps include broader role-based browser acceptance and representative production resource limits. Priority P1 gaps include large repository indexing, project-scoped assistant context, non-channel push notices and external integration acceptance. See [RESUME_WORK.md](RESUME_WORK.md) for the latest exact-SHA evidence.
 
 The dedicated My Work page required by section 29 is implemented. The tenant and assignment filters, archive handling, and pagination have backend regression coverage. Chromium verified desktop light and 320 px dark on a migrated SQLite test stack. See the latest resume checkpoint for PostgreSQL/CI status. The broader route and interaction acceptance remains partial.
 

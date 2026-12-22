@@ -7,7 +7,7 @@ import {
   useWrite,
   type Context,
   type Member,
-} from "./Workspace";
+} from "./workspaceData";
 import { Heading, Form, field, Loading, ErrorNotice } from "./ui";
 import { request, json } from "./api";
 import { useQueryClient } from "@tanstack/react-query";

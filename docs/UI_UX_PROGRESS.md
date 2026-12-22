@@ -163,3 +163,7 @@ Opening panels now keep their text opaque during the existing entrance movement.
 ### Engineering analytics
 
 Workspace and project analytics use the existing light and dark surfaces. The completion chart has equivalent daily totals, and managers can export the scoped report. The focused browser path checked project filtering, CSV download and axe at desktop light and 320 px dark, with no 320 px page overflow. See [desktop](assets/liquid/analytics/light-1440.png) and [mobile](assets/liquid/analytics/dark-320.png) synthetic fixture captures.
+
+### Premium frontend audit and shell loading
+
+The [premium frontend audit](PREMIUM_FRONTEND_AUDIT.md) records the release baseline, route sample, screenshots and measured entry sizes. The workspace shell now shows a static loading state and skip links focus the main landmark. Settings code loads on demand. At tablet widths, dashboard metrics use two columns and setup completion labels stay on one line. The production entry went from 334.38 to 322.52 kB JavaScript and from 53.65 to 36.38 kB CSS.

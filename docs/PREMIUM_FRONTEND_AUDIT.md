@@ -1,0 +1,43 @@
+# Premium frontend audit
+
+## Baseline and findings
+
+Baseline `8245b01fd8ab3dd65520b059331f145ac14a853c` ran on a migrated local SQLite database with a synthetic workspace, project, issue and channel. Chromium checked rendered content on six public routes and seventeen authenticated views, including the dashboard, project overview, board, sprints, issue drawer, My Work, AI Studio, knowledge, repositories, collaboration, analytics, audit, team, workspaces, account and the missing route. The existing browser suite exercises the underlying workflows.
+
+The shell’s glass navigation and solid reading surfaces already give the dashboard, board and document views a distinct hierarchy. Preserve those materials, the working command palette and the existing theme and motion preferences. Three concrete findings drove this checkpoint.
+
+- A delayed workspace request left the main region nearly empty with a generic spinner. Workspace and route loading now use a static placeholder with one announced status. Decorative shapes stay out of the accessibility tree and contain no controls.
+- At 768 px, four KPI cards narrowed the dashboard and the completion label broke across lines. The dashboard now uses two KPI and checklist columns at tablet widths and keeps the completion word whole.
+- Workspace administration, account settings and their stylesheet loaded through the main entry. Settings now load on demand. Shared [workspace data hooks](../frontend/src/workspaceData.ts) retain the existing query keys, request cancellation and cache invalidation. Skip links in the public and workspace shells target a focusable main landmark.
+
+## Screenshots and accessibility
+
+- Baseline dashboard: [desktop light](assets/liquid/premium-audit/overview-light-1440.png), [desktop dark](assets/liquid/premium-audit/overview-dark-1440.png), [tablet dark](assets/liquid/premium-audit/overview-dark-768.png), [mobile dark](assets/liquid/premium-audit/overview-dark-390.png).
+- Workspace refresh: [mobile before](assets/liquid/premium-audit/workspace-loading-before-390.png), [mobile after](assets/liquid/premium-audit/workspace-loading-after-390.png), [desktop after](assets/liquid/premium-audit/workspace-loading-after-1440.png).
+- [Tablet dashboard after](assets/liquid/premium-audit/overview-dark-768-after.png) shows the two KPI columns and intact completion labels.
+
+The delayed workspace state fit 320, 375, 390, 430, 768, 1024, 1280, 1440 and 1920 px. A dark, reduced-motion Chromium run reported zero scoped axe findings at 390 and 1440 px. The 768 px dashboard check also passed scoped axe. The workspace skip link focused the main region after keyboard activation.
+
+## Production build and landing sample
+
+| Entry asset | Baseline | Refined |
+|---|---:|---:|
+| JavaScript | 334.38 kB | 322.52 kB |
+| JavaScript, gzip | 104.87 kB | 102.13 kB |
+| Stylesheet | 53.65 kB | 36.38 kB |
+| Stylesheet, gzip | 11.24 kB | 8.22 kB |
+
+Both Vite builds used the same locked dependencies. The deferred settings bundle is 10.76 kB, or 3.13 kB gzip. The shared library chunk stayed about 164.35 kB.
+
+Chromium 156.0.8078.79 loaded both production builds over loopback in fresh browser contexts. Five trials per build and width alternated baseline and candidate with no CPU or network throttling. Other browser checks shared the host. This sample compared the entry-boundary change. The tablet CSS is delivered with the dashboard route.
+
+| Viewport | Median FCP before → after | Median LCP before → after | Median observed CLS |
+|---|---:|---:|---:|
+| 390 × 900 | 556 → 324 ms | 1028 → 928 ms | 0.0128 in both builds |
+| 1440 × 900 | 468 → 512 ms | 1184 → 720 ms | 0.0137 in both builds |
+
+The small local sample includes a slower desktop median FCP. Production INP, sustained route memory, physical touch, assistive technology and broader interaction screenshots remain open.
+
+## Continue the audit
+
+Review keyboard and touch handling in large issue and repository lists. Measure route loads, request duplication and rendering during workspace changes. Audit compact empty and error states in the knowledge, collaboration and repository workspaces. Keep the existing [release acceptance](testing/RELEASE_ACCEPTANCE.md) as a regression baseline.

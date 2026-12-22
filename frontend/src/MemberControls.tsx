@@ -1,5 +1,5 @@
 import { Form, field } from "./ui";
-import { base, useWrite, type Context, type Member } from "./Workspace";
+import { base, useWrite, type Context, type Member } from "./workspaceData";
 export function MemberControls({
   workspace,
   session,

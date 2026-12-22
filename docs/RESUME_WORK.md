@@ -168,3 +168,7 @@ Private-channel recovery is pushed at `1c978d34e1e98e1fcdd9fdc3b1cabb52014eaba6`
 ### Database readiness and release rehearsal
 
 Direct project repositories are pushed at `3082abc222aeb823a55c3f899cbf7c1da07852b5`. Readiness now validates the applied Alembic revision and a core table. PostgreSQL checkout exhaustion is a sanitized 503. The new CI fixture verifies failed migrations, pool saturation and temporary database refusal using a database it creates. The seed was run twice and the stable record counts and 120-issue timing sample are documented in [release acceptance](testing/RELEASE_ACCEPTANCE.md). The next open functional task is project-scoped assistant context. Preserve current authorization, request idempotency, consent and citations when adding a scope.
+
+### Premium frontend refinement
+
+Release checkpoint `8245b01fd8ab3dd65520b059331f145ac14a853c` passed hosted push 51119348380 and PR 51119365130, including Docker integration. The next frontend checkpoint improves workspace loading, landmark focus and tablet dashboard layout. Settings now load in a route bundle. Continue with keyboard and touch acceptance for large project and repository lists, then review compact empty and error states. Project-scoped assistant retrieval remains an independent functional gap. [Premium frontend audit](PREMIUM_FRONTEND_AUDIT.md)

@@ -19,3 +19,9 @@ An HTML image discovered after JavaScript and cookie recovery can become late LC
 Static source files with restrictive restored permissions can survive a successful Vite build but fail under unprivileged Nginx. Normalize only the generated public dist tree and verify HTTP success plus decoded image dimensions. Tiny Vite font inlining also conflicts with a self-only CSP; externalize assets instead of allowing arbitrary data fonts.
 
 Interview exercise: explain why a successful build is insufficient to prove asset delivery, why a401 from anonymous refresh is expected, and why public render independence must never grant protected data access.
+
+## Separating route code from shared data access
+
+Read [App.tsx](../../frontend/src/App.tsx) and [workspaceData.ts](../../frontend/src/workspaceData.ts). Importing a shared query hook from the settings screen brought the settings component tree and styles into the entry module. A data-only module lets the settings screen load when its route is opened while keeping cache keys and abort signals intact. The static pending layout communicates the route wait without adding focus stops. [Frontend audit and build measurements](../PREMIUM_FRONTEND_AUDIT.md)
+
+Exercise: inspect the build output, open profile settings from the public page and find the deferred request in Chromium Network. Explain how the workspace query can start independently, why CSS ownership matters, and why a lower entry size alone cannot prove a faster interaction.

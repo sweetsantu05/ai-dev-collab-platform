@@ -17,9 +17,26 @@ test("profile edit, password change, session revoke and recovery navigation", as
   await page.getByRole("button",{name:"Hide password",exact:true}).click();
   await expect(page.getByLabel("Password",{exact:true})).toHaveAttribute("type","password");
   await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
+  const workspaceList = "**/api/v1/workspaces";
+  let releaseWorkspaces!: () => void;
+  const pending = new Promise<void>(resolve => { releaseWorkspaces = resolve; });
+  await page.route(workspaceList, async route => {
+    await pending;
+    await route.continue();
+  }, {times: 1});
+  try {
+    await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page.getByRole("main").getByRole("status")).toHaveText("Loading workspaces…");
+    await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
+  } finally {
+    releaseWorkspaces();
+  }
   await page.getByRole("link", { name: "Profile", exact: true }).click();
   await expect(page.getByRole("heading", { name: "My profile", exact: true })).toBeVisible();
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  await skip.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
   expect((await new AxeBuilder({ page }).include(".account-settings").analyze()).violations).toEqual([]);
   await page.screenshot({ path: "/tmp/devcollab-account-settings-light-1440.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -35,7 +52,11 @@ test("profile edit, password change, session revoke and recovery navigation", as
   await page.getByLabel("Current password").fill(password);
   await page.getByLabel("New password", { exact: true }).fill(replacement);
   await page.getByLabel("Confirm new password").fill(replacement);
-  await page.getByRole("button", { name: "Change password" }).click();
+  const [passwordChange] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith("/api/v1/auth/password/change") && response.request().method() === "POST"),
+    page.getByRole("button", { name: "Change password" }).click(),
+  ]);
+  expect(passwordChange.status()).toBe(204);
   await expect(
     page.getByRole("button", { name: "Sign in", exact: true }),
   ).toBeVisible();

@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
-import { base, type Context, useRead } from "./Workspace";
+import { base, type Context, useRead } from "./workspaceData";
 import { ErrorNotice, Heading, Loading } from "./ui";
 import "./styles/my-work.css";
 

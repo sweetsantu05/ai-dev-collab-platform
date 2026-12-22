@@ -33,7 +33,10 @@ import {
   type Session,
   type Workspace,
 } from "./api";
-import { Account, Onboarding, Team, useRead } from "./Workspace";
+import { useRead } from "./workspaceData";
+const Account = lazy(() => import("./Workspace").then(m => ({ default: m.Account })));
+const Onboarding = lazy(() => import("./Workspace").then(m => ({ default: m.Onboarding })));
+const Team = lazy(() => import("./Workspace").then(m => ({ default: m.Team })));
 const Dashboard = lazy(() =>
   import("./Dashboard").then((m) => ({ default: m.Dashboard })),
 );
@@ -51,7 +54,7 @@ const AdminAudit = lazy(() => import("./AdminAudit"));
 const ProjectPage = lazy(() =>
   import("./Projects").then((m) => ({ default: m.ProjectPage })),
 );
-import { ErrorNotice, Loading } from "./ui";
+import { ErrorNotice, Loading, WorkspacePending } from "./ui";
 const IntelPanel = lazy(() =>
   import("./IntelPanel").then((m) => ({ default: m.IntelPanel })),
 );
@@ -225,14 +228,14 @@ function Shell({
       theme={theme}
       toggleTheme={toggleTheme}
     >
-      <main id="main" key={workspace?.id ?? "setup"}>
+      <main id="main" tabIndex={-1} key={workspace?.id ?? "setup"}>
         {error != null && <ErrorNotice error={error} />}
         {q.isPending ? (
-          <Loading />
+          <WorkspacePending message="Loading workspaces…" />
         ) : q.error ? (
           <ErrorNotice error={q.error} retry={q.refetch} />
         ) : (
-          <Suspense fallback={<Loading />}>
+          <Suspense fallback={<WorkspacePending message="Loading page…" />}>
             <Routes>
               <Route
                 path="/workspaces"

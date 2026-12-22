@@ -42,6 +42,9 @@ test("guided setup creates a real workspace and project work persists", async ({
   await expect(page.getByRole("link", { name: /Release engineering/ })).toBeVisible();
   await expect(page.getByText("Verify the first release")).toBeVisible();
   await expect(page.getByText("No active sprint")).toBeVisible();
+  await page.setViewportSize({ width: 768, height: 900 });
+  const metrics = page.getByRole("region", { name: "Workspace at a glance" });
+  expect(await metrics.evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length)).toBe(2);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),

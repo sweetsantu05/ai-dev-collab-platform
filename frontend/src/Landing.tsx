@@ -84,7 +84,7 @@ export default function Landing() {
         Skip to content
       </a>
       <PublicHeader marketing />
-      <main id="main">
+      <main id="main" tabIndex={-1}>
         <section className="marketing-hero" aria-labelledby="hero-title">
           <div className="hero-copy">
             <span className="edition-badge">

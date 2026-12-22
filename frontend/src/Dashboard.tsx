@@ -4,7 +4,7 @@ import { useQueries } from "@tanstack/react-query";
 import { Activity, AlarmClock, ArrowRight, ArrowUpRight, Bot, Boxes, Check, CheckCircle2, CircleDot, FolderGit2, GitPullRequest, ListTodo, Plus, Sparkles, Users } from "lucide-react";
 import { request } from "./api";
 import { ErrorNotice, Loading } from "./ui";
-import { base, type Context, useRead } from "./Workspace";
+import { base, type Context, useRead } from "./workspaceData";
 import { onboardingKey, readOnboardingState, writeOnboardingState, type OnboardingState } from "./onboardingState";
 import "./styles/dashboard.css";
 

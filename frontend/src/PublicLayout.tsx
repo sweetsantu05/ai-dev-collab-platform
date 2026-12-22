@@ -67,7 +67,7 @@ export function AuthLayout({
             : { to: "/register", label: "Create account" }
         }
       />
-      <main id="main" className="auth-layout">
+      <main id="main" tabIndex={-1} className="auth-layout">
         <section className="auth-card solid-content">{children}</section>
         <section className="auth-aside" aria-label="About DevCollab">
           <div className="auth-geometry" aria-hidden="true">

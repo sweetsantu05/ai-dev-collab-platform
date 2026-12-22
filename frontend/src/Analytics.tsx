@@ -1,7 +1,7 @@
 import { useSearchParams } from "react-router-dom";
 import { request } from "./api";
 import { ErrorNotice, field, Form, Heading, Loading } from "./ui";
-import { base, type Context, useRead } from "./Workspace";
+import { base, type Context, useRead } from "./workspaceData";
 import "./styles/analytics.css";
 
 type Counts = Record<string, number>;

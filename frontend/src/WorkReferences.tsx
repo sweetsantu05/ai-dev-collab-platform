@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { base, type Context, useRead, useWrite } from "./Workspace";
+import { base, type Context, useRead, useWrite } from "./workspaceData";
 import { ErrorNotice, field, Form, Loading } from "./ui";
 
 interface ConnectedRepo {

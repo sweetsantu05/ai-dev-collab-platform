@@ -39,6 +39,21 @@ export function Loading() {
     </div>
   );
 }
+export function WorkspacePending({ message }: { message: string }) {
+  return (
+    <div className="workspace-pending">
+      <p role="status">{message}</p>
+      <div className="workspace-pending-body" aria-hidden="true">
+        <span className="workspace-pending-title" />
+        <div className="workspace-pending-grid">
+          <span />
+          <span />
+        </div>
+        <span className="workspace-pending-panel" />
+      </div>
+    </div>
+  );
+}
 export function ErrorNotice({
   error,
   retry,

@@ -25,3 +25,5 @@ Buttons use140ms hover/press feedback. Native popovers support light-dismiss/Esc
 Existing Brand/Loading/ErrorNotice/Form primitives retain their behavioral contracts. Tabs/segmented controls expose current/pressed state; fields retain labels and busy/validation behavior. Board headings and channel navigation landmarks were corrected after the baseline audit. Further dedicated page layouts, motion transitions, code controls and reading ergonomics remain pending, tracked in UI_UX_PROGRESS.md.
 
 Native support and CSS fallbacks must be exercised in browser tests. The project does not claim WCAG conformance,60fps,95 Lighthouse scores or Core Web Vitals targets without measured evidence.
+
+Authenticated route and workspace loading use `WorkspacePending`. A single status announces the wait. Solid placeholder blocks use the existing surface, border, spacing and radius tokens and carry no animation. The lighter `Loading` status remains suitable for in-panel operations. Skip links target a focusable main landmark in the public and authenticated layouts.

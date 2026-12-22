@@ -1,15 +1,11 @@
-import {useQuery,useQueryClient} from '@tanstack/react-query';
+import {useQueryClient} from '@tanstack/react-query';
 import {ArrowRight,Plus} from 'lucide-react';
 import {request,json,type Session,type Workspace} from './api';
 import {Heading,Form,field,Loading,ErrorNotice} from './ui';
 import {MemberControls} from './MemberControls';
 import {AccountSecurity} from './AccountSecurity';
+import {base,useRead,useWrite,type Context,type Member} from './workspaceData';
 import './styles/dashboard.css';
-export type Context={workspace:Workspace;session:Session};
-export type Member={id:string;name:string;email:string;role:string};
-export function base(workspace:Workspace){return '/workspaces/'+workspace.id}
-export function useRead<T>(path:string,session:Session){return useQuery({queryKey:[session.user.id,path],queryFn:({signal})=>request<T>(path,{signal},session.access_token)})}
-export function useWrite(session:Session){const cache=useQueryClient();return async function(path:string,method:string,data?:unknown){await request(path,json(method,data),session.access_token);await cache.invalidateQueries({queryKey:[session.user.id]})}}
 export function Onboarding({session,workspaces,activeWorkspace,onSwitch}:{session:Session;workspaces:Workspace[];activeWorkspace:Workspace|null;onSwitch:(id:string)=>void}){const cache=useQueryClient();const write=useWrite(session);
 const create=async(data:FormData)=>{const created=await request<Workspace>('/workspaces',json('POST',{name:field(data,'name')}),session.access_token);await cache.invalidateQueries({queryKey:[session.user.id]});onSwitch(created.id)};
 return <section className={workspaces.length?'workspace-management':'first-workspace'}>

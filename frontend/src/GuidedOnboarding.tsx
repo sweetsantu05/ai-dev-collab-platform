@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Bot, Check, Circle, FolderGit2, Layers3, Users } from "lucide-react";
 import { json, request } from "./api";
-import { base, type Context, type Member, useRead, useWrite } from "./Workspace";
+import { base, type Context, type Member, useRead, useWrite } from "./workspaceData";
 import { ErrorNotice, Form, field, Heading, Loading } from "./ui";
 import { onboardingKey, readOnboardingState, writeOnboardingState, type OnboardingState } from "./onboardingState";
 import "./styles/dashboard.css";

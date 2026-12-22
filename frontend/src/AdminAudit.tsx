@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { base, type Context, useRead } from "./Workspace";
+import { base, type Context, useRead } from "./workspaceData";
 import { ErrorNotice, Heading, Loading } from "./ui";
 import "./styles/analytics.css";
 

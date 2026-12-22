@@ -415,3 +415,7 @@ Six focused repository and migration tests, the Vite build and 11 frontend tests
 Readiness checks the Alembic revision and a core table. The API returns a sanitized 503 for timed-out pool checkout. The disposable PostgreSQL rehearsal passed for blank and stale schemas, a deliberately failed migration followed by restart readiness, single-connection pool saturation, and database connection refusal and recovery. Liveness stayed available. CI now runs this rehearsal alongside the existing service checks.
 
 Two demo seed runs preserved one workspace, two members, one project, four issues, two sprints, one repository, one document, one review and one message. The local 120-issue pagination and analytics timing samples are recorded in the release acceptance notes. The Windows guide describes native module commands, and the eight-minute demo guide and release engineering case studies use the current workflows.
+
+### Premium frontend baseline, shell loading and tablet dashboard
+
+Audited six public routes and seventeen authenticated views with a synthetic backend. Added the static workspace loading state, focusable skip-link landmarks, and a tablet KPI layout that keeps setup status labels intact. Moved settings code behind a route boundary, retaining the existing request and cache rules. The [premium frontend audit](PREMIUM_FRONTEND_AUDIT.md) records the 390 to 1440 pixel screenshot comparisons, nine width checks, scoped axe scans, build sizes and alternating production-preview timings.

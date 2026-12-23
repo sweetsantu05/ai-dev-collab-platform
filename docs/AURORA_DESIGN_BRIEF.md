@@ -31,6 +31,8 @@ The next checkpoint opened the existing project form and My Work directly from t
 
 The following repository checkpoint added a return path and focus recovery for selected deep links, including removed connections. It retained the existing provider and workspace permissions.
 
+Emulated-touch board acceptance now covers the existing status-selector movement and card opening at 390px. A light warning-token contrast correction came from inspecting that state. Physical gesture behavior remains open.
+
 1. Audit large project and repository lists with keyboard and touch input, including filter changes, focus return, horizontal board scrolling, and errors.
 2. Refine compact empty and error states, then compare screenshots across public, work, AI, collaboration, and administration routes.
 3. Reassess JavaScript, CSS, rendering, accessibility, and motion on the exact release candidate. The prior local LCP sample is a historical baseline.

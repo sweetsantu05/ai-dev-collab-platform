@@ -1,5 +1,9 @@
 # Development progress
 
+### Aurora board touch and contrast (2026-12-23)
+
+Expanded the existing sprint Chromium case with an emulated touch context sharing the authenticated cookie. It persisted a status-selector move, reloaded, tapped the card to open its drawer, checked the backend status, and ran scoped axe on the board. The full sprint test passed in 41.5 seconds. Its case ceiling is 90 seconds for the added browser context; suite retries and assertions are unchanged. Manual touch-mode capture found light high-priority pill contrast of 4.44:1 (`#96611a` on `#f2ece4`). The light warning token is now `#895514`, calculated above 5:1 on the mixed pill background. The final 390px capture passed scoped axe and horizontal-width checks. The production frontend build passed. No backend change or rate-limit relaxation was needed. Physical devices remain untested.
+
 ### Aurora repository deep-link recovery (2026-12-23)
 
 The repository browser now provides a return path from selected deep links and a recoverable, generic error for stale or unavailable connections. Clearing the selection preserves other query parameters and restores focus to the directory label. The existing synthetic repository Chromium workflow passed with valid-link and post-disconnect assertions, retaining indexing, citations, project association, issue-reference, and cleanup checks. A real rendered 390px dark unavailable state passed scoped axe and horizontal-width checks. The frontend production build and all 11 unit tests passed. No backend routes or permissions changed. Hosted exact-SHA checks still need to run for this checkpoint.

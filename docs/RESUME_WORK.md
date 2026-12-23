@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Aurora emulated-touch board checkpoint (2026-12-23)
+
+The existing sprint browser workflow now opens the same authenticated project in a 390px emulated-touch Chromium context. It taps the board's status control, persists a backlog-to-todo move, reloads, taps the issue drawer, and checks the stored issue status and scoped board axe results. This adds no extra registration to the hosted suite. A separate rendered fixture found a 4.44:1 light-theme high-priority pill; the light warning token was darkened and the final [mobile board screenshot](assets/liquid/aurora-touch/board-after-touch-390.png) has no page overflow or scoped axe violation. This verifies emulated taps and the existing selector alternative; physical-device drag and assistive-technology testing remain open. The prior repository checkpoint `c0c4fe66b8b1ad2cb29b2303401c473a4e887a8f` passed both hosted push `51296628813` and PR `51296640102` runs.
+
 ## Aurora repository recovery checkpoint (2026-12-23)
 
 After dashboard checkpoint `8ef3e70fdc65e7918966108b0dcde08c26efc3b3`, direct repository links now provide Show all repositories. When a connection has been removed, access changed, or its service fails, the selected view shows a generic error with Retry. Returning to the connected list clears only the repository query and focuses its visible label. The existing repository browser workflow passed valid-link navigation, disconnect, stale-link recovery, indexing, citation search, project links, and cleanup. A rendered 390px dark error state had no overflow or scoped axe violations. See [Aurora repository screenshots](PREMIUM_FRONTEND_AUDIT.md). Continue large-list keyboard and touch checks, compact error states in knowledge and collaboration, and all-route visual acceptance. Keep the separate project-scoped assistant requirement open.

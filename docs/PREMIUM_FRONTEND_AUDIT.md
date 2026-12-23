@@ -1,5 +1,9 @@
 # Premium frontend audit
 
+## Aurora mobile board, 2026-12-23
+
+The [390px board after an emulated touch move](assets/liquid/aurora-touch/board-after-touch-390.png) shows a persisted high-priority issue in Todo. The existing sprint browser test also verifies that tapping its card opens the issue drawer. A separate mobile axe scan initially found the light high-priority pill at 4.44:1. The shared light warning token was darkened; the final captured board had no horizontal page overflow or scoped axe violations. This is a Chromium touch-emulation sample. It does not certify physical gestures or every board drag state.
+
 ## Aurora repository recovery, 2026-12-23
 
 The existing [repository workspace](assets/liquid/aurora-repositories/deep-link-light-1440.png) now has a visible return action when entered through a direct repository URL. After a synthetic disconnect, the [dark mobile error state](assets/liquid/aurora-repositories/unavailable-dark-390.png) presented a generic explanation, Retry, and Show all repositories. These screenshots were reviewed at 1440 and 390px. The dark 390px state had no horizontal page overflow or scoped axe violations. The existing repository browser test exercised both direct-link paths, focus return, indexing, source citations, and cleanup. Physical touch and large-list behavior remain separate acceptance work.

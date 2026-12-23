@@ -1,5 +1,9 @@
 # DevCollab Liquid progress
 
+### Aurora emulated-touch board acceptance (2026-12-23)
+
+An additional 390px Chromium context with `hasTouch` exercised the existing board status selector as the touch alternative to drag. The move persisted after reload, tapping the card opened the issue drawer, and the API still reported the moved status. A separate light-theme touch capture exposed high-priority pill contrast at 4.44:1; the light warning token now produces a calculated ratio above 5:1 on the mixed pill surface. The [final mobile board](assets/liquid/aurora-touch/board-after-touch-390.png) was reviewed and had no horizontal page overflow or scoped axe violations. Physical touch and gesture drag remain unverified.
+
 ### Aurora repository recovery (2026-12-23)
 
 A repository deep link can now return to the full connected list with keyboard focus restored to the visible directory label. A stale link presents a generic unavailable state with Retry and the same return path. The full synthetic repository browser journey passed after adding valid-link and post-disconnect checks. The [light desktop linked repository](assets/liquid/aurora-repositories/deep-link-light-1440.png) and [dark mobile unavailable state](assets/liquid/aurora-repositories/unavailable-dark-390.png) were reviewed. The 390px error state had no page overflow or scoped axe violations. This is browser pointer/keyboard testing; physical touch remains open.

@@ -1,5 +1,9 @@
 # Release acceptance evidence
 
+## Aurora emulated-touch board, 2026-12-23
+
+The existing sprint Chromium workflow passed with an additional authenticated 390px touch-emulation context: status-selector tap and persisted move, reload, issue drawer tap, backend status, board axe, and page width. A separate rendered capture found and corrected a 4.44:1 light high-priority pill contrast issue. The final mobile board had zero scoped axe violations and no horizontal overflow. Physical devices and gesture drag remain open. The prior repository commit `c0c4fe66b8b1ad2cb29b2303401c473a4e887a8f` passed hosted push `51296628813` and PR `51296640102`.
+
 ## Aurora repository recovery, 2026-12-23
 
 The native Chromium repository workflow passed valid deep-link selection, returning with keyboard focus, and a stale link after disconnect. Its existing indexing, citations, project association, issue reference, and disconnect cleanup assertions remained. The real 390px dark error state had zero scoped axe violations and no horizontal page overflow. The production frontend build and all 11 unit tests passed. Exact-SHA hosted integration and physical touch remain unverified for this checkpoint.

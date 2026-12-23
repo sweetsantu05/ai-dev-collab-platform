@@ -3,7 +3,10 @@ import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 test("sprint creation assignment progress and completion preserve unfinished work", async ({
   page,
+  browser,
 }) => {
+  // The same workflow now verifies a second authenticated touch context.
+  test.setTimeout(90_000);
   const response = await page.request.post("/api/v1/auth/register", {
     data: {
       name: "Sprint engineer",
@@ -132,4 +135,31 @@ test("sprint creation assignment progress and completion preserve unfinished wor
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
+  const touch = await browser.newContext({
+    baseURL: new URL(page.url()).origin,
+    storageState: await page.context().storageState(),
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  try {
+    const mobile = await touch.newPage();
+    await mobile.goto("/projects/" + project.id + "?tab=Board");
+    const board = mobile.getByRole("region", { name: "Kanban board" });
+    await expect(board).toBeVisible();
+    expect(await mobile.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    const statusControl = mobile.getByLabel("Move " + issues[1].identifier);
+    await statusControl.tap();
+    await statusControl.selectOption("todo");
+    await expect(statusControl).toHaveValue("todo");
+    await mobile.reload();
+    await expect(mobile.getByLabel("Move " + issues[1].identifier)).toHaveValue("todo");
+    expect((await new AxeBuilder({ page: mobile }).include(".board-premium").analyze()).violations).toEqual([]);
+    await mobile.getByRole("button", { name: "Unfinished scope", exact: true }).tap();
+    await expect(mobile.getByRole("dialog", { name: "Issue details" })).toBeVisible();
+    const moved = await (await mobile.request.get(root + "/issues/" + issues[1].id, { headers })).json();
+    expect(moved.status).toBe("todo");
+  } finally {
+    await touch.close();
+  }
 });

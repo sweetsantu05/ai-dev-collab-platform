@@ -29,6 +29,8 @@ Keep navigation and overlays translucent, with opaque fallbacks from the existin
 
 The next checkpoint opened the existing project form and My Work directly from the dashboard. It preserved the existing role gate and real counts.
 
+The following repository checkpoint added a return path and focus recovery for selected deep links, including removed connections. It retained the existing provider and workspace permissions.
+
 1. Audit large project and repository lists with keyboard and touch input, including filter changes, focus return, horizontal board scrolling, and errors.
 2. Refine compact empty and error states, then compare screenshots across public, work, AI, collaboration, and administration routes.
 3. Reassess JavaScript, CSS, rendering, accessibility, and motion on the exact release candidate. The prior local LCP sample is a historical baseline.

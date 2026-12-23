@@ -12,6 +12,15 @@ test('synthetic repository indexing produces cited sources and disconnect clears
  const workspace=await created.json();
  await page.goto('/repositories');
  await page.getByRole('button',{name:'Connect repository'}).click();
+ const connections=await page.request.get('/api/v1/workspaces/'+workspace.id+'/github',{headers});
+ expect(connections.status()).toBe(200);
+ const repositoryId=(await connections.json())[0].id;
+ await page.goto('/repositories?repository='+repositoryId);
+ await expect(page.getByRole('button',{name:'Show all repositories'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'example/compass'})).toBeVisible();
+ await page.getByRole('button',{name:'Show all repositories'}).click();
+ await expect(page).toHaveURL(/\/repositories$/);
+ await expect(page.locator('.repository-directory-heading')).toBeFocused();
  await page.getByRole('button',{name:'Index source snapshot'}).click();
  await expect(page.getByRole('status').filter({hasText:'Index published'})).toBeVisible();
  await expect(page.getByText(/Keyword index · 2 chunks/)).toBeVisible();
@@ -72,6 +81,11 @@ test('synthetic repository indexing produces cited sources and disconnect clears
  await page.getByRole('link',{name:'Repositories',exact:true}).click();
  page.once('dialog',dialog=>dialog.accept());
  await page.getByRole('button',{name:'Disconnect',exact:true}).click();
+ await expect(page.getByText('No repositories connected.')).toBeVisible();
+ await page.goto('/repositories?repository='+repositoryId);
+ await expect(page.getByRole('alert').filter({hasText:'Repository unavailable'})).toBeVisible();
+ await page.getByRole('button',{name:'Show all repositories'}).click();
+ await expect(page.locator('.repository-directory-heading')).toBeFocused();
  await expect(page.getByText('No repositories connected.')).toBeVisible();
  await page.getByLabel('Search indexed source').fill('normalization');
  await page.getByRole('button',{name:'Search sources'}).click();

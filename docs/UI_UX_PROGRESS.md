@@ -1,5 +1,9 @@
 # DevCollab Liquid progress
 
+### Aurora repository recovery (2026-12-23)
+
+A repository deep link can now return to the full connected list with keyboard focus restored to the visible directory label. A stale link presents a generic unavailable state with Retry and the same return path. The full synthetic repository browser journey passed after adding valid-link and post-disconnect checks. The [light desktop linked repository](assets/liquid/aurora-repositories/deep-link-light-1440.png) and [dark mobile unavailable state](assets/liquid/aurora-repositories/unavailable-dark-390.png) were reviewed. The 390px error state had no page overflow or scoped axe violations. This is browser pointer/keyboard testing; physical touch remains open.
+
 ### Aurora dashboard journeys (2026-12-23)
 
 The overview's primary action opens the real project creation form in one selection for roles allowed by the existing project UI. A viewer sees Open projects. The assigned metric now opens the current user's real My Work list in one selection. The project form is URL-driven and starts focus in Project name. Closing or saving clears the query. An actual synthetic owner, project and assigned issue were used for [desktop overview](assets/liquid/aurora-dashboard/overview-light-1440.png), [mobile overview](assets/liquid/aurora-dashboard/overview-dark-390.png), and [mobile form](assets/liquid/aurora-dashboard/create-project-dark-390.png) captures. The prior path from overview to project form required opening Projects, then selecting New project; the new path takes one selection. The prior path from the metric to My Work required a separate navigation link; the metric now opens it directly.

@@ -1,5 +1,9 @@
 # Development progress
 
+### Aurora repository deep-link recovery (2026-12-23)
+
+The repository browser now provides a return path from selected deep links and a recoverable, generic error for stale or unavailable connections. Clearing the selection preserves other query parameters and restores focus to the directory label. The existing synthetic repository Chromium workflow passed with valid-link and post-disconnect assertions, retaining indexing, citations, project association, issue-reference, and cleanup checks. A real rendered 390px dark unavailable state passed scoped axe and horizontal-width checks. The frontend production build and all 11 unit tests passed. No backend routes or permissions changed. Hosted exact-SHA checks still need to run for this checkpoint.
+
 ### Aurora dashboard direct actions (2026-12-23)
 
 The overview's New project action now deep-links into the existing role-gated project form. Viewers retain the project-list action. The form's URL state supports browser navigation and focuses the first field. The assigned metric links to the existing scoped My Work view. No backend or authentication rules changed. A native Chromium journey traversed both shortcuts, opened and closed the project form, checked 390px width and mobile form axe, and continued through the established command-palette and workspace-switching assertions. Desktop and mobile screenshots were reviewed. The frontend unit suite passed all 11 cases after the review-detail test waited for both asynchronous query renders within a five-second bound. The test's retry outcome and version/consent assertions are unchanged.

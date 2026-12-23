@@ -1,5 +1,9 @@
 # Premium frontend audit
 
+## Aurora repository recovery, 2026-12-23
+
+The existing [repository workspace](assets/liquid/aurora-repositories/deep-link-light-1440.png) now has a visible return action when entered through a direct repository URL. After a synthetic disconnect, the [dark mobile error state](assets/liquid/aurora-repositories/unavailable-dark-390.png) presented a generic explanation, Retry, and Show all repositories. These screenshots were reviewed at 1440 and 390px. The dark 390px state had no horizontal page overflow or scoped axe violations. The existing repository browser test exercised both direct-link paths, focus return, indexing, source citations, and cleanup. Physical touch and large-list behavior remain separate acceptance work.
+
 ## Aurora dashboard journeys, 2026-12-23
 
 The overview now gives allowed editors a direct New project action and gives everyone a direct assigned-work metric link. Viewers keep the project-list action. These destinations use existing pages, data and permissions. The query-driven form focuses Project name, and closing or saving removes `create=1`. A fresh synthetic owner, project and assigned issue were used in the [desktop overview](assets/liquid/aurora-dashboard/overview-light-1440.png), [dark mobile overview](assets/liquid/aurora-dashboard/overview-dark-390.png), and [dark mobile project form](assets/liquid/aurora-dashboard/create-project-dark-390.png). All three screenshots were manually reviewed. The metric showed one real assigned issue; it is not a hardcoded count. Full project-list and touch acceptance remain open.

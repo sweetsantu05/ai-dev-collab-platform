@@ -9,6 +9,13 @@
 .repository-connect-card > p { margin: 10px 0 0; font-size: 12px; }
 .repository-main-grid { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(300px,.85fr); align-items: start; gap: 18px; }
 .repository-directory { display: grid; gap: 12px; min-width: 0; }
+.repository-directory-heading { margin: 0; color: var(--ink); font-size: 16px; letter-spacing: -.02em; }
+.repository-directory-heading:focus { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.repository-back { justify-self: start; }
+.repository-empty,.repository-unavailable { margin: 0; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: var(--muted); box-shadow: var(--shadow-sm); }
+.repository-unavailable { display: grid; justify-items: start; gap: 8px; }
+.repository-unavailable b { color: var(--ink); }
+.repository-unavailable p { margin: 0; }
 .repository-card { display: grid; gap: 12px; min-width: 0; padding: 18px; margin: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
 .repository-card h2 { margin: 0; overflow-wrap: anywhere; font-size: 17px; letter-spacing: -.02em; }
 .repository-card h3 { margin: 8px 0 0; font-size: 13px; }

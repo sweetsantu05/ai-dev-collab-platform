@@ -1,5 +1,9 @@
 # Release acceptance evidence
 
+## Aurora repository recovery, 2026-12-23
+
+The native Chromium repository workflow passed valid deep-link selection, returning with keyboard focus, and a stale link after disconnect. Its existing indexing, citations, project association, issue reference, and disconnect cleanup assertions remained. The real 390px dark error state had zero scoped axe violations and no horizontal page overflow. The production frontend build and all 11 unit tests passed. Exact-SHA hosted integration and physical touch remain unverified for this checkpoint.
+
 ## Aurora dashboard and theme follow-up, 2026-12-23
 
 The existing Chromium navigation journey passed with direct project-form and My Work shortcuts, first-field focus, 390px project-form width, and scoped mobile axe. All 11 frontend unit tests and the production build passed. The review unit test's 5-second wait bounds its two asynchronous reads while preserving its retry, consent, and version assertions. The shell checkpoint push run `51293755159` passed. PR run `51293765448` failed a workspace axe check during dark-theme switching, reporting active-link contrast of 4.41:1. Navigation foreground and background now change together. The unchanged affected native workspace journey passed with its dark-theme axe assertion. Exact-SHA hosted checks are needed before release review.

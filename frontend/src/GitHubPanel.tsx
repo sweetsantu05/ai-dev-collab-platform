@@ -36,8 +36,24 @@ export function GitHubPanel({
   workspaceId: string;
   accessToken: string;
 }) {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const selectedRepo = params.get("repository");
+  const directoryRef = useRef<HTMLParagraphElement>(null);
+  const returningToDirectory = useRef(false);
+  const showAllRepositories = () => {
+    returningToDirectory.current = true;
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete("repository");
+      return next;
+    }, { replace: true });
+  };
+  useEffect(() => {
+    if (!selectedRepo && returningToDirectory.current) {
+      directoryRef.current?.focus();
+      returningToDirectory.current = false;
+    }
+  }, [selectedRepo]);
   const base = "/workspaces/" + workspaceId + "/github";
   const cache = useQueryClient();
   const key = ["github", workspaceId, accessToken];
@@ -205,6 +221,8 @@ export function GitHubPanel({
       </section>
       <div className="repository-main-grid">
       <section className="repository-directory" aria-label="Connected repositories">
+      <p ref={directoryRef} tabIndex={-1} className="repository-directory-heading">Connected repositories</p>
+      {selectedRepo && <button className="repository-back" onClick={showAllRepositories}>Show all repositories</button>}
       {repos.isLoading && <p role="status">Loading repositories…</p>}
       {repos.error && (
         <p role="alert">
@@ -212,11 +230,11 @@ export function GitHubPanel({
           <button onClick={() => repos.refetch()}>Retry</button>
         </p>
       )}
-      {repos.data?.length === 0 && <p>No repositories connected.</p>}
+      {!selectedRepo && repos.data?.length === 0 && <p className="repository-empty">No repositories connected. Connect a source above to browse its snapshots and index.</p>}
       {selectedRepo && repository.isPending && (
         <p role="status">Loading repository…</p>
       )}
-      {repository.error && <p role="alert">{repository.error.message}</p>}
+      {repository.error && <div className="repository-unavailable" role="alert"><b>Repository unavailable</b><p>The connection may have been removed, access may have changed, or the service may be unavailable.</p><button onClick={() => void repository.refetch()}>Retry repository</button></div>}
       {(selectedRepo
         ? repository.data
           ? [repository.data]

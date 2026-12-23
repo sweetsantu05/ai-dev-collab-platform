@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Aurora repository recovery checkpoint (2026-12-23)
+
+After dashboard checkpoint `8ef3e70fdc65e7918966108b0dcde08c26efc3b3`, direct repository links now provide Show all repositories. When a connection has been removed, access changed, or its service fails, the selected view shows a generic error with Retry. Returning to the connected list clears only the repository query and focuses its visible label. The existing repository browser workflow passed valid-link navigation, disconnect, stale-link recovery, indexing, citation search, project links, and cleanup. A rendered 390px dark error state had no overflow or scoped axe violations. See [Aurora repository screenshots](PREMIUM_FRONTEND_AUDIT.md). Continue large-list keyboard and touch checks, compact error states in knowledge and collaboration, and all-route visual acceptance. Keep the separate project-scoped assistant requirement open.
+
 ## Aurora dashboard journey checkpoint (2026-12-23)
 
 After the shell commit `238cf188d9227add43638ada4ffae2f415815741`, the overview now opens the existing project form through `/projects?create=1` for roles already permitted to create projects. Viewers still receive the project list action. The assigned-work metric links to the existing workspace-scoped My Work page. Project form state follows the URL; closing or saving clears the query and the name field receives focus. The existing onboarding and API rules remain unchanged. Desktop and mobile synthetic screenshots are in `docs/assets/liquid/aurora-dashboard/`. The command-palette browser journey covers both shortcuts and the create form, including mobile width and accessibility. Continue with large-list keyboard and touch acceptance and compact error states. Verify the pushed checkpoint in exact-SHA hosted CI.

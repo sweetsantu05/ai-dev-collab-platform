@@ -1,5 +1,13 @@
 # Premium frontend audit
 
+## Aurora shell follow-up, 2026-12-23
+
+The current feature branch began at `89d3e58`. The shared navigation now uses clearer group labels, larger rail text, named compact links, and a slim active rail. The completed onboarding and actual-data dashboard were retained. The overview's secondary action no longer animates its background separately from its text when changing themes.
+
+Rendered synthetic [light desktop](assets/liquid/aurora/overview-light-1440.png), [dark desktop](assets/liquid/aurora/overview-dark-1440.png), [light tablet](assets/liquid/aurora/overview-light-768.png), and [dark mobile](assets/liquid/aurora/overview-dark-390.png) captures were manually inspected. All six light/dark captures at 390, 768, and 1440px had no horizontal page overflow or scoped axe violations. The screenshots used a fresh synthetic workspace and project, so their content differs from the earlier baseline captures. The dark mobile screenshot was taken after the app's theme control settled, and its AI Studio secondary action retained readable foreground and background colors.
+
+The existing command-palette Chromium workflow passed with a new assertion that Analytics remains an accessible compact-rail link. This is a shell and overview sample, not full route or physical-device acceptance. [Aurora design direction](AURORA_DESIGN_BRIEF.md) lists the remaining visual work.
+
 ## Baseline and findings
 
 Baseline `8245b01fd8ab3dd65520b059331f145ac14a853c` ran on a migrated local SQLite database with a synthetic workspace, project, issue and channel. Chromium checked rendered content on six public routes and seventeen authenticated views, including the dashboard, project overview, board, sprints, issue drawer, My Work, AI Studio, knowledge, repositories, collaboration, analytics, audit, team, workspaces, account and the missing route. The existing browser suite exercises the underlying workflows.

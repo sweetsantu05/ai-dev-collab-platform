@@ -61,6 +61,7 @@ test('command palette supports keyboard navigation, deep links, theme and tenant
  await page.keyboard.press('Escape');
  await page.getByRole('button',{name:'Toggle sidebar',exact:true}).click();
  await expect(page.locator('.shell')).toHaveClass(/compact/);
+ await expect(page.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Analytics'})).toBeVisible();
  await page.reload();
  await expect(page.locator('.shell')).toHaveClass(/compact/);
  await expect(page.locator('html')).toHaveAttribute('data-transparency','reduced');

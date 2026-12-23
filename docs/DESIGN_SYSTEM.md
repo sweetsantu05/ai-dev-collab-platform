@@ -6,6 +6,8 @@ The visual brief is preserved in LIQUID_GLASS_BRIEF.md. This is an evolving impl
 
 `frontend/src/styles/tokens.css` owns semantic light/dark colors, spacing(4–48px), radii(8/14/20/26px), elevation, typography and140/220ms motion. Geist Variable and JetBrains Mono Variable are bundled via Fontsource; OFL licenses are retained under docs/licenses. The custom geometric mark and favicon share one shape language. No external font runtime requests are required.
 
+Aurora adds `--surface-raised` for selected navigation, `--radius-control`, `--duration-press`, `--focus-ring`, and shell layer tokens. The 232px rail groups the current routes into Workspace, Engineering, Collaboration, and Insights & team. Compact links carry explicit accessible names; the active rail supplements the existing text and `aria-current`. Dashboard secondary-link backgrounds change with the theme in the same frame as their foreground, avoiding a brief contrast mismatch. See [Aurora direction](AURORA_DESIGN_BRIEF.md).
+
 Color roles: porcelain/obsidian canvas; solid white/graphite content; violet actions and selection; glacier secondary accent; explicit readable success/warning/danger tokens. Primary buttons use a separate foreground token per theme. Body14px/1.55; labels13px; captions12px; eyebrow10px; page titles24–28px; section titles18px. Marketing display typography will be a separate scale.
 
 ## Material roles

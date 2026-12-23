@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Aurora shell checkpoint (2026-12-23)
+
+The feature branch began clean at `89d3e58d0d819ea10133f6cd9395eaea62721bfd`, matching the fetched remote. The new [Aurora brief](AURORA_DESIGN_BRIEF.md) records sampled visual priorities. This checkpoint refines navigation grouping, compact accessible names, readable navigation type, semantic shell tokens, and dashboard link theme transitions. The completed onboarding and actual-data dashboard remain intact. The production build, 11 frontend unit tests, and command-palette Chromium workflow passed. Six rendered overview states passed width and scoped axe checks, with screenshots reviewed. See the latest [frontend audit](PREMIUM_FRONTEND_AUDIT.md) and [performance note](FRONTEND_PERFORMANCE.md). Continue with dashboard journey shortcuts and large-list keyboard/touch acceptance. Preserve the backend scope and draft PR; main is untouched.
+
 Use `/workspace/ai-dev-collab-platform`, branch `feature/devcollab-initial-platform`. Preserve commits and uncommitted edits. Read AGENTS.md, this file, FEATURE_MATRIX.md, SPEC_AUDIT.md and the latest DEVELOPMENT_PROGRESS.md entry. Read only relevant SPEC sections; section55 defines priority. Do not restart working features.
 
 ## Immediate priority: DevCollab Liquid frontend

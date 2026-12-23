@@ -6,6 +6,7 @@
   --canvas: #f4f6fc;
   --surface: #fff;
   --surface-alt: #eef1f8;
+  --surface-raised: #fff;
   --surface-hover: #e9edf7;
   --ink: #20263a;
   --muted: #5d687f;
@@ -33,6 +34,7 @@
   --shadow-overlay:
     inset 0 1px 0 var(--glass-edge), 0 24px 70px -18px rgb(24 30 58 / 0.32);
   --radius-sm: 8px;
+  --radius-control: 10px;
   --radius: 14px;
   --radius-lg: 20px;
   --radius-xl: 26px;
@@ -45,8 +47,12 @@
   --space-8: 32px;
   --space-12: 48px;
   --duration-fast: 140ms;
+  --duration-press: 100ms;
   --duration: 220ms;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  --layer-navigation: 20;
+  --layer-dock: 25;
   --mono: "JetBrains Mono Variable", ui-monospace, monospace;
   color: var(--ink);
   background: var(--canvas);
@@ -56,6 +62,7 @@
   --canvas: #0c0e17;
   --surface: #171b27;
   --surface-alt: #1d2231;
+  --surface-raised: #202536;
   --surface-hover: #262d40;
   --ink: #edf0fc;
   --muted: #a9b2c9;

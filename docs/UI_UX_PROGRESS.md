@@ -1,5 +1,9 @@
 # DevCollab Liquid progress
 
+### Aurora shell foundation (2026-12-23)
+
+Reviewed the existing baseline overview and the running synthetic overview. Reorganized only existing navigation destinations, increased rail type size, gave compact links explicit accessible names, and added a secondary active rail and focus token. The completed onboarding and dashboard data panels remain. The dashboard secondary-action surface no longer animates separately from its foreground during a theme switch. Six overview screenshots at 390, 768, and 1440px in light and dark themes are in `assets/liquid/aurora/`. The design direction and remaining priorities are in [AURORA_DESIGN_BRIEF.md](AURORA_DESIGN_BRIEF.md).
+
 Baseline: cbfd33d (implementation e73405d). Work branch feature/devcollab-initial-platform; draft PR#1. The prior backend/assistant/private-channel/read-state functionality must remain intact. Original product requirements remain in SPEC.md; the current visual brief is LIQUID_GLASS_BRIEF.md.
 
 ## Verified foundation milestone

@@ -35,11 +35,10 @@ const groups = [
       { path: "/overview", label: "Overview", Icon: LayoutDashboard },
       { path: "/my-work", label: "My work", Icon: ListTodo },
       { path: "/projects", label: "Projects", Icon: Boxes },
-      { path: "/analytics", label: "Analytics", Icon: ChartNoAxesColumnIncreasing },
     ],
   },
   {
-    label: "Intelligence",
+    label: "Engineering",
     items: [
       { path: "/intelligence", label: "AI studio", Icon: Code2 },
       { path: "/repositories", label: "Repositories", Icon: FolderGit2 },
@@ -57,8 +56,9 @@ const groups = [
     ],
   },
   {
-    label: "Administration",
+    label: "Insights & team",
     items: [
+      { path: "/analytics", label: "Analytics", Icon: ChartNoAxesColumnIncreasing },
       { path: "/team", label: "Team members", Icon: Users },
       { path: "/workspaces", label: "Workspaces", Icon: Settings },
       { path: "/audit", label: "Workspace audit", Icon: FileClock },
@@ -167,6 +167,7 @@ export function WorkspaceShell({
                   key={path}
                   to={path}
                   title={label}
+                  aria-label={label}
                   className={isActive(path) ? "active" : ""}
                   aria-current={isActive(path) ? "page" : undefined}
                 >

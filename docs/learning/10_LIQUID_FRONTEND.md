@@ -1,5 +1,11 @@
 # Visual systems without breaking product behavior
 
+## Aurora shell decision
+
+The [Aurora brief](../AURORA_DESIGN_BRIEF.md) treats the established shell as an interaction layer. We narrowed its desktop rail, grouped the same authorized routes by user intent, and enlarged its navigation type. Compact links have explicit accessible names because CSS can remove their visible text from the accessibility tree. An accent rail supplements the text, icon, and `aria-current`, so state is not conveyed by color alone.
+
+Theme switching exposed a timing problem: a dashboard link's background animated while its foreground changed immediately. The intermediate colors could be hard to read. The background now changes with the text in the same frame, while border and press feedback still animate. This is a useful interview example of testing a transition state rather than only the settled light and dark screenshots. The [performance note](../FRONTEND_PERFORMANCE.md) separates build-size evidence from route and field timing.
+
 A design token is a semantic contract: `surface` means opaque reading content, while `glass` belongs to navigation above it. Keeping these roles separate lets appearance change without turning source code or messages into translucent, low-contrast decoration. CSS feature enhancement starts from an opaque fallback; device/system preferences can explicitly restore it.
 
 AppearanceProvider owns three validated device preferences and never stores authentication tokens. The small external bootstrap applies preferences before paint without relaxing script-src self. Licensed variable fonts are bundled rather than fetched from an unrelated CDN. Native popovers/dialogs provide top-layer placement and browser focus behavior; real Chromium tests are necessary because jsdom does not implement the whole interaction model.

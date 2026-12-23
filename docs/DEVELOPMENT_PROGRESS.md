@@ -1,4 +1,8 @@
 # Development progress
+
+### Aurora navigation foundation (2026-12-23)
+
+Started from clean pushed `89d3e58`. Refined shared navigation grouping, type, compact accessible names, focus and active states, semantic tokens, and dashboard secondary-action theme contrast. No API or permission predicates changed. The frontend production build passed. Rendered Chromium overview checks covered both themes at 390, 768, and 1440px with no page overflow or scoped axe violations. One parallel unit run timed out while loading review details. An isolated rerun passed all 11 tests. The existing command-palette Chromium workflow passed with an added compact-link assertion. Final screenshots were inspected after using the actual theme control. Native SQLite and deterministic fixtures were used; hosted integration must verify the pushed SHA.
 Fetched the specification from main at 54523fe. Created feature/devcollab-initial-platform. No application existed at this commit. Backend, browser client and infrastructure acceptance gates are pending.
 
 ## Recovery checkpoint — 10 December 2026

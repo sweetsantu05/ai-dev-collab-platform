@@ -1,5 +1,9 @@
 # Release acceptance evidence
 
+## Aurora shell sample, 2026-12-23
+
+On the current development branch after `89d3e58`, the frontend build, all 11 unit tests, and the native Chromium command-palette/navigation workflow passed. A fresh synthetic overview had six rendered checks across 390, 768, and 1440px in both themes. No horizontal page overflow or scoped axe violations were found, and the compact rail retained an accessible Analytics link. The light/dark screenshots and scope are documented in [premium frontend audit](../PREMIUM_FRONTEND_AUDIT.md). This does not replace the exact-SHA hosted release gates or the remaining route, touch, and assistive-technology acceptance.
+
 ## Browser and accessibility
 
 Source tested: `543254396fe96a49480f45e8f80ad2890bc7c1ca`. The sample used system Chromium, the Vite development server, FastAPI and a newly migrated SQLite database with one synthetic workspace, project and assigned issue. No external providers were used.

@@ -6,7 +6,7 @@ DevCollab is a developer collaboration application with project/issue/sprint pla
 
 ## DevCollab Liquid
 
-The interface uses floating navigation, solid reading surfaces, responsive controls, and reduced transparency and motion preferences. Guided onboarding leads into the workspace dashboard, with dedicated views for assigned work, project planning, AI review, repository intelligence, knowledge and collaboration. See [UI progress](docs/UI_UX_PROGRESS.md) and the [design system](docs/DESIGN_SYSTEM.md) for screenshots and the scope of accessibility checks.
+The interface uses floating navigation, solid reading surfaces, responsive controls, and reduced transparency and motion preferences. Guided onboarding leads into the workspace dashboard, with dedicated views for assigned work, project planning, AI review, repository intelligence, knowledge and collaboration. The current [Aurora design brief](docs/AURORA_DESIGN_BRIEF.md), [UI progress](docs/UI_UX_PROGRESS.md), [design system](docs/DESIGN_SYSTEM.md), and [frontend performance note](docs/FRONTEND_PERFORMANCE.md) document the latest shell refinement and its acceptance limits.
 
 ![Actual DevCollab Liquid workspace with synthetic audit data](docs/assets/liquid/after/overview-light-1440.jpg)
 

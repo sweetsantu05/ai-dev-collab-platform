@@ -1,5 +1,9 @@
 # Release acceptance evidence
 
+## Aurora compact issue filters, 2026-12-23
+
+The existing 54-issue Chromium pagination workflow passed after adding mobile checks for an active urgent-priority filter, collapse/expand persistence, 390px scoped axe, page width, and desktop restoration. Its original search, paging and boundary assertions remained. The frontend unit suite passed 11/11. A synthetic issue-list fixture produced reviewed 390px light collapsed, light expanded, and dark collapsed captures. The two light states had zero scoped axe violations and no horizontal overflow. Frontend production build passed. Full combinations, physical touch, and all-route accessibility remain outside this sample.
+
 ## Aurora emulated-touch board, 2026-12-23
 
 The existing sprint Chromium workflow passed with an additional authenticated 390px touch-emulation context: status-selector tap and persisted move, reload, issue drawer tap, backend status, board axe, and page width. A separate rendered capture found and corrected a 4.44:1 light high-priority pill contrast issue. The final mobile board had zero scoped axe violations and no horizontal overflow. Physical devices and gesture drag remain open. The prior repository commit `c0c4fe66b8b1ad2cb29b2303401c473a4e887a8f` passed hosted push `51296628813` and PR `51296640102`.

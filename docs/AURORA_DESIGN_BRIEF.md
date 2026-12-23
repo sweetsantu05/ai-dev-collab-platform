@@ -14,6 +14,8 @@ The [premium frontend audit](PREMIUM_FRONTEND_AUDIT.md) covers six public routes
 | AI and repositories | Long responses can compete with composer space; repository state and actions need stronger grouping; large result lists need keyboard and touch acceptance | Keep grounded citations and actual indexing states, then refine reading, navigation and bounded result controls |
 | Collaboration and analytics | Message controls crowd compact layouts; unread state needs clear non-color cues; chart and report controls can feel disconnected | Keep private-grant checks on the server and present action, status, and context together |
 
+The project issue toolbar now keeps search visible at compact widths and reveals the other server-backed filters on demand. A count on the toggle shows selected advanced filters while the controls are collapsed. Desktop retains the full toolbar.
+
 ## Foundation implemented in this checkpoint
 
 - A 232px desktop rail gives content more room. Workspace, Engineering, Collaboration, and Insights & team now match the existing destinations. Analytics remains available to its existing authorized users. Role checks for audit are unchanged.

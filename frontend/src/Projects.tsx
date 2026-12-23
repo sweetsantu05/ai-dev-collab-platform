@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowUpRight, ChevronDown, FolderGit2, Plus, Search } from "lucide-react";
 import {
@@ -202,6 +202,7 @@ function Board({
   path,
   archived,
 }: Context & { path: string; archived: boolean }) {
+  const filterId = useId();
   const sprints = useRead<Sprint[]>(path + "/sprints", session),
     members = useRead<Member[]>(base(workspace) + "/members", session),
     write = useWrite(session);
@@ -219,10 +220,12 @@ function Board({
     [kind, setKind] = useState(""),
     [label, setLabel] = useState(""),
     [assignee, setAssignee] = useState(""),
+    [filtersOpen, setFiltersOpen] = useState(false),
     [moving, setMoving] = useState(false),
     [moveError, setMoveError] = useState<unknown>(null),
     [dropTarget, setDropTarget] = useState<string | null>(null),
     [collapsed, setCollapsed] = useState<string[]>([]);
+  const activeFilterCount = [priority, statusFilter, sprintFilter, kind, label, mine || assignee, sort !== "position"].filter(Boolean).length;
   const [pageState, setPageState] = useState({ signature: "", offset: 0 });
   const filters = new URLSearchParams({ limit: "51", sort });
   if (search) filters.set("q", search);
@@ -387,7 +390,8 @@ function Board({
               </Form>
             </div>
           )}
-          <div className="toolbar issue-filter-toolbar">
+          <div className={"toolbar issue-filter-toolbar" + (filtersOpen ? " filters-open" : "")}>
+            <div className="issue-filter-top">
             <div className="filter">
               <Search size={16} />
               <input
@@ -397,6 +401,11 @@ function Board({
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
+            <button type="button" className="issue-filter-toggle" aria-expanded={filtersOpen} aria-controls={filterId} onClick={() => setFiltersOpen((open) => !open)}>
+              Filters{activeFilterCount > 0 && <span>{activeFilterCount} active</span>}<ChevronDown size={15} aria-hidden="true" />
+            </button>
+            </div>
+            <div id={filterId} className="issue-filter-options">
             <select
               aria-label="Filter priority"
               value={priority}
@@ -460,6 +469,7 @@ function Board({
               />{" "}
               Assigned to me
             </label>
+            </div>
           </div>
           <nav className="toolbar" aria-label="Issue pages">
             <button

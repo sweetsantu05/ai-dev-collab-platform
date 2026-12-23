@@ -149,16 +149,24 @@
  .board-premium .lane, .board-premium .lane-collapse svg, .board-premium .ticket { transition: none; }
 }
 .issue-filter-toolbar { display: grid; grid-template-columns: minmax(190px, 1.6fr) repeat(4, minmax(115px, 1fr)); align-items: center; gap: 9px; }
-.issue-filter-toolbar > .filter { min-width: 0; margin: 0; flex-wrap: nowrap; }
-.issue-filter-toolbar > .filter input { min-width: 0; width: 100%; }
-.issue-filter-toolbar > select, .issue-filter-toolbar > input { width: 100%; min-width: 0; }
-.issue-filter-toolbar > .check { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
+.issue-filter-top,.issue-filter-options { display: contents; }
+.issue-filter-top > .filter { min-width: 0; margin: 0; flex-wrap: nowrap; }
+.issue-filter-top > .filter input { min-width: 0; width: 100%; }
+.issue-filter-options > select,.issue-filter-options > input { width: 100%; min-width: 0; }
+.issue-filter-options > .check { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
+.issue-filter-toggle { display: none; }
 @media (max-width: 1150px) {
  .issue-filter-toolbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
- .issue-filter-toolbar > .filter { grid-column: span 2; }
+ .issue-filter-top > .filter { grid-column: span 2; }
 }
 @media (max-width: 760px) {
- .issue-filter-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
- .issue-filter-toolbar > .filter { grid-column: span 2; }
- .issue-filter-toolbar > .check { grid-column: span 2; }
+ .issue-filter-toolbar { grid-template-columns: minmax(0, 1fr); }
+ .issue-filter-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 9px; min-width: 0; }
+ .issue-filter-top > .filter { grid-column: auto; }
+ .issue-filter-toggle { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+ .issue-filter-toggle > span { padding: 2px 5px; border-radius: 6px; color: var(--accent); background: var(--accent-soft); font-size: 10px; }
+ .issue-filter-toggle[aria-expanded="true"] > svg { transform: rotate(180deg); }
+ .issue-filter-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; min-width: 0; }
+ .issue-filter-options > .check { grid-column: span 2; }
+ .issue-filter-toolbar:not(.filters-open) .issue-filter-options { display: none; }
 }

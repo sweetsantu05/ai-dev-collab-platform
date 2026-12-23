@@ -15,3 +15,5 @@ The following dashboard shortcut and theme-contrast checkpoint kept the main ent
 The repository recovery checkpoint kept the main entry at 322.52 kB (102.13 kB gzip). The deferred repository JavaScript measured 11.43 kB (3.63 kB gzip), versus 10.63 kB (3.37 kB gzip) at the earlier baseline. Its CSS measured 4.43 kB (1.07 kB gzip), versus 3.86 kB (0.97 kB gzip). These are transfer-size comparisons, not interaction timing claims.
 
 The board touch/contrast checkpoint kept the main CSS at 36.98 kB (8.35 kB gzip) and main JavaScript at 322.52 kB (102.14 kB gzip). The warning-token adjustment did not materially change bundle size. No new route latency or interaction timing sample was taken.
+
+The compact issue-filter checkpoint measured the deferred Projects CSS at 14.54 kB (3.21 kB gzip) and JavaScript at 42.55 kB (10.37 kB gzip). The main CSS was 36.98 kB (8.35 kB gzip) and JavaScript 322.52 kB (102.14 kB gzip). This build-size sample does not measure filter latency or interaction responsiveness.

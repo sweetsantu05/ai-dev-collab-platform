@@ -1,5 +1,9 @@
 # DevCollab Liquid progress
 
+### Aurora compact issue filters (2026-12-23)
+
+At 760px and below, issue search stays visible while the advanced filters can be expanded from a named button with `aria-expanded` and an active-filter count. Existing server queries and desktop controls remain in use. The 54-issue pagination journey confirmed an urgent priority selection persists through collapse, expansion and desktop resizing. [Light collapsed](assets/liquid/aurora-filters/collapsed-light-390.png), [light expanded](assets/liquid/aurora-filters/expanded-light-390.png), and [dark collapsed](assets/liquid/aurora-filters/collapsed-dark-390.png) 390px captures were reviewed; the two light states had zero scoped axe violations and no page overflow. Full filter-combination and physical-device acceptance remains open.
+
 ### Aurora emulated-touch board acceptance (2026-12-23)
 
 An additional 390px Chromium context with `hasTouch` exercised the existing board status selector as the touch alternative to drag. The move persisted after reload, tapping the card opened the issue drawer, and the API still reported the moved status. A separate light-theme touch capture exposed high-priority pill contrast at 4.44:1; the light warning token now produces a calculated ratio above 5:1 on the mixed pill surface. The [final mobile board](assets/liquid/aurora-touch/board-after-touch-390.png) was reviewed and had no horizontal page overflow or scoped axe violations. Physical touch and gesture drag remain unverified.

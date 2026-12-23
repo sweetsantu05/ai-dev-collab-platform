@@ -1,5 +1,9 @@
 # Development progress
 
+### Aurora compact issue filters (2026-12-23)
+
+Collapsed advanced issue controls at widths up to 760px while retaining visible search and an active-filter count. The toggle exposes its panel relationship and expanded state to assistive technology. Existing filters, pagination, query semantics and desktop controls are unchanged. The native Chromium 54-issue pagination test passed in 49.2 seconds after checking a selected urgent filter through mobile collapse/expand and desktop restoration; the test retained its original search and page-boundary assertions. A first attempt was interrupted by stopped local development listeners; restarting the existing services resolved it. The frontend unit suite passed 11/11. The 390px light collapsed and expanded captures had no horizontal page overflow or scoped axe violations. Light/dark screenshots were reviewed. The production build passed. No backend or authorization changes. Wider filter combinations and physical touch remain open.
+
 ### Aurora board touch and contrast (2026-12-23)
 
 Expanded the existing sprint Chromium case with an emulated touch context sharing the authenticated cookie. It persisted a status-selector move, reloaded, tapped the card to open its drawer, checked the backend status, and ran scoped axe on the board. The full sprint test passed in 41.5 seconds. Its case ceiling is 90 seconds for the added browser context; suite retries and assertions are unchanged. Manual touch-mode capture found light high-priority pill contrast of 4.44:1 (`#96611a` on `#f2ece4`). The light warning token is now `#895514`, calculated above 5:1 on the mixed pill background. The final 390px capture passed scoped axe and horizontal-width checks. The production frontend build passed. No backend change or rate-limit relaxation was needed. Physical devices remain untested.

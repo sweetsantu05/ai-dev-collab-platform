@@ -1,5 +1,9 @@
 # Premium frontend audit
 
+## Aurora compact issue filters, 2026-12-23
+
+The [collapsed light issue list](assets/liquid/aurora-filters/collapsed-light-390.png), [expanded light filters](assets/liquid/aurora-filters/expanded-light-390.png), and [collapsed dark issue list](assets/liquid/aurora-filters/collapsed-dark-390.png) were reviewed at 390px using a synthetic project and issue. Search remains available above results; the other filters open in two columns. The toggle reports one active priority filter even after collapse, and the 54-issue browser journey verified the filter selection survives collapse and desktop resizing. The light expanded and collapsed states had no horizontal page overflow or scoped axe violations. These samples do not cover every filter combination or physical touch.
+
 ## Aurora mobile board, 2026-12-23
 
 The [390px board after an emulated touch move](assets/liquid/aurora-touch/board-after-touch-390.png) shows a persisted high-priority issue in Todo. The existing sprint browser test also verifies that tapping its card opens the issue drawer. A separate mobile axe scan initially found the light high-priority pill at 4.44:1. The shared light warning token was darkened; the final captured board had no horizontal page overflow or scoped axe violations. This is a Chromium touch-emulation sample. It does not certify physical gestures or every board drag state.

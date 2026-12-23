@@ -30,6 +30,17 @@ test('issue filters search beyond the first page and navigation preserves page b
  await page.getByLabel('Filter priority').selectOption('urgent');
  await expect(page.getByRole('status').filter({hasText:'Page 1'})).toContainText('1 matching issues');
  await expect(page.getByText('Pagination task 53',{exact:true})).toBeVisible();
+ await page.setViewportSize({width:390,height:844});
+ const mobileFilters=page.getByRole('button',{name:/Filters/});
+ await expect(mobileFilters).toContainText('1 active');
+ await expect(page.getByLabel('Filter priority')).toBeHidden();
+ await mobileFilters.click();
+ await expect(page.getByLabel('Filter priority')).toHaveValue('urgent');
+ expect((await new AxeBuilder({page}).include('.issue-filter-toolbar').analyze()).violations).toEqual([]);
+ await mobileFilters.click();
+ await expect(page.getByLabel('Filter priority')).toBeHidden();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+ await page.setViewportSize({width:1440,height:900});
  await page.getByLabel('Filter priority').selectOption('');
  await page.getByLabel('Search issues').fill('Pagination task 53');
  await expect(page.locator('button.row.stretch')).toHaveCount(1);

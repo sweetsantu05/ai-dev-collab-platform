@@ -1,5 +1,11 @@
 # Continue DevCollab AI
 
+## Aurora dashboard journey checkpoint (2026-12-23)
+
+After the shell commit `238cf188d9227add43638ada4ffae2f415815741`, the overview now opens the existing project form through `/projects?create=1` for roles already permitted to create projects. Viewers still receive the project list action. The assigned-work metric links to the existing workspace-scoped My Work page. Project form state follows the URL; closing or saving clears the query and the name field receives focus. The existing onboarding and API rules remain unchanged. Desktop and mobile synthetic screenshots are in `docs/assets/liquid/aurora-dashboard/`. The command-palette browser journey covers both shortcuts and the create form, including mobile width and accessibility. Continue with large-list keyboard and touch acceptance and compact error states. Verify the pushed checkpoint in exact-SHA hosted CI.
+
+Shell push run `51293755159` passed, while PR run `51293765448` exposed an axe contrast failure in the active sidebar link during theme switching (4.41:1). The follow-up removes foreground/background interpolation from navigation links. It also bounds the existing asynchronous review-detail unit wait without relaxing the retry, version, or consent assertions. The full frontend unit suite passed 11/11. The affected native workspace browser regression passed, including its dark-theme axe check. Hosted checks remain the exact-SHA gate for this correction.
+
 ## Aurora shell checkpoint (2026-12-23)
 
 The feature branch began clean at `89d3e58d0d819ea10133f6cd9395eaea62721bfd`, matching the fetched remote. The new [Aurora brief](AURORA_DESIGN_BRIEF.md) records sampled visual priorities. This checkpoint refines navigation grouping, compact accessible names, readable navigation type, semantic shell tokens, and dashboard link theme transitions. The completed onboarding and actual-data dashboard remain intact. The production build, 11 frontend unit tests, and command-palette Chromium workflow passed. Six rendered overview states passed width and scoped axe checks, with screenshots reviewed. See the latest [frontend audit](PREMIUM_FRONTEND_AUDIT.md) and [performance note](FRONTEND_PERFORMANCE.md). Continue with dashboard journey shortcuts and large-list keyboard/touch acceptance. Preserve the backend scope and draft PR; main is untouched.

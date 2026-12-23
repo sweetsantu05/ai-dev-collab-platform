@@ -1,5 +1,11 @@
 # Premium frontend audit
 
+## Aurora dashboard journeys, 2026-12-23
+
+The overview now gives allowed editors a direct New project action and gives everyone a direct assigned-work metric link. Viewers keep the project-list action. These destinations use existing pages, data and permissions. The query-driven form focuses Project name, and closing or saving removes `create=1`. A fresh synthetic owner, project and assigned issue were used in the [desktop overview](assets/liquid/aurora-dashboard/overview-light-1440.png), [dark mobile overview](assets/liquid/aurora-dashboard/overview-dark-390.png), and [dark mobile project form](assets/liquid/aurora-dashboard/create-project-dark-390.png). All three screenshots were manually reviewed. The metric showed one real assigned issue; it is not a hardcoded count. Full project-list and touch acceptance remain open.
+
+The first shell PR run found an intermediate active-navigation contrast ratio of 4.41:1 during a dark-theme switch. The navigation's foreground and surface now change in the same frame. The existing workspace browser assertion at the switch remains unchanged and is the relevant regression gate.
+
 ## Aurora shell follow-up, 2026-12-23
 
 The current feature branch began at `89d3e58`. The shared navigation now uses clearer group labels, larger rail text, named compact links, and a slim active rail. The completed onboarding and actual-data dashboard were retained. The overview's secondary action no longer animates its background separately from its text when changing themes.

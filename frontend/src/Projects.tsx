@@ -66,8 +66,15 @@ export function Projects({ workspace, session }: Context) {
   const path = base(workspace) + "/projects",
     q = useRead<Project[]>(path, session),
     write = useWrite(session);
-  const [adding, setAdding] = useState(false),
-    [search, setSearch] = useState(""),
+  const [params, setParams] = useSearchParams();
+  const adding = params.get("create") === "1" && workspace.role !== "viewer";
+  const setAdding = (next: boolean) => setParams((current) => {
+    const updated = new URLSearchParams(current);
+    if (next) updated.set("create", "1");
+    else updated.delete("create");
+    return updated;
+  }, { replace: !next });
+  const [search, setSearch] = useState(""),
     [statusFilter, setStatusFilter] = useState("all"),
     [layout, setLayout] = useState<"grid" | "list">("grid");
   return (
@@ -97,7 +104,7 @@ export function Projects({ workspace, session }: Context) {
             <div className="columns">
               <label>
                 Project name
-                <input required name="name" maxLength={120} />
+                <input required name="name" maxLength={120} autoFocus />
               </label>
               <label>
                 Project key

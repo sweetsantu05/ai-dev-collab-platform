@@ -1,5 +1,11 @@
 # Development progress
 
+### Aurora dashboard direct actions (2026-12-23)
+
+The overview's New project action now deep-links into the existing role-gated project form. Viewers retain the project-list action. The form's URL state supports browser navigation and focuses the first field. The assigned metric links to the existing scoped My Work view. No backend or authentication rules changed. A native Chromium journey traversed both shortcuts, opened and closed the project form, checked 390px width and mobile form axe, and continued through the established command-palette and workspace-switching assertions. Desktop and mobile screenshots were reviewed. The frontend unit suite passed all 11 cases after the review-detail test waited for both asynchronous query renders within a five-second bound. The test's retry outcome and version/consent assertions are unchanged.
+
+The first shell checkpoint's push run `51293755159` passed. Its PR run `51293765448` failed one of 15 browser cases: axe caught a 4.41:1 intermediate active-link contrast ratio during dark-theme switching in the workspace journey. The shared navigation link now changes foreground and background together while retaining press motion. The unchanged affected native Chromium workspace journey passed in 1.4 minutes, including the dark-theme axe check. Exact-SHA hosted checks must verify the correction.
+
 ### Aurora navigation foundation (2026-12-23)
 
 Started from clean pushed `89d3e58`. Refined shared navigation grouping, type, compact accessible names, focus and active states, semantic tokens, and dashboard secondary-action theme contrast. No API or permission predicates changed. The frontend production build passed. Rendered Chromium overview checks covered both themes at 390, 768, and 1440px with no page overflow or scoped axe violations. One parallel unit run timed out while loading review details. An isolated rerun passed all 11 tests. The existing command-palette Chromium workflow passed with an added compact-link assertion. Final screenshots were inspected after using the actual theme control. Native SQLite and deterministic fixtures were used; hosted integration must verify the pushed SHA.

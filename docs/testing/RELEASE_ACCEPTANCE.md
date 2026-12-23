@@ -1,5 +1,9 @@
 # Release acceptance evidence
 
+## Aurora dashboard and theme follow-up, 2026-12-23
+
+The existing Chromium navigation journey passed with direct project-form and My Work shortcuts, first-field focus, 390px project-form width, and scoped mobile axe. All 11 frontend unit tests and the production build passed. The review unit test's 5-second wait bounds its two asynchronous reads while preserving its retry, consent, and version assertions. The shell checkpoint push run `51293755159` passed. PR run `51293765448` failed a workspace axe check during dark-theme switching, reporting active-link contrast of 4.41:1. Navigation foreground and background now change together. The unchanged affected native workspace journey passed with its dark-theme axe assertion. Exact-SHA hosted checks are needed before release review.
+
 ## Aurora shell sample, 2026-12-23
 
 On the current development branch after `89d3e58`, the frontend build, all 11 unit tests, and the native Chromium command-palette/navigation workflow passed. A fresh synthetic overview had six rendered checks across 390, 768, and 1440px in both themes. No horizontal page overflow or scoped axe violations were found, and the compact rail retained an accessible Analytics link. The light/dark screenshots and scope are documented in [premium frontend audit](../PREMIUM_FRONTEND_AUDIT.md). This does not replace the exact-SHA hosted release gates or the remaining route, touch, and assistive-technology acceptance.

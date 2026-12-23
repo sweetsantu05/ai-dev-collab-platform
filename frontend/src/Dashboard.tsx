@@ -65,7 +65,7 @@ export function Dashboard({ workspace, session }: Context) {
   return <section className="dashboard-page">
     <header className="dashboard-hero">
       <div><span className="eyebrow">{workspace.name} · workspace overview</span><h1>Good to see you, {firstName}</h1><p>Here’s what’s moving across your team, and what needs your attention.</p></div>
-      <div className="dashboard-actions"><Link className="dashboard-secondary-action" to="/intelligence"><Sparkles size={16}/>AI studio</Link><Link className="primary" to="/projects"><Plus size={16}/>Open projects</Link></div>
+      <div className="dashboard-actions"><Link className="dashboard-secondary-action" to="/intelligence"><Sparkles size={16}/>AI studio</Link>{workspace.role === "viewer" ? <Link className="primary" to="/projects"><Boxes size={16}/>Open projects</Link> : <Link className="primary" to="/projects?create=1"><Plus size={16}/>New project</Link>}</div>
     </header>
 
     {needsSetup && <section className={"setup-card panel " + (showSetup ? "" : "setup-card-compact")} aria-labelledby="setup-title">
@@ -79,7 +79,7 @@ export function Dashboard({ workspace, session }: Context) {
     <section className="dashboard-stats" aria-label="Workspace at a glance">
       <Metric label="Active projects" value={data.active_projects} icon={<Boxes size={18}/>} detail="In this workspace"/>
       <Metric label="Open issues" value={data.open_issues} icon={<CircleDot size={18}/>} detail="Across active projects"/>
-      <Metric label="Assigned to you" value={data.assigned_to_me} icon={<ListTodo size={18}/>} detail="Still in progress"/>
+      <Metric label="Assigned to you" value={data.assigned_to_me} icon={<ListTodo size={18}/>} detail="Still in progress" href="/my-work"/>
       <Metric label="Overdue" value={data.overdue_issues} icon={<AlarmClock size={18}/>} detail="Open past their due date" tone={data.overdue_issues ? "warning" : "quiet"}/>
     </section>
 
@@ -134,8 +134,9 @@ export function Dashboard({ workspace, session }: Context) {
 function PanelHeading({ eyebrow, title, id, link, linkText, icon }: { eyebrow: string; title: string; id: string; link?: string; linkText?: string; icon?: ReactNode }) {
   return <div className="dashboard-panel-heading"><div><span className="eyebrow">{eyebrow}</span><h2 id={id}>{title}</h2></div>{link ? <Link to={link} className="dashboard-inline-link">{linkText}<ArrowUpRight size={14}/></Link> : icon && <span className="dashboard-icon-muted">{icon}</span>}</div>;
 }
-function Metric({ label, value, icon, detail, tone = "quiet" }: { label: string; value: number; icon: ReactNode; detail: string; tone?: "quiet" | "warning" }) {
-  return <article className={"dashboard-metric metric-" + tone}><div className="metric-topline"><span className="metric-icon">{icon}</span>{tone === "warning" && value > 0 && <span className="metric-alert">Needs attention</span>}</div><span className="metric-label">{label}</span><strong>{value}</strong><small>{detail}</small></article>;
+function Metric({ label, value, icon, detail, tone = "quiet", href }: { label: string; value: number; icon: ReactNode; detail: string; tone?: "quiet" | "warning"; href?: string }) {
+  const contents = <><div className="metric-topline"><span className="metric-icon">{icon}</span>{tone === "warning" && value > 0 && <span className="metric-alert">Needs attention</span>}</div><span className="metric-label">{label}</span><strong>{value}</strong><small>{detail}</small>{href && <span className="metric-shortcut">Open my work <ArrowUpRight size={14}/></span>}</>;
+  return href ? <Link className={"dashboard-metric metric-link metric-" + tone} to={href} aria-label={`${label}: ${value}. Open my work`}>{contents}</Link> : <article className={"dashboard-metric metric-" + tone}>{contents}</article>;
 }
 function EmptyState({ icon, title, detail, link, action }: { icon: ReactNode; title: string; detail: string; link?: string; action?: string }) {
   return <div className="dashboard-empty"><span>{icon}</span><div><b>{title}</b><p>{detail}</p>{link && action && <Link to={link} className="dashboard-inline-link">{action}<ArrowRight size={14}/></Link>}</div></div>;

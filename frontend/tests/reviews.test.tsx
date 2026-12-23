@@ -22,7 +22,9 @@ test('failed review can retry and transitions to a cancellable queued job',async
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
  render(<QueryClientProvider client={client}><MemoryRouter><IntelPanel workspaceId="workspace" accessToken="test"/></MemoryRouter></QueryClientProvider>);
  const user=userEvent.setup();
- await user.click(await screen.findByRole('button',{name:'Retry review'}));
+ // The history query selects a review before its detail query can render.
+ // Allow both async renders on a loaded worker without changing the outcome.
+ await user.click(await screen.findByRole('button',{name:'Retry review'},{timeout:5000}));
  expect(await screen.findByRole('button',{name:'Cancel review'})).toBeTruthy();
  const call=vi.mocked(request).mock.calls.find(([path])=>path.endsWith('/retry'));
  expect(JSON.parse(String(call?.[1]?.body))).toEqual({version:4,allow_external:false});

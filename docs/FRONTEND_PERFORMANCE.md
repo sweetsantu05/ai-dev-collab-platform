@@ -9,3 +9,5 @@ The [premium frontend audit](PREMIUM_FRONTEND_AUDIT.md) records the earlier alte
 | Deferred shell JavaScript | Not recorded separately | 18.09 kB, 5.93 kB gzip |
 
 The 0.61 kB CSS increase covers the new shell states and tokens. This measurement comes from `npm run build` with the checked-in dependency lock. The browser used a local Vite development server for rendered screenshots, so those captures do not measure production transfer or field responsiveness. Recheck route timing, interaction responsiveness, and large-list behavior on an exact release build.
+
+The following dashboard shortcut and theme-contrast checkpoint kept the main entry at 322.52 kB (102.13 kB gzip) and the main CSS entry at 36.98 kB (8.35 kB gzip). The deferred Dashboard JavaScript changed from 18.62 kB (5.67 kB gzip) to 19.04 kB (5.78 kB gzip), and the deferred Projects JavaScript to 42.06 kB (10.24 kB gzip). The direct destinations reduce selection count, but no new route performance timing has been measured.

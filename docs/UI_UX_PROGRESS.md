@@ -1,5 +1,9 @@
 # DevCollab Liquid progress
 
+### Aurora dashboard journeys (2026-12-23)
+
+The overview's primary action opens the real project creation form in one selection for roles allowed by the existing project UI. A viewer sees Open projects. The assigned metric now opens the current user's real My Work list in one selection. The project form is URL-driven and starts focus in Project name. Closing or saving clears the query. An actual synthetic owner, project and assigned issue were used for [desktop overview](assets/liquid/aurora-dashboard/overview-light-1440.png), [mobile overview](assets/liquid/aurora-dashboard/overview-dark-390.png), and [mobile form](assets/liquid/aurora-dashboard/create-project-dark-390.png) captures. The prior path from overview to project form required opening Projects, then selecting New project; the new path takes one selection. The prior path from the metric to My Work required a separate navigation link; the metric now opens it directly.
+
 ### Aurora shell foundation (2026-12-23)
 
 Reviewed the existing baseline overview and the running synthetic overview. Reorganized only existing navigation destinations, increased rail type size, gave compact links explicit accessible names, and added a secondary active rail and focus token. The completed onboarding and dashboard data panels remain. The dashboard secondary-action surface no longer animates separately from its foreground during a theme switch. Six overview screenshots at 390, 768, and 1440px in light and dark themes are in `assets/liquid/aurora/`. The design direction and remaining priorities are in [AURORA_DESIGN_BRIEF.md](AURORA_DESIGN_BRIEF.md).

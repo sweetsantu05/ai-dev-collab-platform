@@ -27,9 +27,10 @@ Keep navigation and overlays translucent, with opaque fallbacks from the existin
 
 ## Next work
 
-1. Make assigned work and other high-value dashboard journeys direct while retaining the current real-data and setup behavior.
-2. Audit large project and repository lists with keyboard and touch input, including filter changes, focus return, horizontal board scrolling, and errors.
-3. Refine compact empty and error states, then compare screenshots across public, work, AI, collaboration, and administration routes.
-4. Reassess JavaScript, CSS, rendering, accessibility, and motion on the exact release candidate. The prior local LCP sample is a historical baseline.
+The next checkpoint opened the existing project form and My Work directly from the dashboard. It preserved the existing role gate and real counts.
+
+1. Audit large project and repository lists with keyboard and touch input, including filter changes, focus return, horizontal board scrolling, and errors.
+2. Refine compact empty and error states, then compare screenshots across public, work, AI, collaboration, and administration routes.
+3. Reassess JavaScript, CSS, rendering, accessibility, and motion on the exact release candidate. The prior local LCP sample is a historical baseline.
 
 The separate project-scoped assistant retrieval requirement remains a backend gap and is not implied by this design work.

@@ -1,0 +1,13 @@
+# Optional overlay for TLS-intercepting cloud build proxies.
+x-trust: &trust
+  args:
+    BUILD_CA: /run/secrets/build_ca
+  secrets: [build_ca]
+services:
+  migrate:
+    build: *trust
+  frontend:
+    build: *trust
+secrets:
+  build_ca:
+    file: ${SSL_CERT_FILE:?Set to the platform CA bundle}

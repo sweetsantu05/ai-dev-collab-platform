@@ -1,0 +1,31 @@
+{
+  "conditions": {
+    "browser": "156.0.8078.79",
+    "viewport": "1440x900",
+    "deviceScaleFactor": 1,
+    "network": "localhost Docker; no throttling; shared Cloud host",
+    "cache": "same context; sequential routes; no resets between samples",
+    "samplesPerRoute": 1,
+    "scope": "Initial-load diagnostics only; no INP, field CWV, Lighthouse, load/capacity or 60fps claim"
+  },
+  "samples": [
+    {
+      "route": "/overview",
+      "ttfb_ms": 4.8999999994412065,
+      "dom_content_loaded_ms": 121.69999999925494,
+      "load_ms": 121.8999999994412,
+      "fcp_ms": 200,
+      "lcp_ms": 444,
+      "cls": 0.023358118998628257
+    },
+    {
+      "route": "/projects",
+      "ttfb_ms": 1.800000000745058,
+      "dom_content_loaded_ms": 136.1000000005588,
+      "load_ms": 136.30000000074506,
+      "fcp_ms": 220,
+      "lcp_ms": 536,
+      "cls": 0.023340294924554184
+    }
+  ]
+}

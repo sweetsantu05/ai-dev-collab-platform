@@ -1,0 +1,22 @@
+# Backend, Python and data interview practice
+
+For each answer, first explain it in plain language, then point to the code and run the verification. These are concise model answers, not personal experience claims.
+
+| Question | Interview-ready answer and deeper detail | Code / follow-up / incorrect answer / exercise |
+|---|---|---|
+| Why FastAPI? | Typed request validation/dependencies fit this API-focused modular monolith. Framework choice does not supply business authorization or transactions. Django would provide more built-in admin/auth conventions. | `main.py`, `work_schemas.py`; follow-up: what must we still implement? Avoid “FastAPI automatically makes all code async.” Trace one sync endpoint. |
+| Why PostgreSQL? | It provides transactions, constraints, row locks and pgvector for durable shared state. SQLite is a useful isolated test dependency but cannot certify production concurrency. | `db.py`, `verify_transactions.py`; follow-up: which test needs real PG? Run same-version race. |
+| Why SQLAlchemy? | It maps domain rows and coordinates a unit of work while allowing explicit SQL predicates/locks. It does not eliminate SQL or N+1 queries. | `work_models.py`, `work.py`; follow-up: flush vs commit? Identify commit owner. |
+| What is a transaction? | Several writes either commit together or roll back together. Tool claim, issue and audit must be one atomic unit; an early helper commit breaks that guarantee. | `tools.confirm`, `work.persist_issue`; avoid “every request is automatically atomic.” Test an invalid assignee and unchanged audit. |
+| Two users edit one issue? | The submitted version must match the current version. One conditional update wins; the stale one returns 409 and must reload. Locks additionally serialize structural edits. | `work.edit_issue`, `move_issue`; follow-up: why keep versions under a lock? They capture client intent age. |
+| Are indexes always helpful? | They reduce suitable lookup/sort work but add write/storage costs. Selectivity and query shape matter; inspect EXPLAIN on representative data. | Model indexes; avoid indexing every field. Compare project+status query plans. |
+| What is N+1? | One query loads parents, then one child query per parent. Measure statement counts and choose joins/eager loading or aggregation deliberately. | `work.dashboard`; follow-up: when can a huge join also hurt? Explain duplicate rows/payload growth. |
+| What is async programming? | A coroutine can yield during I/O so the event loop runs other work. Blocking SQL/provider calls on that loop still block it. CPU work needs separate capacity. | `collab_socket.py`; follow-up: process vs thread? Show SQL thread offload. |
+| What do type hints guarantee? | They help readers/static checks; runtime JSON validation still belongs at the boundary. Cast does not convert a value. | `work_schemas.py`, CursorResult casts; avoid “mypy validates requests.” Submit invalid status. |
+| Why a generator dependency? | `yield` lends a session to the request, then resumes cleanup. A context manager closes resources even after exceptions. | `db.get_db`; follow-up: where does rollback occur? Trigger a failed transaction. |
+| How are issue identifiers unique under load? | The project sequence increments in a database transaction under the structural lock. Python incrementing a cached counter would race. | `persist_issue`, transaction smoke; dry-run 12 independent creates. |
+| How do you prevent cycles? | Build adjacency, traverse reachable nodes with a visited set, reject an edge that closes a cycle; serialize graph edits. Complexity is O(V+E) for traversal. | `work.add_dependency`; follow-up: concurrent opposing edges? Add a real PG race test. |
+| How does pagination affect filtering? | Apply tenant/filter predicates before ordered limit/offset. Filtering only one fetched page misses valid later records. | `list_issues`, pagination browser; explain offset shifts under concurrent insertion and keyset alternative. |
+| How are migrations deployed safely? | Rehearse upgrade on a copy, back up, deploy compatible schema before code and treat destructive rollback as a data recovery decision. | `migrations`, BACKUP_AND_RECOVERY.md; avoid “downgrade always restores data.” Run disposable restore rehearsal. |
+
+Explain the actual constraint/SQL predicate before naming an isolation level. Do not claim PostgreSQL serializable transactions or RLS: those are not the current application design.

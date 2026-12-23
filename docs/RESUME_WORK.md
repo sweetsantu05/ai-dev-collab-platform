@@ -1,0 +1,198 @@
+# Continue DevCollab AI
+
+## Aurora compact issue-filter checkpoint (2026-12-23)
+
+The issue list and board keep search visible on compact screens and put priority, status, sprint, sort, type, assignee, label and assigned-to-me controls behind a Filters button. Its count exposes active selections when collapsed; `aria-expanded` and `aria-controls` identify the panel. The existing 54-issue pagination browser journey passed after checking selected-priority persistence through mobile collapse/expand and return to desktop, plus mobile scoped axe and width. Three 390px screenshots are reviewed in [the audit](PREMIUM_FRONTEND_AUDIT.md). All 11 frontend unit tests and the production build passed. This is a narrow visual milestone; preserve all existing server filters, issue counts, and permissions. Continue larger-list keyboard/touch acceptance and remaining route/theme review. The preceding touch-board SHA `140a4d26e1546f1969bdb6caf2c269d5202fa09d` passed hosted push `51334372064` and PR `51334386184` runs. Check this new checkpoint's exact-SHA CI after push.
+
+## Aurora emulated-touch board checkpoint (2026-12-23)
+
+The existing sprint browser workflow now opens the same authenticated project in a 390px emulated-touch Chromium context. It taps the board's status control, persists a backlog-to-todo move, reloads, taps the issue drawer, and checks the stored issue status and scoped board axe results. This adds no extra registration to the hosted suite. A separate rendered fixture found a 4.44:1 light-theme high-priority pill; the light warning token was darkened and the final [mobile board screenshot](assets/liquid/aurora-touch/board-after-touch-390.png) has no page overflow or scoped axe violation. This verifies emulated taps and the existing selector alternative; physical-device drag and assistive-technology testing remain open. The prior repository checkpoint `c0c4fe66b8b1ad2cb29b2303401c473a4e887a8f` passed both hosted push `51296628813` and PR `51296640102` runs.
+
+## Aurora repository recovery checkpoint (2026-12-23)
+
+After dashboard checkpoint `8ef3e70fdc65e7918966108b0dcde08c26efc3b3`, direct repository links now provide Show all repositories. When a connection has been removed, access changed, or its service fails, the selected view shows a generic error with Retry. Returning to the connected list clears only the repository query and focuses its visible label. The existing repository browser workflow passed valid-link navigation, disconnect, stale-link recovery, indexing, citation search, project links, and cleanup. A rendered 390px dark error state had no overflow or scoped axe violations. See [Aurora repository screenshots](PREMIUM_FRONTEND_AUDIT.md). Continue large-list keyboard and touch checks, compact error states in knowledge and collaboration, and all-route visual acceptance. Keep the separate project-scoped assistant requirement open.
+
+## Aurora dashboard journey checkpoint (2026-12-23)
+
+After the shell commit `238cf188d9227add43638ada4ffae2f415815741`, the overview now opens the existing project form through `/projects?create=1` for roles already permitted to create projects. Viewers still receive the project list action. The assigned-work metric links to the existing workspace-scoped My Work page. Project form state follows the URL; closing or saving clears the query and the name field receives focus. The existing onboarding and API rules remain unchanged. Desktop and mobile synthetic screenshots are in `docs/assets/liquid/aurora-dashboard/`. The command-palette browser journey covers both shortcuts and the create form, including mobile width and accessibility. Continue with large-list keyboard and touch acceptance and compact error states. Verify the pushed checkpoint in exact-SHA hosted CI.
+
+Shell push run `51293755159` passed, while PR run `51293765448` exposed an axe contrast failure in the active sidebar link during theme switching (4.41:1). The follow-up removes foreground/background interpolation from navigation links. It also bounds the existing asynchronous review-detail unit wait without relaxing the retry, version, or consent assertions. The full frontend unit suite passed 11/11. The affected native workspace browser regression passed, including its dark-theme axe check. Hosted checks remain the exact-SHA gate for this correction.
+
+## Aurora shell checkpoint (2026-12-23)
+
+The feature branch began clean at `89d3e58d0d819ea10133f6cd9395eaea62721bfd`, matching the fetched remote. The new [Aurora brief](AURORA_DESIGN_BRIEF.md) records sampled visual priorities. This checkpoint refines navigation grouping, compact accessible names, readable navigation type, semantic shell tokens, and dashboard link theme transitions. The completed onboarding and actual-data dashboard remain intact. The production build, 11 frontend unit tests, and command-palette Chromium workflow passed. Six rendered overview states passed width and scoped axe checks, with screenshots reviewed. See the latest [frontend audit](PREMIUM_FRONTEND_AUDIT.md) and [performance note](FRONTEND_PERFORMANCE.md). Continue with dashboard journey shortcuts and large-list keyboard/touch acceptance. Preserve the backend scope and draft PR; main is untouched.
+
+Use `/workspace/ai-dev-collab-platform`, branch `feature/devcollab-initial-platform`. Preserve commits and uncommitted edits. Read AGENTS.md, this file, FEATURE_MATRIX.md, SPEC_AUDIT.md and the latest DEVELOPMENT_PROGRESS.md entry. Read only relevant SPEC sections; section55 defines priority. Do not restart working features.
+
+## Immediate priority: DevCollab Liquid frontend
+
+The uploaded LIQUID_GLASS_BRIEF.md supersedes prior visual instructions. Frontend transformation now takes priority over the backend notification/indexing backlog. Read UI_UX_AUDIT.md, DESIGN_SYSTEM.md and UI_UX_PROGRESS.md before continuing. Preserve all working APIs, permissions, assistant idempotency/streaming and data. Foundations/shell checkpoint4ba45de has green Actions48763560115. Public landing/authentication checkpoint has ten frontend tests/build, all15 Docker workflows and38 sampled public/theme/width captures without detected axe/overflow/broken-resource failures. Guided onboarding and actual-data dashboard are implemented on this feature branch; see the 2026-12-16 progress entries for evidence and test limits. Lighthouse mobile lab sample97/100/96 (performance/accessibility/best practices), not field data. Next implement dedicated task workspaces, then continue broader visual/accessibility acceptance. The full redesign is not complete.
+
+
+## Backend continuity baseline
+
+Latest pushed implementation: **e73405d** (migration130, monotonic channel read state and current-permission revalidation). Local verification: **91 backend tests**, Ruff/mypy22 modules, **ten frontend tests**, production build, **all14 rebuilt Docker Chromium workflows**, actual PostgreSQL grant/revoke/read-cursor/workspace-removal races. Remote run **48753220221** is fully green across backend/frontend/integration, including service races, isolated restore, the14-workflow browser step and monitoring. The following documentation-only commit records this result; e73405d is the verified implementation SHA.
+
+Preceding **38a5249** is fully green in Actions48752164118; **c0532b2** in48750541903; recovered assistant/privacy **1efb905** in48732800786. Earlier de3a3fb/31a364d/f9ce5b5/5f60166 history is preserved. Baseline83 tests were independently rerun after recovery before extending to91. No paid AI calls. Main is unchanged. Draft PR: https://github.com/sweetsantu05/ai-dev-collab-platform/pull/1 (never merge automatically).
+
+Already implemented: durable assistant idempotency and fenced progressive streaming; cancel/retry/interruption recovery; private saved requests; renewed external-processing consent; request erasure/tombstones; private channel grants across REST/socket/search/activity/inbox; permission-lock revalidation; persistent per-user read watermarks. Do not regenerate these features. Legacy `/intel/ask` retains its older non-keyed contract.
+
+## Runtime and checks
+
+This replacement machine initially contained only the initial checkout and no uncommitted edits. The development branch was recovered by fetch/switch, without resetting history. Old environment logs/volumes were not available. The **current fresh** `devcollab-acceptance` stack is healthy on localhost18080 through migration130, using synthetic mail and deterministic embeddings. Preserve its volumes. Native8010/5174 are not running. Cloud ports8000–8002/8080 are reserved.
+
+- Backend cwd `backend`: `.venv/bin/ruff check app tests migrations`; `.venv/bin/mypy app --ignore-missing-imports`; `.venv/bin/pytest -q`. Dependencies: `UV_CACHE_DIR=/tmp/devcollab-uv-cache UV_PYTHON_INSTALL_DIR=/tmp/devcollab-python uv sync --frozen`.
+- Frontend cwd `frontend`: `npm test`; `npm run build`. Install with `npm_config_cache=/tmp/devcollab-npm-cache npm ci` if needed.
+- Root build: `WEB_PORT=18080 docker compose -p devcollab-acceptance -f compose.yaml -f infrastructure/cloud-build.yaml -f infrastructure/embedding-test.yaml -f infrastructure/test-mail.yaml build migrate frontend`. Use `set -e` before dependent start/test commands. Keep proxy/TLS trust; BuildKit mounts the configured CA as a secret.
+- Root start: `WEB_PORT=18080 docker compose -p devcollab-acceptance -f compose.yaml -f infrastructure/embedding-test.yaml -f infrastructure/test-mail.yaml up -d --wait`.
+- Frontend browser: `TEST_MAIL_CAPTURE_DOCKER=1 TEST_COMPOSE_PROJECT=devcollab-acceptance TEST_VECTORS=1 E2E_BASE_URL=http://localhost:18080 CHROMIUM_PATH=/usr/bin/chromium npx --no-install playwright test --workers=2`.
+- Registration is intentionally15 per5min per peer; the full15-browser suite uses15 users (the public test registers none). Wait for a fresh bucket or use a fresh isolated stack before repeating; never weaken throttles. Backend service smoke registrations are a different peer.
+- Root PostgreSQL smoke: `WEB_PORT=18080 docker compose -p devcollab-acceptance exec -T backend python - < scripts/verify_private_channels.py`. It tests actual blocked writers via pg_blocking_pids, not timing guesses. Other service/restore checks are listed in `.github/workflows/checks.yml`.
+- Replacement checkout file modes required755 on infrastructure/postgres and644 on its nonsecret SQL/Nginx config for container readers. Secrets/.env remain private. No blanket permission change.
+- Latest logs: `/tmp/devcollab-cursors-backend.log` (91 passed,56.96s), `/tmp/devcollab-cursors-all-browser.log` (14 passed,45.8s). Historical85% coverage is not a current coverage measurement. Raw Actions log downloads get managed403; use job/step metadata without bypassing policy.
+
+## Backend backlog — resume after the visual transformation
+
+1. Implementation e73405d is fully verified in Actions48753220221. Check git status/recent history and preserve any newer edits. Commit/push continuation documentation if still uncommitted. Preserve draft PR and main, then continue the next functional milestone below.
+2. Audit remaining P0 permission/reconnect/failure acceptance without repeating proven cases. Pool exhaustion, broad role/browser edges, migration-failure and representative packet-loss/load acceptance remain partial. Controlled transport loss, lease expiry and actual review-worker SIGKILL recovery are already tested.
+3. Implement remaining notification events/navigation (SPEC18). `work.event` currently notifies an assignee; subscriptions/reporters, invitation delivery before workspace membership, repo/sprint events and complete destination links need explicit design/tests. Do not expose private-channel events through broader feeds.
+4. Implement durable asynchronous repository indexing (SPEC23/34); current bounded snapshot indexing is synchronous. Add job progress/cancel/retry/fencing with fixture-based tests and real UI before marking it verified.
+5. Continue retention/performance budgets, analytics/exports, assistant code highlighting/copy, accessibility/UI, production rehearsal and remaining learning/interview material in audit priority order. All25 milestone-group statuses are conservative; sentence-level reconciliation and release acceptance remain unfinished.
+
+## Security and operational caveats
+
+Never purchase services, make paid calls, expose credentials/mail content, execute submitted/retrieved code, delete original data/volumes or bypass managed networking. Real provider quality, external email/OAuth and live private GitHub acceptance are not proven. Local managed Grafana datasource previously got upstream403; fresh local monitoring has not been revalidated here, while prior remote integration monitoring is green. Production TLS/off-host/PITR/RPO/RTO and representative capacity remain unverified.
+
+Private channels require explicit grants even for administrators. Creator and already-granted owner/admin manage access; creator self-removal is refused, orphan-manager recovery/transfer is incomplete. Migration120 refuses privacy-destructive downgrade while private channels exist. Read cursors acknowledge only explicit displayed-message actions, exclude own/deleted messages and refresh across devices within30 seconds; no large-channel performance claim.
+
+## Latest visual work checkpoint (2026-12-16)
+
+The onboarding/dashboard milestone is complete. The first project workspace slice is now implemented and locally verified on the feature branch: actual-data project overview, project list status/search/layout controls, URL-backed project views and an accessible issue detail drawer with comments/activity. Browser checks include mobile 390px overflow and axe on the project overview/drawer. Screenshots are under `docs/assets/liquid/projects/`.
+
+Collaboration E2E timeout diagnosis: the failure was a cold WebSocket reconnect after reloading the recipient into the public `#engineering` channel following private access revocation. The test's 5-second status wait was too short on loaded workers; the final screenshot showed the public channel connected after it expired. That wait is now15 seconds; all security/access assertions and retries=0 are unchanged. The test passes locally in55.9s. The test-specific timeout ceiling is90 seconds; suite-wide default remains60 seconds.
+
+Verified locally after this slice: frontend unit suite (5 files/10 tests), production build, Docker Chromium workspace flow, sprint planning/completion flow and focused collaboration flow. Next: finish project issue filtering/edge cases, redesign the Kanban board, then improve sprint planning/management. Continue updating this file and `docs/UI_UX_PROGRESS.md` at each verified checkpoint. Main remains untouched.
+
+### Latest verified checkpoint (2026-12-16)
+
+The Kanban/sprint slice is implemented following pushed checkpoint `41eeb8ee7c8a40d0cc03040be36885fe3133cbea` and included in the latest feature branch checkpoint. Kanban counts now come from a tenant-authorized filter-aware backend endpoint; drag, keyboard status/reorder and persisted order are retained. Sprint planning shows real backlog/sprint issues and supports versioned assignment; invalid date ordering is blocked and completion behavior is explicit. Axe found/fixed a sticky breadcrumb contrast issue.
+
+Verification after the changes: backend92 passed, Ruff/mypy pass, frontend10 tests/build pass, Docker workspace and sprint E2E2 pass. Browser checks include matching lane counts under filters, drag/reload persistence, dark/light axe checks, 390px overflow, issue drawer focus return, date ordering, sprint assignment/progress/completion. Collaboration timing fix remains green from the preceding checkpoint. Screenshot evidence is in `docs/assets/liquid/projects/`. After committing/pushing this checkpoint, continue with remaining project issue management edge cases and all-theme/viewport acceptance; do not mark the full redesign complete. Main remains untouched.
+
+### Pushed issue-detail milestone
+
+Issue-detail authoring and dependency links were pushed as `8c907e2` to `feature/devcollab-initial-platform`. The drawer now has safe Markdown preview, project-scoped dependency navigation/add/remove, clearer stale error cleanup and resilient focus restoration. Existing backend permission, same-project, duplicate and cycle protections remain unchanged. Docker Chromium verifies preview sanitization, saves, dependency add/remove and cycle denial; axe/390px checks pass. Screenshots are under `docs/assets/liquid/projects/`.
+
+### Current visual workspace checkpoint
+
+The assistant/code-block workspace is pushed as `0c60dc5`, the AI code review workspace as `491e09e`, and repository intelligence as `6f5e085`. The current collaboration route polish separates channels, live thread, composer, inbox and activity while retaining existing API and private-channel behavior.
+
+Verified locally: frontend suite (5 files/11 tests), production build, and Docker Chromium two-browser workflow. The full workflow covers messages, notifications, offline catch-up, private access, read persistence and session revoke. Axe passes at desktop light and mobile dark; the 390px composer clears the mobile dock. Screenshots are under `docs/assets/liquid/collaboration/`. Remote Actions for `6f5e085` passed backend/frontend but failed the integration browser step. The metadata does not identify the test, and managed log access is blocked. Local focused collaboration passed in21.4s with all assertions/security and zero retries unchanged.
+
+The knowledge workspace was committed and pushed as `a875cc2`; its captures are under `docs/assets/liquid/knowledge/`. The onboarding repository pin was updated to that full pushed SHA and saved in the environment draft for review/publication. The notification center and preferences milestone is implemented and verified locally; its code/docs/screenshots are pending a commit/push.
+
+Remote Actions show two attempts for `97c5c5a`: the first failed backend pytest and skipped integration; the follow-up passed backend/frontend but failed the integration browser regression step. Job metadata does not expose the failing browser test, and managed logs are inaccessible. Do not loosen assertions, retries or security controls. Focused local collaboration and knowledge journeys pass.
+
+See the latest notification center entries in `docs/DEVELOPMENT_PROGRESS.md` and `docs/UI_UX_PROGRESS.md`. Contextual links are currently provided for existing message notification events only; keep the existing permission predicate authoritative. Next continue comprehensive route/theme/viewport/accessibility/performance acceptance and remaining feature backlog. Keep `main` untouched and preserve guided onboarding/dashboard. Full Liquid Glass redesign remains incomplete.
+
+### Settings milestone checkpoint (2026-12-16)
+
+Account/profile and workspace settings polish is implemented locally after pushed notification checkpoint `acadefcf`. The account browser workflow passes profile editing, password change, session revocation and recovery navigation. The workspace browser workflow passes existing onboarding/project/review paths, active workspace rename, axe at desktop-light/mobile-dark and 390px overflow. Frontend unit tests/build pass. Reviewed captures are in `docs/assets/liquid/settings/`. The workspace rename uses the existing backend endpoint with owner/admin role gating; existing workspace creation/invitation and account security behavior remain.
+
+A review status badge contrast issue was found during the broader journey and corrected without changing test assertions. Next: commit/push this milestone, update the environment draft pin, then continue full route/theme/viewport acceptance and the remaining feature backlog. The notification checkpoint Actions status should be checked; earlier browser integration failures are only reported at generic step level because managed test logs are unavailable. Local focused workflows pass; preserve assertions, retry count and security controls. Main remains untouched and the complete redesign is not finished.
+
+### Cross-route acceptance checkpoint (2026-12-16)
+
+After `1b020ef`, corrected the collaboration disabled read-action contrast and fixed the pagination E2E navigation/expectations: project pages open at Overview, counts report the total set, and the list renders 50 then 4 rows. Focused collaboration (23.3s) and pagination (2.8s) workflows pass. Frontend 5-file/11-test suite and production build pass. The full 15-test browser run passed 13 tests; repository test registration returned 429 after prior suite runs exhausted the existing 15/5-minute limit, and the following review route timed out because setup could not authenticate. A fresh isolated Compose stack was attempted but failed to create a backend container due no space left on device; only that new stack and its empty volumes were removed. No rate limits, retries, assertions or security controls were weakened. Continue browser acceptance when resources permit. Current feature branch includes these uncommitted acceptance fixes; main is untouched.
+
+### Latest pushed checkpoint (2026-12-16)
+
+Feature branch now includes account/workspace settings at `1b020ef` and cross-route acceptance fixes at `e6ab119f7519471be23c5478aaf9cb3bb0312fa5`. The latter fixes dark-theme contrast on disabled collaboration read actions and corrects pagination test navigation and dataset expectations while adding explicit 50/4 page-row assertions. Both commits are pushed; `main` is unchanged. The onboarding environment repository pin is saved to `e6ab119f7519471be23c5478aaf9cb3bb0312fa5` and awaits user review/publication.
+
+Frontend unit tests (5 files/11 tests), production build, focused collaboration E2E and pagination E2E pass. The broader 15-test run passed 13; later repository/review cases hit the existing registration cap following earlier local runs. A fresh isolated Compose run was blocked by the exhausted container filesystem; its newly created empty stack resources were removed. Hosted checks for the settings checkpoint show backend/frontend success and integration browser step failure, with no test-level identity exposed; managed log retrieval returned 403. Do not bypass log access, weaken assertions or relax registration limits. Continue with a full browser run when a clean registration bucket and sufficient disk space are available, then address any actionable failures and continue the remaining responsive/theme/accessibility acceptance. Full redesign remains incomplete.
+
+### Release integration diagnosis after 776d2af
+
+Actions run 49797717270 passed backend and frontend. Its integration check annotations identify a single landing-page axe failure during the theme change. Read the structured diagnosis with `gh api repos/sweetsantu05/ai-dev-collab-platform/check-runs/153422138923/annotations`. The shared button background transition was removed to apply foreground and background together. This hosted failure differs from local registration throttling.
+
+The healthy existing `devcollab-acceptance` stack at port 18080 passed all 15 Playwright tests at the baseline after the registration window cleared. The rebuilt landing case passed with both themes and ten widths. Backend 92 / frontend 11 tests, Ruff, mypy and production build passed. Current preflight showed 2.2 GB free and 51% inode usage before rebuilding. Reuse the existing stack and allow the five-minute registration bucket to clear before a full rerun. Confirm new Actions results for the pushed source, then continue route acceptance and My Work. Remaining release phases are open.
+
+### My Work after f3defe5
+
+The theme correction is pushed as `f3defe5db749c4632fa7036379f593546d2ba0a7` (Actions push run 49851701464). The next feature checkpoint implements the section 29 My Work page. Its API is scoped to the current workspace and assignee, with bounded due-date-ordered pagination and archived item exclusions. Verified the new API regression and the expanded pagination/My Work Chromium case against FastAPI, Vite and a fresh migrated SQLite database. Screenshots in `assets/liquid/my-work/` cover 1440 px light and 320 px dark. Hosted integration must verify this checkpoint against PostgreSQL. The existing synthetic Compose stack remains available for service/browser verification after the registration bucket clears. Continue route acceptance and the notification recipient/destination audit. The larger notification, indexing, analytics and production milestones remain incomplete.
+
+### Review notifications after My Work
+
+Theme checkpoint `f3defe5db749c4632fa7036379f593546d2ba0a7` passed all 15 Docker Chromium workflows locally and passed backend, frontend and integration in Actions run 49851701464. My Work and the refreshed Windows guide were pushed as `9cda68dc7d4e8bc35aafc1a0555ddab58b6a519f` (run 49852901363). The next checkpoint adds matched review links and broker/recovery failure notices, covered by 18 focused backend cases and a browser test that opens the completed review through the notification center. The private-channel boundary and registration cap remain unchanged. Next extend assignment, comment and status recipient rules with persistent subscription support and permission-checked issue destinations, then cover invitations, sprints and repositories. Continue cross-route acceptance and check the new commit's hosted integration status.
+
+The review notification source is pushed at `543254396fe96a49480f45e8f80ad2890bc7c1ca` (push run 49853685322, PR run 49853708500). The branch's browser and performance sample is recorded in [release acceptance evidence](testing/RELEASE_ACCEPTANCE.md). Local Playwright 15/15 full regression applies to `f3defe5` on Compose. The My Work and review-destination workflows were verified separately on the newest code with a migrated native SQLite database. Before merge, confirm the actual release commit's hosted PostgreSQL, worker, browser and monitoring integration results.
+
+The push run for `5432543` passed backend/frontend, service workflows and backup restore, then passed 14 of 15 browser cases. A GitHub check annotation identifies notification helper contrast at collaboration line 59 during popover entry. The PR run for that same source passed all jobs. The follow-up fixes the opening fade and adds an opacity assertion before the unchanged axe and reconnect/access assertions. Local Compose Chromium collaboration and landing passed 2/2 on the corrected production frontend. Verify the follow-up SHA in both hosted runs. The remaining issue notification slice should start with assignment recipient changes and authorized issue destinations.
+
+### Functional checkpoint after 2b192fb
+
+Baseline push 49855638305 and PR 49855658070 passed all jobs. Work notifications now cover assignments, comments, mentions and subscribed status changes. Sprint and repository synchronization notices and verified pending invitations are available in the notification center. Migration `140_issue_subscriptions` stores subscriptions and cascades them on membership deletion. Contextual links revalidate the target in the current workspace, while channel links still use the existing private-grant predicate. See DEVELOPMENT_PROGRESS.md for recipient rules and test evidence. Next extend repository snapshots with a durable queue, worker fencing and crash reconciliation while keeping the valid snapshot intact until publication.
+
+### Repository indexing after 4fabed0
+
+Work notification checkpoint is pushed at `4fabed02e2433f237c3e6818f248fa502e760ae3` (push 49860011709, PR 49860029120). Migration `150_repository_index_jobs` adds an idempotent durable queue. The repository UI uses it, while the bounded synchronous compatibility endpoint remains available when no queued job conflicts. Local tests and the real PostgreSQL/RabbitMQ/Celery crash recovery fixture passed. Run `scripts/verify_index_worker_recovery.py` from the backend directory with its virtualenv on PATH and explicitly isolated development/test service settings. It provisions a random disposable database and queue and terminates only its own worker. Browser tests use the synthetic repository. Live external repositories and large incremental indexing remain unverified. Next implement bounded date-filtered engineering analytics and authorization-checked reporting.
+
+### Analytics and exports after f21470f
+
+Repository queue source is pushed at `f21470f5c5b26e7150aaf373f1e1ae0a8abad27b`. Its push run 49861370768 was green including hosted Chromium, PostgreSQL and RabbitMQ/Celery. Its PR run 49861389454 exposed a sprint test race: the submit button name disappeared while the PATCH was still pending. The test now waits for the successful response before asserting committed fields. The notification checkpoint's knowledge revision race is also fixed, with a deterministic response gate in the browser regression.
+
+Engineering analytics and manager exports are available from **Analytics**. See [definitions and limits](ENGINEERING_ANALYTICS.md). Next add reliable historical issue-cycle and finding-resolution events, administrative audit/retention views, and the complete idempotent synthetic demo. Continue the specification audit and final acceptance with exact-SHA CI.
+
+### Administration after dde9190
+
+Analytics and report exports are pushed at `dde9190f656184840a3ae60575146a2469ab5bc5`. The workspace audit and job diagnostics use manager authorization and the existing private-channel visibility predicate. Membership and invitation audit entries are excluded from general activity. Local 104 backend tests, frontend tests/build and three focused Chromium workflows passed. Automated retention and broader administrative audit history remain open.
+
+### Synthetic demo after 61f0b41
+
+Audit checkpoint `61f0b41bfa96fd7639f16ca9f71ec64d67784f75` adds manager-only audit events and queue/review diagnostics. The next checkpoint adds [repeatable synthetic seeding](DEMO_WALKTHROUGH.md) and [release workflow learning diagrams](learning/RELEASE_WORKFLOWS.md). Repeated seeding passed against the real local app without duplicate fixture records. Continue historical metrics, retention, remaining links and integration boundaries before production acceptance. Check the exact final SHA in both hosted runs, and preserve the draft PR and main.
+
+### Interrupted-session recovery
+
+The demo seed and presentation changes survived in the workspace and are now included in the recovery checkpoint. The interrupted isolated PostgreSQL vector browser run completed successfully, as recorded by Playwright's persisted result and the API log for vector search and the assistant citation workflow. This was deterministic test retrieval. Audit source `61f0b41bfa96fd7639f16ca9f71ec64d67784f75` passed both hosted runs (49864044910 and 49864059037). The native run passed 14 workflows, with the vector case intentionally disabled there. Next implement bounded retention without removing replay or request identity records.
+
+### Retention and PostgreSQL follow-up after dfe112b
+
+Recovered demo checkpoint `dfe112bf27408f598ddf4c0132600e0ce734bf9a` is safely pushed. The additional [demo captures](DEMO_WALKTHROUGH.md) are synthetic. The real pgvector follow-up now covers replacement, stale vectors, branch citations and mismatched-connection rejection in the existing worker integration smoke. The new [retention policy](deployment/RETENTION.md) runs via beat and keeps active/revoked-session replay data until expiration plus grace. Assistant processing payload cleanup defaults off. Next implement historical issue cycles, finding transitions and sprint completion snapshots without deriving synthetic history from current status.
+
+### Recorded engineering history after cfb2854
+
+Retention/vector/demo evidence is pushed at `cfb285495938a68a37838ba0749b24c3c727a28c`. Migration `160_engineering_history` adds transactional lifecycle facts for issue states, finding changes and sprint closure. PostgreSQL verified the migration, reopening, UTC grouping and the sprint snapshot before backlog return. See [analytics definitions](ENGINEERING_ANALYTICS.md). Next add the issue parent/subtask workflow to the existing versioned issue editor and reconcile the remaining SPEC acceptance gaps.
+
+### Project work after 42a96bc
+
+Transactional history checkpoint `42a96bc1ccabdb9aee8e65781fbe077de74b31c2` passed both hosted runs (50246781212 and 50246787483). The following checkpoint adds the versioned hierarchy UI, scoped project knowledge, and a CI backend coverage report. Local Chromium workspace fixtures passed the hierarchy and project-library journeys. Next examine repository-to-project and issue-to-commit/PR associations, keeping fixture and real-provider acceptance distinct.
+
+### Issue repository references
+
+Hierarchy and project knowledge are pushed at `7ea18cfdd764c78097aad9068ef46da8c9c0fc21`. Migration `170_issue_repository_references` adds validated issue links to connected commits and pull requests. The project overview derives its repository list from active issues. Use the repository Chromium regression and `backend/tests/test_work_references.py` to check attachment, scope and disconnect cleanup. Continue with repository pagination and provider backoff, then private-channel manager recovery and remaining role-based acceptance. Record external-provider and deployment verification separately from synthetic runs.
+
+### Bounded GitHub reads
+
+Repository reference checkpoint `206ac9bf9435d1f65a2cf8c7f4aa9594b11e27c6` is pushed. GitHub snapshots now use capped pagination, retry one transient read, and return `Retry-After` on throttles. Failed synchronization preserves the previous snapshot. The repo card reports sync time and preview limits. Recheck with `backend/tests/test_github_integration.py` and the synthetic repository Chromium flow. Continue with private-channel manager recovery, direct project repository associations, and real-provider acceptance when authorized credentials are available.
+
+### Acceptance follow-up
+
+GitHub reliability checkpoint `ad3ed13facee4d1ae792f118ada90e716643d5d2` is pushed. The follow-up keeps the knowledge editor open after saving an existing document, gives the full workspace browser journey time for its existing checks, and tests both sides of the login rate-limit window with a controlled clock. Run the full frontend Chromium suite and backend coverage checks, then consult the exact head SHA in the draft PR before release. The native SQLite run excludes pgvector. The Docker integration workflow runs the separate pgvector browser case with deterministic embeddings.
+
+### Private-channel manager recovery
+
+At `fc2fbc9`, both hosted checks passed (50257101169 and 50257109783). Migration 180 records the designated channel manager on their explicit grant. Workspace removal deletes the grant and downgrading to viewer clears its management designation. A current write-capable grantee can recover an otherwise unmanaged channel without changing the set of readers. An authorized manager can transfer management to an existing write-capable grantee. A channel with no eligible granted member stays sealed. Channel audit events follow the existing current-grant filter. Next, implement direct project repository associations from SPEC §14.
+
+### Direct project repositories
+
+Private-channel recovery is pushed at `1c978d34e1e98e1fcdd9fdc3b1cabb52014eaba6`. Migration 190 adds direct associations to workspace repositories. Run `backend/tests/test_work_references.py` and the repository Chromium workflow for cross-workspace denial, viewer and archived-project permissions, independent issue links and disconnect cleanup. Project knowledge stays scoped by its existing project filter. Continue with migration-failure and resource-exhaustion acceptance, then review project-scoped assistant context.
+
+### Database readiness and release rehearsal
+
+Direct project repositories are pushed at `3082abc222aeb823a55c3f899cbf7c1da07852b5`. Readiness now validates the applied Alembic revision and a core table. PostgreSQL checkout exhaustion is a sanitized 503. The new CI fixture verifies failed migrations, pool saturation and temporary database refusal using a database it creates. The seed was run twice and the stable record counts and 120-issue timing sample are documented in [release acceptance](testing/RELEASE_ACCEPTANCE.md). The next open functional task is project-scoped assistant context. Preserve current authorization, request idempotency, consent and citations when adding a scope.
+
+### Premium frontend refinement
+
+Release checkpoint `8245b01fd8ab3dd65520b059331f145ac14a853c` passed hosted push 51119348380 and PR 51119365130, including Docker integration. The next frontend checkpoint improves workspace loading, landmark focus and tablet dashboard layout. Settings now load in a route bundle. Continue with keyboard and touch acceptance for large project and repository lists, then review compact empty and error states. Project-scoped assistant retrieval remains an independent functional gap. [Premium frontend audit](PREMIUM_FRONTEND_AUDIT.md)
+
+The shell and tablet checkpoint is pushed at `5f9401f53efbd31d828f0a1f08944f6baa84c99b`. The follow-up preserves the streaming regression's durable-request assertions while synchronizing on the rendered terminal conversation. The audit now includes 414 width checks. Verify the exact latest commit in the draft PR.

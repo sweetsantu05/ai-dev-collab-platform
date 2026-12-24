@@ -5,10 +5,11 @@ import re
 from collections import Counter
 from pathlib import PurePosixPath
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, false, func, or_, select
 from sqlalchemy.orm import Session
 
 from .intel_models import Knowledge, SourceChunk
+from .work_models import Issue, Sprint
 
 SECRET = re.compile(
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|sk-(?:proj-)?|AKIA)[A-Za-z0-9_-]{16,}|(?:password|api[_-]?key|token|secret)\s*[:=]\s*['\"][^'\"\s]{8,}",
@@ -170,6 +171,8 @@ def retrieve(
     k: int = 5,
     *,
     project_id: str | None = None,
+    repository_id: str | None = None,
+    document_ids: list[str] | None = None,
 ) -> list[dict]:
     terms = list(dict.fromkeys(w for w in tokens(query) if w not in STOP))[:12]
     if not terms:
@@ -190,6 +193,10 @@ def retrieve(
     )
     if project_id is not None:
         docs_query = docs_query.where(Knowledge.project_id == project_id)
+    if repository_id is not None:
+        docs_query = docs_query.where(false())
+    if document_ids:
+        docs_query = docs_query.where(Knowledge.id.in_(document_ids))
     chunks_query = (
         select(SourceChunk)
         .where(
@@ -205,9 +212,57 @@ def retrieve(
                 project_repository_ids(workspace_id, project_id)
             )
         )
+    if repository_id is not None:
+        chunks_query = chunks_query.where(SourceChunk.repository_id == repository_id)
+    if document_ids:
+        chunks_query = chunks_query.where(false())
     docs = db.scalars(docs_query)
     chunks = db.scalars(chunks_query)
     candidates: list[dict] = []
+    if project_id is not None and repository_id is None and not document_ids:
+        issues = db.scalars(
+            select(Issue)
+            .where(
+                Issue.project_id == project_id,
+                ~Issue.archived,
+                or_(
+                    matches(Issue.title),
+                    matches(Issue.description),
+                    matches(Issue.identifier),
+                ),
+            )
+            .order_by(Issue.updated_at.desc(), Issue.id)
+            .limit(60)
+        )
+        sprints = db.scalars(
+            select(Sprint)
+            .where(
+                Sprint.project_id == project_id,
+                or_(matches(Sprint.name), matches(Sprint.goal)),
+            )
+            .order_by(Sprint.start_date.desc(), Sprint.id)
+            .limit(60)
+        )
+        for issue in issues:
+            candidates.append(
+                {
+                    "kind": "issue",
+                    "id": issue.id,
+                    "title": issue.identifier + " · " + issue.title,
+                    "text": issue.description[:6000] or issue.title,
+                    "version": issue.version,
+                }
+            )
+        for sprint in sprints:
+            candidates.append(
+                {
+                    "kind": "sprint",
+                    "id": sprint.id,
+                    "title": sprint.name,
+                    "text": sprint.goal[:6000] or sprint.name,
+                    "status": sprint.status,
+                }
+            )
     for doc in docs:
         candidates.append(
             {

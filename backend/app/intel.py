@@ -8,7 +8,7 @@ from uuid import UUID
 from celery import Celery
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from kombu.exceptions import OperationalError
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from sqlalchemy import select, true, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.exc import IntegrityError
@@ -109,7 +109,20 @@ class Ask(Input):
     question: Question
     conversation_id: UUID | None = None
     project_id: UUID | None = None
+    repository_id: UUID | None = None
+    document_ids: list[UUID] = Field(default_factory=list, max_length=10)
     allow_external: bool = False
+
+    @model_validator(mode="after")
+    def valid_context(self):
+        if self.repository_id and self.document_ids:
+            raise ValueError("Choose a repository or selected documents")
+        if len(set(self.document_ids)) != len(self.document_ids):
+            raise ValueError("Select each document once")
+        if self.document_ids and self.retrieval_mode == "vector":
+            raise ValueError("Selected documents require keyword retrieval")
+        self.document_ids.sort()
+        return self
 
 
 def scoped(db: Session, model, workspace_id: str, identifier: str):
@@ -760,10 +773,16 @@ def delete_conversation(workspace_id: str, thread_id: str, db: DB, user: Actor):
 @router.post("/ask")
 def ask(workspace_id: str, body: Ask, db: DB, user: Actor):
     require_member(workspace_id, db, user, write=True)
-    if body.project_id:
-        from .work import project_access
+    from .assistant import context_scope
 
-        project_access(db, workspace_id, str(body.project_id), user)
+    context_scope(
+        db,
+        workspace_id,
+        user,
+        str(body.project_id) if body.project_id else None,
+        str(body.repository_id) if body.repository_id else None,
+        [str(identifier) for identifier in body.document_ids],
+    )
     thread = (
         thread_for(db, workspace_id, user, body.conversation_id)
         if body.conversation_id
@@ -781,6 +800,7 @@ def ask(workspace_id: str, body: Ask, db: DB, user: Actor):
             body.question,
             body.allow_external,
             project_id=str(body.project_id) if body.project_id else None,
+            repository_id=str(body.repository_id) if body.repository_id else None,
         )
         sources = retrieval["sources"]
         retrieval_mode = retrieval["mode"]
@@ -790,12 +810,18 @@ def ask(workspace_id: str, body: Ask, db: DB, user: Actor):
             workspace_id,
             body.question,
             project_id=str(body.project_id) if body.project_id else None,
+            repository_id=str(body.repository_id) if body.repository_id else None,
+            document_ids=[str(identifier) for identifier in body.document_ids],
         )
         retrieval_mode = "keyword"
     history = [
         {"question": m["question"][:500], "answer": m["answer"][:500]}
         for m in messages
         if m.get("project_id") == (str(body.project_id) if body.project_id else None)
+        and m.get("repository_id")
+        == (str(body.repository_id) if body.repository_id else None)
+        and m.get("document_ids", [])
+        == [str(identifier) for identifier in body.document_ids]
     ][-3:]
     service = checked_provider(
         body.allow_external, str(sources) + body.question + str(history)
@@ -807,6 +833,8 @@ def ask(workspace_id: str, body: Ask, db: DB, user: Actor):
     response = {
         "question": body.question,
         "project_id": str(body.project_id) if body.project_id else None,
+        "repository_id": str(body.repository_id) if body.repository_id else None,
+        "document_ids": [str(identifier) for identifier in body.document_ids],
         "retrieval_mode": retrieval_mode,
         "answer": answer,
         "sources": sources,

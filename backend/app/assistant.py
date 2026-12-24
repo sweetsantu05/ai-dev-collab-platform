@@ -99,33 +99,102 @@ def owned(db, workspace_id, user, request_id, write=False):
     return row
 
 
-def project_scope(db, workspace_id, user, project_id, sources=()):
-    if not project_id:
+def context_scope(
+    db,
+    workspace_id,
+    user,
+    project_id=None,
+    repository_id=None,
+    document_ids=(),
+    sources=(),
+):
+    if not project_id and not repository_id and not document_ids:
         return
+    from .github_routes import Connection
     from .intel_models import Knowledge, SourceChunk
     from .retrieval import project_repository_ids
     from .work import project_access
+    from .work_models import Issue, Sprint
 
-    project_access(db, workspace_id, project_id, user)
-    repositories = set(db.scalars(project_repository_ids(workspace_id, project_id)).all())
+    if project_id:
+        project_access(db, workspace_id, project_id, user)
+    repositories = (
+        set(db.scalars(project_repository_ids(workspace_id, project_id)).all())
+        if project_id
+        else set()
+    )
+    if repository_id:
+        repository = db.get(Connection, repository_id)
+        if (
+            repository is None
+            or repository.workspace_id != workspace_id
+            or (project_id and repository_id not in repositories)
+        ):
+            raise HTTPException(404, "Repository unavailable in selected context")
+    selected = set(document_ids)
+    if selected:
+        documents = db.scalars(
+            select(Knowledge).where(
+                Knowledge.id.in_(selected),
+                Knowledge.workspace_id == workspace_id,
+                Knowledge.archived.is_(False),
+            )
+        ).all()
+        if len(documents) != len(selected) or any(
+            project_id and doc.project_id != project_id for doc in documents
+        ):
+            raise HTTPException(404, "Document unavailable in selected context")
     for source in sources:
         if source.get("repository_id"):
             chunk = db.get(SourceChunk, source["id"])
             if (
                 chunk is None
                 or chunk.workspace_id != workspace_id
-                or chunk.repository_id not in repositories
+                or (project_id and chunk.repository_id not in repositories)
+                or (repository_id and chunk.repository_id != repository_id)
+                or selected
             ):
-                raise HTTPException(409, "Project sources changed; start a new request")
+                raise HTTPException(
+                    409, "Selected sources changed; start a new request"
+                )
         elif source.get("kind") == "knowledge":
             document = db.get(Knowledge, source["id"])
             if (
                 document is None
                 or document.workspace_id != workspace_id
-                or document.project_id != project_id
+                or (project_id and document.project_id != project_id)
                 or document.archived
+                or (selected and document.id not in selected)
+                or repository_id
             ):
-                raise HTTPException(409, "Project sources changed; start a new request")
+                raise HTTPException(
+                    409, "Selected sources changed; start a new request"
+                )
+        elif source.get("kind") in {"issue", "sprint"}:
+            model = Issue if source["kind"] == "issue" else Sprint
+            item = db.get(model, source["id"])
+            if (
+                item is None
+                or item.project_id != project_id
+                or (source["kind"] == "issue" and getattr(item, "archived", False))
+                or repository_id
+                or selected
+            ):
+                raise HTTPException(
+                    409, "Selected sources changed; start a new request"
+                )
+
+
+def request_scope(db, workspace_id, user, payload, sources=()):
+    context_scope(
+        db,
+        workspace_id,
+        user,
+        payload.get("project_id"),
+        payload.get("repository_id"),
+        payload.get("document_ids", []),
+        sources,
+    )
 
 
 def view(row):
@@ -145,6 +214,8 @@ def view(row):
         "question": row.payload.get("question"),
         "retrieval_mode": row.payload.get("retrieval_mode"),
         "project_id": row.payload.get("project_id"),
+        "repository_id": row.payload.get("repository_id"),
+        "document_ids": row.payload.get("document_ids", []),
     }
 
 
@@ -153,7 +224,7 @@ def submit(workspace_id: str, body: Submit, request: Request, db: DB, user: Acto
     require_member(workspace_id, db, user, write=True)
     throttle(request, db, "assistant:" + user.id, 60)
     payload = body.model_dump(mode="json", exclude={"submission_key"})
-    project_scope(db, workspace_id, user, payload.get("project_id"))
+    request_scope(db, workspace_id, user, payload)
     fingerprint = hashlib.sha256(
         json.dumps(payload, sort_keys=True).encode()
     ).hexdigest()
@@ -300,7 +371,7 @@ def retry(
     row = owned(db, workspace_id, user, request_id, True)
     if not row.payload:
         raise HTTPException(410, "Request content was removed")
-    project_scope(db, workspace_id, user, row.payload.get("project_id"))
+    request_scope(db, workspace_id, user, row.payload)
     fresh_consent(row, body.allow_external)
     eligible = AssistantRequest.status.in_(["failed", "interrupted", "cancelled"]) | (
         (AssistantRequest.status == "running") & (AssistantRequest.updated < now() - 90)
@@ -350,7 +421,7 @@ def generate(request_id, attempt, token):
             payload = row.payload
             workspace_id = row.workspace_id
             project_id = payload.get("project_id")
-            project_scope(db, workspace_id, user, project_id)
+            request_scope(db, workspace_id, user, payload)
             thread = (
                 thread_for(db, workspace_id, user, payload["conversation_id"])
                 if payload["conversation_id"]
@@ -368,19 +439,27 @@ def generate(request_id, attempt, token):
                     payload["question"],
                     payload["allow_external"],
                     project_id=project_id,
+                    repository_id=payload.get("repository_id"),
                 )
                 sources = result["sources"]
                 mode = result["mode"]
             else:
                 sources = retrieve(
-                    db, workspace_id, payload["question"], project_id=project_id
+                    db,
+                    workspace_id,
+                    payload["question"],
+                    project_id=project_id,
+                    repository_id=payload.get("repository_id"),
+                    document_ids=payload.get("document_ids", []),
                 )
                 mode = "keyword"
-            project_scope(db, workspace_id, user, project_id, sources)
+            request_scope(db, workspace_id, user, payload, sources)
             history = [
                 {"question": m["question"][:500], "answer": m["answer"][:500]}
                 for m in messages
                 if m.get("project_id") == project_id
+                and m.get("repository_id") == payload.get("repository_id")
+                and m.get("document_ids", []) == payload.get("document_ids", [])
             ][-3:]
             service = checked_provider(
                 payload["allow_external"],
@@ -400,7 +479,7 @@ def generate(request_id, attempt, token):
                 if user is None:
                     raise HTTPException(401, "Session unavailable")
                 owned(db, workspace_id, user, request_id, True)
-                project_scope(db, workspace_id, user, project_id, sources)
+                request_scope(db, workspace_id, user, payload, sources)
                 changed = db.execute(
                     update(AssistantRequest)
                     .where(
@@ -425,7 +504,7 @@ def generate(request_id, attempt, token):
             if user is None:
                 raise HTTPException(401, "Session unavailable")
             owned(db, workspace_id, user, request_id, True)
-            project_scope(db, workspace_id, user, project_id, sources)
+            request_scope(db, workspace_id, user, payload, sources)
             # Claim finalization before appending. Cancellation/retries invalidate this fence.
             changed = db.execute(
                 update(AssistantRequest)
@@ -444,6 +523,8 @@ def generate(request_id, attempt, token):
             message = {
                 "question": payload["question"],
                 "project_id": project_id,
+                "repository_id": payload.get("repository_id"),
+                "document_ids": payload.get("document_ids", []),
                 "answer": answer,
                 "sources": sources,
                 "provider": service.name,
@@ -537,7 +618,7 @@ def stream(
     row = owned(db, workspace_id, user, request_id, True)
     if not row.payload:
         raise HTTPException(410, "Request content was removed")
-    project_scope(db, workspace_id, user, row.payload.get("project_id"))
+    request_scope(db, workspace_id, user, row.payload)
     fresh_consent(row, body.allow_external)
     changed = db.execute(
         update(AssistantRequest)

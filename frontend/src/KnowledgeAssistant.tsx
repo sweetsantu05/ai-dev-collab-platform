@@ -41,6 +41,8 @@ interface Source {
 interface Message {
   retrieval_mode?: string;
   project_id?: string | null;
+  repository_id?: string | null;
+  document_ids?: string[];
   question: string;
   answer: string;
   provider: string;
@@ -205,6 +207,10 @@ function Assistant({
   vectorAvailable = false,
 }: Props & { vectorAvailable?: boolean }) {
   const [params, setParams] = useSearchParams();
+  const [contextMode, setContextMode] = useState<
+    "workspace" | "project" | "repository" | "documents"
+  >("workspace");
+  const [retrievalMode, setRetrievalMode] = useState<"keyword" | "vector">("keyword");
   const cache = useQueryClient(),
     [selected, setSelected] = useState(params.get("conversation") ?? "");
   useEffect(() => {
@@ -222,12 +228,26 @@ function Assistant({
   });
   const projects = useQuery({
     queryKey: [path, token, "assistant-projects"],
+    enabled: contextMode === "project",
     queryFn: () =>
       request<{ id: string; name: string }[]>(
         path.replace(/\/intel$/, "/projects?limit=200"),
         {},
         token,
       ),
+  });
+  const repositories = useQuery({
+    queryKey: [path, token, "assistant-repositories"],
+    enabled: contextMode === "repository",
+    queryFn: () =>
+      request<{ id: string; slug: string }[]>(
+        path.replace(/\/intel$/, "/github"), {}, token,
+      ),
+  });
+  const documents = useQuery({
+    queryKey: [path, token, "assistant-documents"],
+    enabled: contextMode === "documents",
+    queryFn: () => request<Document[]>(path + "/knowledge", {}, token),
   });
   const [historySearch, setHistorySearch] = useState("");
   const [draft, setDraft] = useState("");
@@ -248,6 +268,8 @@ function Assistant({
     question?: string | null;
     retrieval_mode?: string | null;
     project_id?: string | null;
+    repository_id?: string | null;
+    document_ids?: string[];
     conversation_id?: string | null;
   } | null>(null);
   const [partial, setPartial] = useState("");
@@ -358,7 +380,11 @@ function Assistant({
         question: field(data, "question"),
         conversation_id: selected || null,
         retrieval_mode: field(data, "retrieval_mode"),
-        project_id: field(data, "project_id") || null,
+        project_id: contextMode === "project" ? field(data, "project_id") : null,
+        repository_id: contextMode === "repository" ? field(data, "repository_id") : null,
+        document_ids: contextMode === "documents"
+          ? data.getAll("document_ids").map(String)
+          : [],
         allow_external: data.get("external") === "on",
       };
       const signature = JSON.stringify(payload);
@@ -662,8 +688,12 @@ function Assistant({
                   <header>
                     <span>{message.provider} response</span>
                     <span>
-                      {message.project_id
-                        ? projects.data?.find((project) => project.id === message.project_id)?.name ?? "Project"
+                      {message.document_ids?.length
+                        ? `${message.document_ids.length} selected documents`
+                        : message.repository_id
+                          ? (Array.isArray(repositories.data) ? repositories.data : []).find((repo) => repo.id === message.repository_id)?.slug ?? "Repository"
+                          : message.project_id
+                        ? (Array.isArray(projects.data) ? projects.data : []).find((project) => project.id === message.project_id)?.name ?? "Project"
                         : "Workspace"} · {message.retrieval_mode ?? "keyword"} retrieval
                     </span>
                   </header>
@@ -719,7 +749,15 @@ function Assistant({
             >
               {generation.question && <h3>{generation.question}</h3>}
               {generation.retrieval_mode && (
-                <small>{generation.retrieval_mode} retrieval</small>
+                <small>
+                  {generation.document_ids?.length
+                    ? `${generation.document_ids.length} selected documents`
+                    : generation.repository_id
+                      ? "Repository context"
+                      : generation.project_id
+                        ? "Project context"
+                        : "Workspace context"} · {generation.retrieval_mode} retrieval
+                </small>
               )}
               <p>
                 {generation.status} · attempt {generation.attempt}
@@ -858,30 +896,66 @@ function Assistant({
             <div className="assistant-composer-controls">
               <label>
                 Knowledge retrieval
-                <select name="retrieval_mode" defaultValue="keyword">
+                <select name="retrieval_mode" value={retrievalMode} onChange={(event) => setRetrievalMode(event.target.value as typeof retrievalMode)}>
                   <option value="keyword">Keyword search</option>
-                  <option value="vector" disabled={!vectorAvailable}>
+                  <option value="vector" disabled={!vectorAvailable || contextMode === "documents"}>
                     Configured vectors (demo provider uses test vectors)
                   </option>
                 </select>
               </label>
               <label>
                 Search context
-                <select name="project_id" defaultValue="">
-                  <option value="">Entire workspace</option>
-                  {projects.data?.map((project) => (
-                    <option key={project.id} value={project.id}>
-                      Project: {project.name}
-                    </option>
-                  ))}
+                <select value={contextMode} onChange={(event) => {
+                  const next = event.target.value as typeof contextMode;
+                  setContextMode(next);
+                  if (next === "documents") setRetrievalMode("keyword");
+                }}>
+                  <option value="workspace">Entire workspace</option>
+                  <option value="project">Project</option>
+                  <option value="repository">Repository</option>
+                  <option value="documents">Selected documents</option>
                 </select>
               </label>
+              {contextMode === "project" && (
+                <label>
+                  Project
+                  <select name="project_id" required defaultValue="">
+                    <option value="">Choose a project</option>
+                    {(Array.isArray(projects.data) ? projects.data : []).map((project) => (
+                      <option key={project.id} value={project.id}>{project.name}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {contextMode === "repository" && (
+                <label>
+                  Repository
+                  <select name="repository_id" required defaultValue="">
+                    <option value="">Choose a repository</option>
+                    {(Array.isArray(repositories.data) ? repositories.data : []).map((repo) => (
+                      <option key={repo.id} value={repo.id}>{repo.slug}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {contextMode === "documents" && (
+                <label>
+                  Select up to 10 recent documents
+                  <select name="document_ids" multiple required size={4}>
+                    {(Array.isArray(documents.data) ? documents.data : []).map((doc) => (
+                      <option key={doc.id} value={doc.id}>{doc.title}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <span className="assistant-key-hint">
-                Project context searches its documents and directly linked repositories.
+                Project context searches its documents and linked repositories. Repository and document contexts search only the selected sources.
               </span>
               {projects.error && (
                 <ErrorNotice error={projects.error} retry={projects.refetch} />
               )}
+              {repositories.error && <ErrorNotice error={repositories.error} retry={repositories.refetch} />}
+              {documents.error && <ErrorNotice error={documents.error} retry={documents.refetch} />}
               <label className="assistant-consent">
                 <input name="external" type="checkbox" />
                 Allow this question, recent conversation and retrieved passages

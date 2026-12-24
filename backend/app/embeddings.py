@@ -171,6 +171,7 @@ def vector_search(
     allow_external: bool,
     *,
     project_id: str | None = None,
+    repository_id: str | None = None,
 ):
     require_postgres(db)
     provider, model = configuration()
@@ -194,6 +195,8 @@ def vector_search(
                 project_repository_ids(workspace_id, project_id)
             )
         )
+    if repository_id is not None:
+        search = search.where(SourceChunk.repository_id == repository_id)
     rows = db.execute(search)
     return {
         "mode": "deterministic_test_vectors" if provider == "demo" else "semantic",

@@ -180,6 +180,181 @@ def test_project_scope_rejects_foreign_project_and_unlinked_source_during_stream
     )
 
 
+def test_repository_and_selected_document_contexts_are_bounded(
+    client, alice, workspace_id, session_factory
+):
+    from datetime import UTC, datetime
+
+    from app.github_routes import Connection
+    from app.intel_models import Knowledge
+    from app.retrieval import index_snapshot
+
+    with session_factory.begin() as db:
+        first = Connection(
+            workspace_id=workspace_id,
+            slug="sample/first",
+            mode="fixture",
+            snapshot={},
+            synced_at=datetime.now(UTC),
+        )
+        second = Connection(
+            workspace_id=workspace_id,
+            slug="sample/second",
+            mode="fixture",
+            snapshot={},
+            synced_at=datetime.now(UTC),
+        )
+        chosen = Knowledge(
+            workspace_id=workspace_id,
+            user_id=alice["user"]["id"],
+            title="Selected",
+            body="deployment selected guidance",
+            tags=[],
+        )
+        ignored = Knowledge(
+            workspace_id=workspace_id,
+            user_id=alice["user"]["id"],
+            title="Ignored",
+            body="deployment ignored guidance",
+            tags=[],
+        )
+        db.add_all([first, second, chosen, ignored])
+        db.flush()
+        ids = first.id, second.id, chosen.id, ignored.id
+        index_snapshot(
+            db,
+            workspace_id,
+            first.id,
+            "main",
+            "a" * 40,
+            {"first.md": "deployment first instructions"},
+        )
+        index_snapshot(
+            db,
+            workspace_id,
+            second.id,
+            "main",
+            "b" * 40,
+            {"second.md": "deployment second instructions"},
+        )
+    first_id, second_id, chosen_id, ignored_id = ids
+    path, payload, repository = create(
+        client,
+        alice,
+        workspace_id,
+        repository_id=first_id,
+    )
+    stream = client.post(
+        path + "/" + repository["id"] + "/stream",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    )
+    sources = json.loads(stream.text.splitlines()[0])["sources"]
+    assert [source["title"] for source in sources] == ["first.md"]
+    assert repository["repository_id"] == first_id
+    assert (
+        client.post(
+            path,
+            headers=alice["headers"],
+            json={**payload, "repository_id": second_id},
+        ).status_code
+        == 409
+    )
+
+    _, _, selected = create(
+        client,
+        alice,
+        workspace_id,
+        document_ids=[chosen_id],
+    )
+    stream = client.post(
+        path + "/" + selected["id"] + "/stream",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    )
+    sources = json.loads(stream.text.splitlines()[0])["sources"]
+    assert [source["title"] for source in sources] == ["Selected"]
+    assert selected["document_ids"] == [chosen_id]
+    assert (
+        client.post(
+            path,
+            headers=alice["headers"],
+            json={
+                "question": "deployment",
+                "submission_key": str(uuid4()),
+                "document_ids": [chosen_id, ignored_id],
+                "retrieval_mode": "vector",
+            },
+        ).status_code
+        == 422
+    )
+    with session_factory.begin() as db:
+        db.get(Knowledge, ignored_id).archived = True
+    assert (
+        client.post(
+            path,
+            headers=alice["headers"],
+            json={
+                "question": "deployment",
+                "submission_key": str(uuid4()),
+                "document_ids": [ignored_id],
+            },
+        ).status_code
+        == 404
+    )
+
+
+def test_project_context_includes_only_its_issues_and_sprints(
+    client, alice, workspace_id, session_factory
+):
+    from datetime import date
+
+    from app.work_models import Sprint
+
+    root = f"/api/v1/workspaces/{workspace_id}"
+    projects = [
+        client.post(
+            root + "/projects",
+            headers=alice["headers"],
+            json={"name": key, "key": key},
+        ).json()["id"]
+        for key in ("ALPHA", "BETA")
+    ]
+    for project in projects:
+        response = client.post(
+            root + "/projects/" + project + "/issues",
+            headers=alice["headers"],
+            json={"title": "deployment task", "description": "deployment release plan"},
+        )
+        assert response.status_code == 201
+    with session_factory.begin() as db:
+        for project, name in zip(projects, ("Alpha", "Beta"), strict=True):
+            db.add(
+                Sprint(
+                    project_id=project,
+                    name=name + " deployment sprint",
+                    goal="deployment goal",
+                    start_date=date(2026, 1, 1),
+                    end_date=date(2026, 1, 14),
+                    status="planned",
+                )
+            )
+    path, _, row = create(client, alice, workspace_id, project_id=projects[0])
+    response = client.post(
+        path + "/" + row["id"] + "/stream",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    )
+    sources = json.loads(response.text.splitlines()[0])["sources"]
+    assert {source["kind"] for source in sources} == {"issue", "sprint"}
+    assert any(source["title"].startswith("ALPHA-") for source in sources)
+    assert any(source["title"].startswith("Alpha") for source in sources)
+    assert all(
+        "BETA" not in source["title"] and "Beta" not in source["title"]
+        for source in sources
+    )
+
+
 def test_duplicate_key_and_stream_claim_publish_once(
     client, alice, workspace_id, monkeypatch
 ):

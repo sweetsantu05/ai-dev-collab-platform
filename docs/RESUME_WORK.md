@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Phase 2 AI architecture audit (current)
+
+`feature/advanced-ai-intelligence` begins at verified Phase 1 head `2a36aa6990c663f6352d1df3197fbabeef0ff62b`; both exact-SHA hosted runs passed. Phase 1 PR #2 is still draft and unmerged, so Phase 2 depends on it and must not modify `main`. The new [AI architecture audit](ai/AI_ARCHITECTURE_AUDIT.md) maps provider, embedding, indexing, retrieval, assistant, review, controlled tools, retention, security and UI paths against the current source. Its focused assistant/review/provider/embedding/tool regression passed 33/33 locally. Next implement the provider contract slice with mocked tests, then project-scoped assistant context. No paid provider calls. Earlier frontend sections below are historical checkpoints, not Phase 2 completion evidence.
+
 ## Premium frontend v2 board theme contrast (current)
 
 The `947f499` PR run `51525591796` passed backend, frontend and all 15 browser workflows. Its push run `51525583765` passed backend/frontend and 14 browser workflows; the workspace journey's axe scan caught a 3.24:1 intermediate lane-title contrast while switching to dark mode. The board lane background had a 220 ms color transition while its text changed immediately. Removed only the lane background-color transition, keeping its border/shadow feedback and all drag, keyboard and selector behavior. The affected workspace journey passed twice locally after this change; production build passed. Push this correction together with the already committed unavailable-conversation visual follow-up and check both exact-SHA hosted runs. No backend or authorization change.

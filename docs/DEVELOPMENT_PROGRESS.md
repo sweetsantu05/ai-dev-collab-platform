@@ -1,5 +1,9 @@
 # Development progress
 
+### Phase 2 AI architecture audit (current)
+
+Created `feature/advanced-ai-intelligence` from `2a36aa6`, the unmerged but green Phase 1 implementation head. Draft PR #2 remains open; `main` is unchanged. The [Phase 2 architecture audit](ai/AI_ARCHITECTURE_AUDIT.md) traces current backend/frontend AI paths, verification, trust boundaries and gaps. Existing durable streaming, bounded snapshot ingestion, consent, vector-space filtering, versioned review jobs and confirmed tool previews are reusable. Project-scoped retrieval, provider usage/error contracts, citation validation and model-selected bounded tools remain open. No live provider was called. The focused assistant/review/provider/embedding/tool regression passed 33/33 locally in 10.41 seconds.
+
 ### Premium frontend v2 board theme contrast (current)
 
 Hosted `947f499` PR run `51525591796` passed all jobs, including 15 Chromium workflows. Its push run `51525583765` failed only the workspace browser workflow at the dark-theme axe scan: the lane label was measured at 3.24:1 against an intermediate animated lane background. Removed that background-color transition so the surface and text switch together; border and shadow motion remain. The existing workspace journey passed twice locally after the correction, covering its board, issue editor, dependency, theme and mobile assertions. TypeScript/Vite build passed. This is a theme contrast fix; no backend or permission behavior changed.

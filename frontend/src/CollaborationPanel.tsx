@@ -178,7 +178,7 @@ function Discussions({ workspaceId, accessToken }: Props) {
               }}
             />
           ) : selected && channels.data ? (
-            <p role="status">Session expired or access revoked</p>
+            <ChannelUnavailable />
           ) : channels.isLoading ? (
             <Loading />
           ) : (
@@ -259,6 +259,13 @@ function Discussions({ workspaceId, accessToken }: Props) {
     </section>
   );
 }
+function ChannelUnavailable() {
+  return <section className="channel-unavailable">
+    <h2>Conversation unavailable</h2>
+    <p role="status">Session expired or access revoked</p>
+    <p>Choose an available channel to continue.</p>
+  </section>;
+}
 interface ThreadProps extends Props {
   channel: Channel;
   members: { id: string; name: string }[];
@@ -296,7 +303,7 @@ function Thread({
     mutationFn: () => write("/channels/"+channel.id+"/read", json("POST", {message_id:latestDisplayed ?? 0})),
   });
   if (live.status === 'Session expired or access revoked')
-    return <p role="status">Session expired or access revoked</p>;
+    return <ChannelUnavailable />;
   return (
     <section className="channel-thread" aria-label={channel.name + " conversation"}>
       <header className="channel-thread-header">

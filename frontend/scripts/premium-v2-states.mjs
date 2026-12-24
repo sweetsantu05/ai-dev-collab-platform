@@ -5,11 +5,15 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 
 const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:15176";
+const phase = process.env.AUDIT_PHASE;
+if (phase !== "before" && phase !== "after")
+  throw new Error(
+    "Set AUDIT_PHASE=before or AUDIT_PHASE=after before capturing states.",
+  );
 const output = new URL(
-  "../../docs/assets/liquid/premium-v2-before/",
+  "../../docs/assets/liquid/premium-v2-" + phase + "/",
   import.meta.url,
 ).pathname;
-const sessionFile = "/workspace/scratch/premium-v2-audit/session.json";
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH ?? "/usr/bin/chromium",
@@ -40,9 +44,35 @@ async function capture(page, name) {
 try {
   const active = await browser.newContext({
     baseURL,
-    storageState: sessionFile,
     viewport: { width: 390, height: 900 },
   });
+  const owner = await active.request.post("/api/v1/auth/register", {
+    data: {
+      name: "State auditor",
+      email: "state-" + randomUUID() + "@example.org",
+      password: randomUUID(),
+    },
+  });
+  if (!owner.ok())
+    throw new Error("Synthetic state registration failed: " + owner.status());
+  const authorization = {
+    Authorization: "Bearer " + (await owner.json()).access_token,
+  };
+  const workspace = await active.request.post("/api/v1/workspaces", {
+    headers: authorization,
+    data: { name: "State audit workspace" },
+  });
+  if (!workspace.ok())
+    throw new Error("Synthetic state workspace failed: " + workspace.status());
+  const project = await active.request.post(
+    "/api/v1/workspaces/" + (await workspace.json()).id + "/projects",
+    {
+      headers: authorization,
+      data: { name: "State audit project", key: "STATE" },
+    },
+  );
+  if (!project.ok())
+    throw new Error("Synthetic state project failed: " + project.status());
   await active.addInitScript(() =>
     localStorage.setItem("devcollab-theme", "dark"),
   );
@@ -70,9 +100,21 @@ try {
   const loading = await active.newPage();
   await loading.route("**/api/v1/workspaces", () => {});
   await loading.goto("/overview", { waitUntil: "domcontentloaded" });
-  await loading.getByRole("status").first().waitFor();
+  await loading
+    .getByRole("main")
+    .getByRole("status")
+    .filter({ hasText: "Loading workspaces…" })
+    .waitFor();
   await capture(loading, "workspace-loading-dark-390");
   await loading.close();
+  const initialLoading = await active.newPage();
+  await initialLoading.route("**/api/v1/auth/refresh", () => {});
+  await initialLoading.goto("/overview", { waitUntil: "domcontentloaded" });
+  await initialLoading
+    .getByRole("heading", { name: "Opening DevCollab" })
+    .waitFor();
+  await capture(initialLoading, "initial-loading-dark-390");
+  await initialLoading.close();
   await active.close();
 
   const fresh = await browser.newContext({

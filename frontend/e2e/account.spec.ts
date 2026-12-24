@@ -27,12 +27,25 @@ test("profile edit, password change, session revoke and recovery navigation", as
   try {
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByRole("main").getByRole("status")).toHaveText("Loading workspaces…");
+    await expect(page.getByRole("heading", { name: "Opening your workspace" })).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
   } finally {
     releaseWorkspaces();
   }
   await page.getByRole("link", { name: "Profile", exact: true }).click();
   await expect(page.getByRole("heading", { name: "My profile", exact: true })).toBeVisible();
+  const errorPage = await page.context().newPage();
+  await errorPage.route("**/api/v1/workspaces", route => route.fulfill({
+    status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Service temporarily unavailable" }),
+  }));
+  await errorPage.goto("/overview");
+  await expect(errorPage.getByRole("heading", { name: "Unable to load workspaces" })).toBeVisible();
+  expect((await new AxeBuilder({ page: errorPage }).analyze()).violations).toEqual([]);
+  await errorPage.unroute("**/api/v1/workspaces");
+  await errorPage.getByRole("button", { name: "Retry" }).click();
+  await expect(errorPage.getByRole("heading", { name: "Bring your work together" })).toBeVisible();
+  await errorPage.close();
   const skip = page.getByRole("link", { name: "Skip to content" });
   await skip.focus();
   await page.keyboard.press("Enter");

@@ -1,5 +1,9 @@
 # Release acceptance evidence
 
+## Premium frontend v2 state sample
+
+The merged `main` baseline is `0bf099e`; the [new audit](PREMIUM_FRONTEND_V2_AUDIT.md) sampled 162 normal route/theme/width states and four additional loading/empty/error states. The first correction checkpoint addresses three state-specific structural axe findings. Five 390 px after-state captures had zero axe violations and no page overflow. Existing account and workspace Chromium journeys, 11 frontend unit tests and the production build passed locally. This is a bounded sample, not complete WCAG or physical-device acceptance.
+
 ## Aurora compact issue filters, 2026-12-23
 
 The existing 54-issue Chromium pagination workflow passed after adding mobile checks for an active urgent-priority filter, collapse/expand persistence, 390px scoped axe, page width, and desktop restoration. Its original search, paging and boundary assertions remained. The frontend unit suite passed 11/11. A synthetic issue-list fixture produced reviewed 390px light collapsed, light expanded, and dark collapsed captures. The two light states had zero scoped axe violations and no horizontal overflow. Frontend production build passed. Full combinations, physical touch, and all-route accessibility remain outside this sample.

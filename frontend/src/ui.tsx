@@ -42,6 +42,7 @@ export function Loading() {
 export function WorkspacePending({ message }: { message: string }) {
   return (
     <div className="workspace-pending">
+      <h1>Opening your workspace</h1>
       <p role="status">{message}</p>
       <div className="workspace-pending-body" aria-hidden="true">
         <span className="workspace-pending-title" />

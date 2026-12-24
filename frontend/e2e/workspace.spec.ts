@@ -16,6 +16,8 @@ test("guided setup creates a real workspace and project work persists", async ({
     .fill("browser-" + randomUUID() + "@example.com");
   await page.getByLabel("Password", { exact: true }).fill(randomUUID());
   await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("heading", { name: "Bring your work together" })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByLabel("Workspace name").fill("Browser lab");
   await page.getByRole("button", { name: "Create workspace" }).click();
   await expect(page).toHaveURL(/\/overview$/);

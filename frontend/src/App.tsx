@@ -85,6 +85,14 @@ export class Boundary extends Component<
     );
   }
 }
+function InitialLoading() {
+  return (
+    <main id="main" className="initial-loading" tabIndex={-1}>
+      <h1>Opening DevCollab</h1>
+      <Loading />
+    </main>
+  );
+}
 export function App() {
   const location = useLocation();
   const hadSession = useRef(false);
@@ -124,11 +132,11 @@ export function App() {
   // cookie refresh runs; private routes still wait for verified session state.
   if (location.pathname === "/" && !session)
     return (
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<InitialLoading />}>
         <Landing />
       </Suspense>
     );
-  if (!ready) return <Loading />;
+  if (!ready) return <InitialLoading />;
   if (
     ["/forgot-password", "/reset-password", "/verify-email"].includes(
       location.pathname,
@@ -153,7 +161,7 @@ export function App() {
           <Route
             path="/"
             element={
-              <Suspense fallback={<Loading />}>
+              <Suspense fallback={<InitialLoading />}>
                 <Landing />
               </Suspense>
             }
@@ -168,7 +176,7 @@ export function App() {
       </>
     );
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<InitialLoading />}>
       <Shell
         session={session}
         signout={async () => {
@@ -233,7 +241,10 @@ function Shell({
         {q.isPending ? (
           <WorkspacePending message="Loading workspaces…" />
         ) : q.error ? (
-          <ErrorNotice error={q.error} retry={q.refetch} />
+          <section className="workspace-load-error">
+            <h1>Unable to load workspaces</h1>
+            <ErrorNotice error={q.error} retry={q.refetch} />
+          </section>
         ) : (
           <Suspense fallback={<WorkspacePending message="Loading page…" />}>
             <Routes>

@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Premium frontend v2 state correction (current)
+
+Audit checkpoint `c384e1a3b52c51c49b1e510b6ea1177b5eb9bb32` is pushed on `feature/premium-frontend-v2`; hosted push `51520544755` and PR `51520576578` runs passed. Draft PR #2 targets `main` and must not be merged without approval. The next checkpoint fixes the three structural findings from the new audit: initial/workspace loading headings and main landmark, a heading for workspace request failure, and a section in place of the empty-workspace nested complementary landmark. The [after-state evidence](testing/PREMIUM_FRONTEND_V2_AUDIT.md#first-correction-checkpoint) has zero axe findings or width overflow across five 390 px states. Existing account and workspace Chromium journeys pass with the new state assertions, as do 11 frontend unit tests and the production build. Check this follow-up's exact-SHA hosted run after push. Continue shared component/shell refinement after the correction is verified.
+
 ## Premium frontend v2, Phase 1 audit (current)
 
 PR #1 merged the prior 78-commit development branch into `main` at `0bf099eea3d1d19109822e7adf9580ee2f7b140f`; its push Actions run `51338858648` passed. The previous `feature/devcollab-initial-platform` branch remains available. New frontend work is on `feature/premium-frontend-v2`, created from that exact main merge, without rewriting either branch. Sections below that call PR #1 draft or main unchanged describe their historical checkpoints.

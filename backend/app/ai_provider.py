@@ -15,6 +15,36 @@ class ProviderError(Exception):
     """Safe to show to the requester; never includes raw upstream text."""
 
 
+def openai_settings() -> tuple[str, str, int]:
+    """Validate operator-owned settings before sending any source to a provider."""
+    key = os.getenv("OPENAI_API_KEY", "")
+    model = os.getenv("OPENAI_MODEL", "")
+    if not key.strip() or not model:
+        raise ProviderError("Provider credentials or model are missing.")
+    if len(model) > 100 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]*", model):
+        raise ProviderError("Provider model configuration is invalid.")
+    limit = os.getenv("OPENAI_MAX_OUTPUT_TOKENS", "2200")
+    if (
+        len(limit) > 4
+        or not limit.isascii()
+        or not limit.isdecimal()
+        or not 1 <= int(limit) <= 4096
+    ):
+        raise ProviderError("Provider output limit configuration is invalid.")
+    return key, model, int(limit)
+
+
+def retry_delay(retry_after: str | None, attempt: int) -> float | None:
+    """Respect short rate hints; reject long waits instead of blocking a worker."""
+    backoff = 0.5 * 2**attempt
+    if retry_after and retry_after.isascii() and retry_after.isdecimal():
+        seconds = int(retry_after[:6]) if len(retry_after) <= 6 else 5
+        if seconds > 4:
+            return None
+        return max(backoff, seconds)
+    return backoff
+
+
 Severity = Literal["critical", "high", "medium", "low", "informational"]
 
 
@@ -98,17 +128,14 @@ class OpenAI:
     name = "openai"
 
     def complete(self, system: str, payload: dict, structured: bool) -> str:
-        key = os.getenv("OPENAI_API_KEY")
-        model = os.getenv("OPENAI_MODEL")
-        if not key or not model:
-            raise ProviderError("Provider credentials or model are missing.")
+        key, model, output_limit = openai_settings()
         request = {
             "model": model,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": json.dumps(payload)},
             ],
-            "max_tokens": 2200,
+            "max_tokens": output_limit,
         }
         if structured:
             request["response_format"] = {"type": "json_object"}
@@ -121,8 +148,13 @@ class OpenAI:
                     json=request,
                     timeout=20,
                 ) as res:
-                    if res.status_code in {429, 502, 503, 504} and attempt < 2:
-                        time.sleep(0.5 * 2**attempt)
+                    if res.status_code in {429, 502, 503, 504}:
+                        if attempt == 2:
+                            raise ProviderError("The AI provider is busy. Try again later.")
+                        delay = retry_delay(res.headers.get("Retry-After"), attempt)
+                        if delay is None:
+                            raise ProviderError("The AI provider is busy. Try again later.")
+                        time.sleep(delay)
                         continue
                     res.raise_for_status()
                     data = bytearray()
@@ -140,6 +172,8 @@ class OpenAI:
                 ):
                     raise ValueError
                 return answer
+            except httpx.TimeoutException:
+                raise ProviderError("The AI provider timed out.") from None
             except (ValueError, KeyError, TypeError, IndexError, httpx.HTTPError):
                 raise ProviderError(
                     "The AI provider returned an unavailable or invalid response."
@@ -177,13 +211,11 @@ class OpenAI:
         )
 
     def stream_answer(self, question, sources, history):
-        key, model = os.getenv("OPENAI_API_KEY"), os.getenv("OPENAI_MODEL")
-        if not key or not model:
-            raise ProviderError("Provider credentials or model are missing.")
+        key, model, output_limit = openai_settings()
         payload = {
             "model": model,
             "stream": True,
-            "max_tokens": 2200,
+            "max_tokens": output_limit,
             "messages": [
                 {
                     "role": "system",
@@ -199,38 +231,45 @@ class OpenAI:
         }
         total = 0
         started = time.monotonic()
-        with httpx.stream(
-            "POST",
-            "https://api.openai.com/v1/chat/completions",
-            headers={"Authorization": "Bearer " + key},
-            json=payload,
-            timeout=20,
-        ) as response:
-            response.raise_for_status()
-            buffer = b""
-            for chunk in response.iter_bytes():
-                # Read timeouts alone reset on heartbeats. Bound total stream time
-                # as well, leaving the durable request recoverable after failure.
-                if time.monotonic() - started > 60:
-                    raise ProviderError("Streaming response exceeded time limit")
-                total += len(chunk)
-                if total > 200000:
-                    raise ProviderError("Streaming response exceeded size limit")
-                buffer += chunk
-                while b"\n" in buffer:
-                    line, buffer = buffer.split(b"\n", 1)
-                    if not line.startswith(b"data: "):
-                        continue
-                    data = line[6:].strip()
-                    if data == b"[DONE]":
-                        return
-                    item = json.loads(data)
-                    text = item["choices"][0]["delta"].get("content")
-                    if text is not None:
-                        if not isinstance(text, str):
-                            raise ProviderError("Invalid streaming content")
-                        yield text
-            raise ProviderError("Provider stream ended before completion")
+        try:
+            with httpx.stream(
+                "POST",
+                "https://api.openai.com/v1/chat/completions",
+                headers={"Authorization": "Bearer " + key},
+                json=payload,
+                timeout=20,
+            ) as response:
+                response.raise_for_status()
+                buffer = b""
+                for chunk in response.iter_bytes():
+                    # Read timeouts alone reset on heartbeats. Bound total stream time
+                    # as well, leaving the durable request recoverable after failure.
+                    if time.monotonic() - started > 60:
+                        raise ProviderError("Streaming response exceeded time limit")
+                    total += len(chunk)
+                    if total > 200000:
+                        raise ProviderError("Streaming response exceeded size limit")
+                    buffer += chunk
+                    while b"\n" in buffer:
+                        line, buffer = buffer.split(b"\n", 1)
+                        if not line.startswith(b"data: "):
+                            continue
+                        data = line[6:].strip()
+                        if data == b"[DONE]":
+                            return
+                        item = json.loads(data)
+                        text = item["choices"][0]["delta"].get("content")
+                        if text is not None:
+                            if not isinstance(text, str):
+                                raise ProviderError("Invalid streaming content")
+                            yield text
+                raise ProviderError("Provider stream ended before completion")
+        except httpx.TimeoutException:
+            raise ProviderError("The AI provider timed out.") from None
+        except (ValueError, KeyError, TypeError, IndexError, httpx.HTTPError):
+            raise ProviderError(
+                "The AI provider returned an unavailable or invalid stream."
+            ) from None
 
 
 def provider() -> Provider:

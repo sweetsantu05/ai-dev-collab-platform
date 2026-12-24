@@ -1,5 +1,9 @@
 # Development progress
 
+### Phase 2 bounded provider contract (current local checkpoint)
+
+Strengthened `ai_provider.OpenAI` without changing the durable assistant API. Configured model and output token bounds are checked before sending source data. Completion honors short numeric `Retry-After` hints and makes at most three attempts only on explicit 429/502/503/504 responses; long hints, malformed payloads and timeouts fail safely without replay. Streaming normalizes malformed frames/timeouts and closes upstream transport on generator cancellation. The defaults and consent rules remain unchanged. Mocked tests cover success, rate hints, invalid config/output, response size, timeout, malformed SSE and cancellation. The full backend suite passed 130/130 before the final test-only addition; the final provider-validation file passed 24/24 afterward. Ruff and mypy passed. Frontend 11/11 and build passed. No provider key or live request was used. See [provider configuration](ai/PROVIDER_CONFIGURATION.md).
+
 ### Phase 2 AI architecture audit (current)
 
 Created `feature/advanced-ai-intelligence` from `2a36aa6`, the unmerged but green Phase 1 implementation head. Draft PR #2 remains open; `main` is unchanged. The [Phase 2 architecture audit](ai/AI_ARCHITECTURE_AUDIT.md) traces current backend/frontend AI paths, verification, trust boundaries and gaps. Existing durable streaming, bounded snapshot ingestion, consent, vector-space filtering, versioned review jobs and confirmed tool previews are reusable. Project-scoped retrieval, provider usage/error contracts, citation validation and model-selected bounded tools remain open. No live provider was called. The focused assistant/review/provider/embedding/tool regression passed 33/33 locally in 10.41 seconds.

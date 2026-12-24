@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Phase 2 bounded provider contract (current local checkpoint)
+
+The existing OpenAI adapter now validates configured model/output bounds before network I/O, respects short numeric rate-limit hints with at most three status-based attempts, returns generic busy/timeout/malformed errors, and normalizes malformed or timed-out streaming frames. Stream generator cancellation closes the provider response. Defaults remain deterministic demo/disabled embeddings; no live call was made. [Provider configuration](ai/PROVIDER_CONFIGURATION.md) documents staging activation and remaining usage/quality limits. The full backend suite passed 130/130 before the last test-only addition, and final provider-validation passed 24/24 afterward. Ruff/mypy, frontend 11/11 and production build passed. Check exact-SHA CI after pushing. Phase 1 PR #2 remains a draft dependency of Phase 2 PR #3.
+
 ## Phase 2 AI architecture audit (current)
 
 `feature/advanced-ai-intelligence` begins at verified Phase 1 head `2a36aa6990c663f6352d1df3197fbabeef0ff62b`; both exact-SHA hosted runs passed. Phase 1 PR #2 is still draft and unmerged, so Phase 2 depends on it and must not modify `main`. The new [AI architecture audit](ai/AI_ARCHITECTURE_AUDIT.md) maps provider, embedding, indexing, retrieval, assistant, review, controlled tools, retention, security and UI paths against the current source. Its focused assistant/review/provider/embedding/tool regression passed 33/33 locally. Next implement the provider contract slice with mocked tests, then project-scoped assistant context. No paid provider calls. Earlier frontend sections below are historical checkpoints, not Phase 2 completion evidence.

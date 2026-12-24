@@ -8,6 +8,8 @@ The visual brief is preserved in LIQUID_GLASS_BRIEF.md. This is an evolving impl
 
 Aurora adds `--surface-raised` for selected navigation, `--radius-control`, `--duration-press`, `--focus-ring`, and shell layer tokens. The 232px rail groups the current routes into Workspace, Engineering, Collaboration, and Insights & team. Compact links carry explicit accessible names; the active rail supplements the existing text and `aria-current`. Dashboard secondary-link backgrounds change with the theme in the same frame as their foreground, avoiding a brief contrast mismatch. See [Aurora direction](AURORA_DESIGN_BRIEF.md).
 
+At 1100 px and below, the expanded rail scales between 188 and 220 px; at 900 px and below the shell uses 12 px padding. The compact rail remains 84 px, and the mobile dock replaces the rail below 768 px. Keep navigation text visible in the expanded state.
+
 The light `--warning` token is `#895514` after the 390px board audit exposed insufficient contrast on the high-priority pill. The priority label remains explicit text, so the status is not conveyed by color alone.
 
 Premium frontend v2 keeps disabled controls opaque, using `--muted` on `--surface-alt` and a separate accent-soft treatment for disabled primary actions. Disabled reasons are visible next to capability-gated controls and can be attached with `aria-describedby`; the repository embedding action is the first example. Native `disabled` behavior is preserved.

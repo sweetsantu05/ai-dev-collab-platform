@@ -2,6 +2,8 @@
 
 The premium frontend v2 baseline is recorded in [the new audit](testing/PREMIUM_FRONTEND_V2_AUDIT.md), with local Vite timing trials separated from production build sizes. The first state and disabled-control refinements measured main CSS at 37.46 kB (8.45 kB gzip), up from 36.98 kB (8.35 kB gzip) at the v2 baseline. Main JS measured 322.86 kB (102.20 kB gzip), up from 322.52 kB (102.13 kB gzip). Deferred repository JS measured 11.89 kB (3.80 kB gzip), up from 11.43 kB (3.63 kB gzip). No new route timing or field responsiveness measurement was taken after these changes.
 
+The tablet rail checkpoint measured main CSS at 37.56 kB (8.49 kB gzip) and main JS at 322.86 kB (102.20 kB gzip). The synthetic 768 px project view's main region measured 529 px after the shell change. This is geometry and build-size evidence, not a new latency measurement.
+
 The [premium frontend audit](PREMIUM_FRONTEND_AUDIT.md) records the earlier alternating local Chromium landing sample and its limits. The Aurora shell checkpoint made no new LCP or INP measurement. It should not inherit the prior timing as a new result.
 
 | Production asset | Before Aurora (`89d3e58`) | Aurora shell build |

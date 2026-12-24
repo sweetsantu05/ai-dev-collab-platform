@@ -64,6 +64,16 @@ test('command palette supports keyboard navigation, deep links, theme and tenant
  for(const width of [360,390,768,1024,1440,1920]){
   await page.setViewportSize({width,height:900});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  if(width===768){
+   const tabletRail=await page.locator('.sidebar').evaluate(el=>{
+    const rail=el.getBoundingClientRect();
+    const main=document.querySelector('main')!.getBoundingClientRect();
+    return {railWidth:rail.width,mainWidth:main.width,labelsClipped:[...el.querySelectorAll('.side-navigation a')].some(link=>link.scrollWidth>link.clientWidth+1)};
+   });
+   expect(tabletRail.railWidth).toBeLessThanOrEqual(190);
+   expect(tabletRail.mainWidth).toBeGreaterThan(500);
+   expect(tabletRail.labelsClipped).toBe(false);
+  }
  }
  // Native top-layer controls require a real browser; jsdom does not model
  // popover light-dismiss/focus, so verify persistence and focus here.

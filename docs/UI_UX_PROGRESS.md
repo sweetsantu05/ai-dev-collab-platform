@@ -1,5 +1,9 @@
 # DevCollab Liquid progress
 
+### Premium frontend v2 tablet rail
+
+At 768 px the expanded rail narrows to 188 px, leaving a 529 px main area in the rendered project fixture. The rail reaches 220 px by 1024 px; compact mode and the under-768 px mobile dock retain their behavior. [Four tablet captures](assets/liquid/premium-v2-after/) were inspected in both themes. Full-page axe, page width and navigation-label clipping checks passed; the command-palette journey still passes its keyboard, tenant-switching and compact preference assertions.
+
 ### Premium frontend v2 disabled controls
 
 The shared disabled button now uses theme tokens for a readable label and surface. In the repository view, a capability-specific explanation sits beside the disabled embedding action and supplies its accessible description. The synthetic repository browser flow and both theme axe checks pass. Full light desktop and dark 390 px captures are in `assets/liquid/premium-v2-after/`. Enabled state, consent and backend rules remain unchanged.

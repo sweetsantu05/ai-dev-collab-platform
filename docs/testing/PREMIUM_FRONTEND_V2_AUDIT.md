@@ -1,5 +1,9 @@
 # Premium frontend v2: Phase 1 audit
 
+## Board theme contrast follow-up
+
+The hosted push run for `947f499` (`51525583765`) found one workspace-browser axe failure at the immediate dark-theme scan: lane labels measured 3.24:1 against a partially transitioned lane background. Its PR run `51525591796` passed all 15 browser cases. The board lane now changes background color with its text while keeping border/shadow transitions. The existing workspace journey passed twice locally with the original axe assertion and the production build passed. This correction does not alter issue state or board movement.
+
 ## Baseline and method
 
 The baseline is `0bf099eea3d1d19109822e7adf9580ee2f7b140f`, the PR #1 merge on `main`. Its push Actions run `51338858648` passed. Audit work is on `feature/premium-frontend-v2`; the previous development branch is preserved. Older continuation text that describes PR #1 as open or `main` as untouched is historical, not the current branch state.

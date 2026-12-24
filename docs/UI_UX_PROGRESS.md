@@ -1,5 +1,9 @@
 # DevCollab Liquid progress
 
+### Kanban theme transition contrast
+
+The board's lane background now switches with the theme in the same frame as its text. The previous 220 ms lane background transition produced a measured 3.24:1 intermediate contrast in hosted Chromium. Border and shadow feedback remain. The affected workspace browser journey passed twice locally with its dark-theme axe check.
+
 ### Private conversation revocation recovery
 
 When a selected private conversation is revoked, the channel list and live socket may update in either order. The collaboration view now retains a generic “Session expired or access revoked” state for an explicitly selected missing channel instead of silently switching the thread to a public channel. Its name and messages are absent. The focused two-browser workflow checks the stored revocation, denied REST access, live status, stale deep link and existing notification behavior. No private-channel permission changes were made.

@@ -103,7 +103,7 @@
 
 /* Dense, solid Kanban surfaces keep project work easy to scan and move. */
 .board-premium { gap: 13px; padding: 3px 2px 18px; scroll-snap-type: x mandatory; }
-.board-premium .lane { flex: 0 0 clamp(260px, 24vw, 310px); min-width: 260px; padding: 12px; border-radius: 18px; background: var(--surface-alt); transition: border-color var(--duration), background-color var(--duration), box-shadow var(--duration); }
+.board-premium .lane { flex: 0 0 clamp(260px, 24vw, 310px); min-width: 260px; padding: 12px; border-radius: 18px; background: var(--surface-alt); transition: border-color var(--duration), box-shadow var(--duration); }
 .board-premium .lane-target { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface-alt)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent); }
 .board-premium .lane-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 38px; margin: 0 0 12px; }
 .board-premium .lane-title { min-width: 0; margin: 0; padding: 0; font-size: 12px; text-transform: capitalize; }

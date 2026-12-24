@@ -1,5 +1,9 @@
 # Development progress
 
+### Premium frontend v2 board theme contrast (current)
+
+Hosted `947f499` PR run `51525591796` passed all jobs, including 15 Chromium workflows. Its push run `51525583765` failed only the workspace browser workflow at the dark-theme axe scan: the lane label was measured at 3.24:1 against an intermediate animated lane background. Removed that background-color transition so the surface and text switch together; border and shadow motion remain. The existing workspace journey passed twice locally after the correction, covering its board, issue editor, dependency, theme and mobile assertions. TypeScript/Vite build passed. This is a theme contrast fix; no backend or permission behavior changed.
+
 ### Premium frontend v2 collaboration revocation recovery (current)
 
 The tablet shell exact SHA `f13fc9a` passed hosted push `51524084371`. Its PR run `51524095200` failed only the collaboration browser case at the recipient's five-second private-channel revocation status wait; the other 14 browser cases and backend/frontend jobs passed. The socket checks access on a two-second poll, while the channel list can refresh independently every 30 seconds. When the selected private channel disappears first, the UI had silently selected the public fallback. It now shows the generic unavailable status for an explicitly selected missing channel, without exposing the private title or message. The browser case now asserts DELETE 204 and recipient REST 404 before waiting up to 15 seconds for the same status, then verifies the private text is absent and a stale deep link shows only the generic state. Retries remain zero and all prior access/search checks remain. Local focused collaboration Chromium and 11 unit tests/build pass. No backend change.

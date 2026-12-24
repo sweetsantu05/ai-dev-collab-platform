@@ -1,5 +1,9 @@
 # Development progress
 
+### Phase 2 context selector mobile correction (current local checkpoint)
+
+The `79a54e6` hosted backend/frontend jobs and durable integration checks passed, but both integration runs failed when the assistant page measured 593 px at a 390 px viewport. A long nonwrapping context hint and the old composer column sizing caused the overflow. The composer now uses bounded two-column controls on larger screens and one column on mobile, with wrapping hints and shrinking selects. The focused knowledge Chromium workflow passes locally with added project/document mode width checks, its existing full-page axe scan, and the original conversation assertions. The full-page mobile capture was inspected. Frontend 11/11 and build pass. Verify the corrected hosted run before accepting this checkpoint.
+
 ### Phase 2 source-aware ingestion (current local checkpoint)
 
 The repository indexer now chunks eligible Markdown at headings and common code at declarations while retaining bounded chunk length and original line ranges. Format version 2 forces same-commit refresh of older chunks. Source results include a language hint, and project vector search with no associated repositories returns empty without invoking an external embedding provider. Existing durable indexing and vector storage paths are reused. Focused tests for boundaries, format upgrade, vector guard, fixture indexing and durable jobs passed 19/19; full backend 138/138, Ruff and CI-style mypy passed. Exact-SHA hosted checks remain for this checkpoint. See [source-aware ingestion](ai/SOURCE_AWARE_INGESTION.md).

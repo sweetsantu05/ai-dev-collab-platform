@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Phase 2 context selector mobile correction (current local checkpoint)
+
+The `79a54e6` context checkpoint passed hosted backend/frontend jobs and durable service verification, but both exact-SHA integration runs failed at the assistant's 390 px width check: the new unwrapped context hint expanded the page to 593 px. The composer now uses two bounded columns above 600 px and one column on mobile; labels, selects and hints shrink and wrap. The focused knowledge Chromium workflow passes locally with added 390 px project/document selection, full-page axe/width checks and the original conversation assertions. The temporary full-page mobile capture was inspected. Frontend 11/11 and build pass. Do not treat the failed CI runs as green; verify the corrected exact-SHA runs after push.
+
 ## Phase 2 source-aware ingestion (current local checkpoint)
 
 The existing repository snapshot publisher now splits Markdown at headings and common code at declarations, subject to 35-line/6,000-character bounds. It retains real source line numbers and adds a path-derived language hint to retrieval. Snapshot format 2 refreshes old chunks at the same commit; vector results use the same source metadata and an empty project skips external embedding work. See [source-aware ingestion](ai/SOURCE_AWARE_INGESTION.md). Focused indexing, GitHub, embedding and durable job tests passed 19/19; full backend 138/138, Ruff and CI-style mypy passed. Verify the previous context commit's exact-SHA hosted integration before pushing this checkpoint. PostgreSQL/pgvector quality and embedding for project documents/issues/sprints remain open.

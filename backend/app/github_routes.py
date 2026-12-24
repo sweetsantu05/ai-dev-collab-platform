@@ -537,7 +537,7 @@ def publish_index(
     db: Session, row: Connection, branch: str, commit: str, files: dict[str, str]
 ) -> None:
     if (
-        row.snapshot.get("indexed_format") == 1
+        row.snapshot.get("indexed_format") == 2
         and row.snapshot.get("indexed_commit") == commit
         and row.snapshot.get("indexed_branch") == branch
     ):
@@ -553,7 +553,7 @@ def publish_index(
         "indexed_branch": branch,
         "indexed_chunks": count,
         "indexed_mode": "keyword",
-        "indexed_format": 1,
+        "indexed_format": 2,
     }
 
 

@@ -5,6 +5,7 @@ import json
 import math
 import os
 import re
+from pathlib import PurePosixPath
 
 import httpx
 from fastapi import HTTPException
@@ -14,7 +15,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .db import Base
 from .intel_models import SourceChunk, uid
-from .retrieval import SECRET, project_repository_ids
+from .retrieval import LANGUAGE, SECRET, project_repository_ids
 
 DIMENSIONS = 64
 
@@ -175,6 +176,15 @@ def vector_search(
 ):
     require_postgres(db)
     provider, model = configuration()
+    if project_id is not None and not db.scalar(
+        select(project_repository_ids(workspace_id, project_id).exists())
+    ):
+        return {
+            "mode": "deterministic_test_vectors" if provider == "demo" else "semantic",
+            "provider": provider,
+            "model": model,
+            "sources": [],
+        }
     vector = embed([query], allow_external)[0]
     distance = ChunkVector.embedding.cosine_distance(vector)
     search = (
@@ -212,6 +222,10 @@ def vector_search(
                 "commit": chunk.commit_sha,
                 "branch": chunk.branch,
                 "repository_id": chunk.repository_id,
+                "kind": "source",
+                "language": LANGUAGE.get(
+                    PurePosixPath(chunk.path).suffix.lower(), "text"
+                ),
                 "similarity": 1 - float(score),
             }
             for chunk, score in rows

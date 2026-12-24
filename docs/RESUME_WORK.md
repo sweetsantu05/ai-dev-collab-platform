@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Phase 2 source-aware ingestion (current local checkpoint)
+
+The existing repository snapshot publisher now splits Markdown at headings and common code at declarations, subject to 35-line/6,000-character bounds. It retains real source line numbers and adds a path-derived language hint to retrieval. Snapshot format 2 refreshes old chunks at the same commit; vector results use the same source metadata and an empty project skips external embedding work. See [source-aware ingestion](ai/SOURCE_AWARE_INGESTION.md). Focused indexing, GitHub, embedding and durable job tests passed 19/19; full backend 138/138, Ruff and CI-style mypy passed. Verify the previous context commit's exact-SHA hosted integration before pushing this checkpoint. PostgreSQL/pgvector quality and embedding for project documents/issues/sprints remain open.
+
 ## Phase 2 project-scoped assistant (current local checkpoint)
 
 The assistant now supports workspace, project, repository and selected-document contexts. Durable requests and completed conversation turns persist the selected IDs; keyword and vector search apply the appropriate source boundary, with project keyword search also covering its issues and sprints. Prompt history includes only turns from the same context. Project access and selected sources are rechecked during streaming. The composer exposes the four modes using real project, repository and document APIs. See [assistant context](ai/PROJECT_ASSISTANT_CONTEXT.md). The first project-only commit `5c035be` passed backend CI, but its frontend unit job caught a non-array project test response; the current changes guard that state. The complete backend 135/135, Ruff, CI-style mypy, frontend 11/11 and build pass locally. Check exact-SHA hosted CI after the next push. Continue with RAG citation quality. No paid calls or main changes.

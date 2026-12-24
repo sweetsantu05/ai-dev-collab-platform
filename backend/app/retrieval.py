@@ -44,6 +44,19 @@ EXT = {
     ".sql",
     ".rb",
 }
+LANGUAGE = {
+    ".py": "python",
+    ".ts": "typescript",
+    ".tsx": "typescript",
+    ".js": "javascript",
+    ".jsx": "javascript",
+    ".go": "go",
+    ".rs": "rust",
+    ".sql": "sql",
+    ".rb": "ruby",
+    ".md": "markdown",
+    ".rst": "restructuredtext",
+}
 STOP = {
     "what",
     "does",
@@ -65,6 +78,38 @@ STOP = {
     "please",
     "explain",
 }
+
+CODE_BOUNDARY = re.compile(
+    r"^\s*(?:async\s+def|def|class|export\s+(?:async\s+)?function|"
+    r"(?:async\s+)?function|interface|func|fn|impl|struct)\s+\w"
+)
+
+
+def chunk_lines(path: str, body: str):
+    """Keep source line locations while separating nearby functions/headings."""
+    markdown = PurePosixPath(path).suffix.lower() in {".md", ".rst"}
+    start = 1
+    lines: list[str] = []
+    length = 0
+    in_fence = False
+    for number, line in enumerate(body.splitlines(), 1):
+        heading = markdown and not in_fence and bool(re.match(r"^#{1,6}\s", line))
+        boundary = heading or (not markdown and bool(CODE_BOUNDARY.match(line)))
+        if lines and (boundary or len(lines) == 35 or length + len(line) + 1 > 6000):
+            if any(part.strip() for part in lines):
+                yield start, number - 1, "\n".join(lines)
+            lines = []
+            length = 0
+        if len(line) > 6000:
+            continue
+        if not lines:
+            start = number
+        lines.append(line)
+        length += len(line) + 1
+        if markdown and line.lstrip().startswith(("```", "~~~")):
+            in_fence = not in_fence
+    if lines and any(part.strip() for part in lines):
+        yield start, start + len(lines) - 1, "\n".join(lines)
 
 
 def remove_snapshot(db: Session, workspace_id: str, repository_id: str):
@@ -123,11 +168,7 @@ def index_snapshot(
             or len(body.encode()) > 64000
         ):
             continue
-        lines = body.splitlines()
-        for start in range(0, len(lines), 35):
-            chunk = "\n".join(lines[start : start + 35])
-            if not chunk.strip() or len(chunk) > 6000:
-                continue
+        for first_line, last_line, chunk in chunk_lines(path, body):
             db.add(
                 SourceChunk(
                     workspace_id=workspace_id,
@@ -135,8 +176,8 @@ def index_snapshot(
                     branch=branch,
                     commit_sha=commit_sha,
                     path=path,
-                    first_line=start + 1,
-                    last_line=min(start + 35, len(lines)),
+                    first_line=first_line,
+                    last_line=last_line,
                     content_hash=hashlib.sha256(chunk.encode()).hexdigest(),
                     body=chunk,
                 )
@@ -281,6 +322,9 @@ def retrieve(
                 "title": chunk.path,
                 "text": chunk.body,
                 "repository_id": chunk.repository_id,
+                "language": LANGUAGE.get(
+                    PurePosixPath(chunk.path).suffix.lower(), "text"
+                ),
                 "branch": chunk.branch,
                 "commit": chunk.commit_sha,
                 "first_line": chunk.first_line,

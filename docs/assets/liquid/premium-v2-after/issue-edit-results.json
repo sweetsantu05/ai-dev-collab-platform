@@ -1,0 +1,19 @@
+{
+  "results": [
+    {
+      "name": "issue-edit-light-320",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "issue-edit-dark-390",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "issue-edit-light-1440",
+      "overflow": false,
+      "violations": []
+    }
+  ]
+}

@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Premium frontend v2 issue editor grouping (current)
+
+The issue detail form now gives status and priority a compact, named Workflow group and separates optional planning fields in a named group. At 320 px, planning fields use one column so the date input is not squeezed. The existing workspace Chromium journey passed, including issue save, safe markdown preview, dependency handling, drawer focus return and mobile axe; the sprint touch journey passed with an added keyboard focus/dock clearance assertion. A separate synthetic real-API capture covered the drawer at 320 px light, 390 px dark and 1440 px light, with zero full-page axe findings or page overflow. The command-palette journey also passed at all ten specified widths, including 320 px. Frontend unit tests 11/11 and production build pass. See [the audit](testing/PREMIUM_FRONTEND_V2_AUDIT.md#issue-editor-grouping). Verify this checkpoint's exact-SHA hosted checks after push. No backend or permission predicates changed.
+
 ## Premium frontend v2 tablet shell checkpoint (current)
 
 On `feature/premium-frontend-v2`, the desktop rail now scales from 220 px at 1024 px to 188 px at 768 px, with smaller shell padding and gap below 900 px. The project work area measures 529 px at 768 px in the rendered synthetic fixture. Four light/dark project captures at 768/1024 px were inspected; all passed full-page axe, width and navigation-label clipping checks. The existing command-palette/navigation Chromium journey passed with a new 768 px rail/work-area assertion, as did 11 frontend unit tests and the production build. See [the v2 audit](testing/PREMIUM_FRONTEND_V2_AUDIT.md#tablet-shell-checkpoint). No backend, auth, project API or dashboard behavior changed. Keep draft PR #2 open; check this checkpoint's exact-SHA CI after push. Continue the rest of the shell/mobile dock and task hierarchy work.

@@ -4,6 +4,8 @@ The premium frontend v2 baseline is recorded in [the new audit](testing/PREMIUM_
 
 The tablet rail checkpoint measured main CSS at 37.56 kB (8.49 kB gzip) and main JS at 322.86 kB (102.20 kB gzip). The synthetic 768 px project view's main region measured 529 px after the shell change. This is geometry and build-size evidence, not a new latency measurement.
 
+The issue editor grouping measured deferred Projects CSS at 15.39 kB (3.39 kB gzip) versus the v2 baseline 14.54 kB (3.21 kB gzip), and deferred Projects JS at 42.74 kB (10.42 kB gzip) versus 42.56 kB (10.37 kB gzip). Main JS remained 322.86 kB (102.20 kB gzip). No drawer interaction latency was measured.
+
 The [premium frontend audit](PREMIUM_FRONTEND_AUDIT.md) records the earlier alternating local Chromium landing sample and its limits. The Aurora shell checkpoint made no new LCP or INP measurement. It should not inherit the prior timing as a new result.
 
 | Production asset | Before Aurora (`89d3e58`) | Aurora shell build |

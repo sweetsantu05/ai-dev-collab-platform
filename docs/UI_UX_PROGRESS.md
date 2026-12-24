@@ -1,5 +1,9 @@
 # DevCollab Liquid progress
 
+### Premium frontend v2 issue editor hierarchy
+
+The issue drawer now places status and priority side by side near the description, with the remaining planning fields in a separate named group. This shortens the common editing path on a 390 px screen without hiding optional controls. At 320 px the optional fields use one column. [Three edited drawer captures](assets/liquid/premium-v2-after/) were inspected; all passed axe and horizontal-width checks. Existing issue save, dependency navigation and drawer focus return passed in the workspace browser journey. Keyboard focus on the emulated-touch board's status control clears the mobile dock.
+
 ### Premium frontend v2 tablet rail
 
 At 768 px the expanded rail narrows to 188 px, leaving a 529 px main area in the rendered project fixture. The rail reaches 220 px by 1024 px; compact mode and the under-768 px mobile dock retain their behavior. [Four tablet captures](assets/liquid/premium-v2-after/) were inspected in both themes. Full-page axe, page width and navigation-label clipping checks passed; the command-palette journey still passes its keyboard, tenant-switching and compact preference assertions.

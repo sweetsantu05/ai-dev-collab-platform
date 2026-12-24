@@ -1,5 +1,9 @@
 # Development progress
 
+### Premium frontend v2 issue editor grouping (current)
+
+The issue drawer keeps its existing versioned PATCH form and all fields, grouping Status/Priority in a compact Workflow fieldset and Type/Labels/Estimate/Due date/Assignee/Sprint in Planning details. Both groups have legends for screen readers; the 320 px layout places planning fields in one column. Synthetic real-API [320 light, 390 dark and 1440 light captures](assets/liquid/premium-v2-after/) passed full-page axe and width checks. The existing workspace browser journey passed its issue save, markdown safety, dependency, focus restoration and mobile accessibility assertions, with checks for both named groups. The sprint touch journey passed its status persistence and new keyboard focus clearance above the mobile dock. Command-palette navigation passed at all ten requested widths. Unit tests passed 11/11; the production build passed. Deferred Projects CSS is 15.39 kB/3.39 kB gzip and JS 42.74 kB/10.42 kB gzip. No backend or concurrency change.
+
 ### Premium frontend v2 tablet shell (current)
 
 The existing tablet sidebar now uses a fluid 188–220 px width and reduced gap/padding at 768–1100 px, retaining navigation labels and the compact preference. A real API synthetic project fixture produced four inspected [light/dark 768/1024 px captures](assets/liquid/premium-v2-after/). All four had zero full-page axe violations, horizontal overflow or clipped navigation links. At 768 px the rail measured 188 px and the main region 529 px. The existing command-palette/browser navigation journey passed with an added tablet geometry assertion; all 11 unit tests and the TypeScript/Vite build passed. Main CSS measured 37.56 kB/8.49 kB gzip; main JS stayed 322.86 kB/102.20 kB gzip. No backend or permission changes.

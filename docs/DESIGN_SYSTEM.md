@@ -14,6 +14,8 @@ The light `--warning` token is `#895514` after the 390px board audit exposed ins
 
 Premium frontend v2 keeps disabled controls opaque, using `--muted` on `--surface-alt` and a separate accent-soft treatment for disabled primary actions. Disabled reasons are visible next to capability-gated controls and can be attached with `aria-describedby`; the repository embedding action is the first example. Native `disabled` behavior is preserved.
 
+The issue editor uses named fieldsets for common workflow choices and secondary planning metadata. At compact widths the workflow pair stays visible together; below 360 px planning fields take a full row each to fit native date inputs. The underlying versioned form retains every field and its existing save behavior.
+
 Color roles: porcelain/obsidian canvas; solid white/graphite content; violet actions and selection; glacier secondary accent; explicit readable success/warning/danger tokens. Primary buttons use a separate foreground token per theme. Body14px/1.55; labels13px; captions12px; eyebrow10px; page titles24–28px; section titles18px. Marketing display typography will be a separate scale.
 
 ## Material roles

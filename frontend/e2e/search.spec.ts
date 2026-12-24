@@ -61,7 +61,7 @@ test('command palette supports keyboard navigation, deep links, theme and tenant
  await expect(dialog.getByText('No matching commands or records.')).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
  await page.keyboard.press('Escape');
- for(const width of [360,390,768,1024,1440,1920]){
+ for(const width of [320,360,390,428,480,768,1024,1280,1440,1920]){
   await page.setViewportSize({width,height:900});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   if(width===768){

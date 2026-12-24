@@ -149,6 +149,12 @@ test("sprint creation assignment progress and completion preserve unfinished wor
     await expect(board).toBeVisible();
     expect(await mobile.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     const statusControl = mobile.getByLabel("Move " + issues[1].identifier);
+    await statusControl.focus();
+    const dockClearance = await statusControl.evaluate((control) => ({
+      controlBottom: control.getBoundingClientRect().bottom,
+      dockTop: document.querySelector(".mobile-dock")!.getBoundingClientRect().top,
+    }));
+    expect(dockClearance.controlBottom).toBeLessThanOrEqual(dockClearance.dockTop);
     await statusControl.tap();
     await statusControl.selectOption("todo");
     await expect(statusControl).toHaveValue("todo");

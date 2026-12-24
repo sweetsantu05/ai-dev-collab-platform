@@ -1,5 +1,27 @@
 # DevCollab Liquid progress
 
+### Kanban theme transition contrast
+
+The board's lane background now switches with the theme in the same frame as its text. The previous 220 ms lane background transition produced a measured 3.24:1 intermediate contrast in hosted Chromium. Border and shadow feedback remain. The affected workspace browser journey passed twice locally with its dark-theme axe check.
+
+### Private conversation revocation recovery
+
+When a selected private conversation is revoked, the channel list and live socket may update in either order. The collaboration view now retains a generic “Session expired or access revoked” state for an explicitly selected missing channel instead of silently switching the thread to a public channel. Its name and messages are absent. The focused two-browser workflow checks the stored revocation, denied REST access, live status, stale deep link and existing notification behavior. No private-channel permission changes were made.
+
+Both the socket closure and missing-channel paths use one padded unavailable state with a heading and a link-free direction to choose another visible channel. The [390 px dark capture](assets/liquid/premium-v2-after/private-channel-unavailable-dark-390.png) passed full-page axe and width checks.
+
+### Premium frontend v2 issue editor hierarchy
+
+The issue drawer now places status and priority side by side near the description, with the remaining planning fields in a separate named group. This shortens the common editing path on a 390 px screen without hiding optional controls. At 320 px the optional fields use one column. [Three edited drawer captures](assets/liquid/premium-v2-after/) were inspected; all passed axe and horizontal-width checks. Existing issue save, dependency navigation and drawer focus return passed in the workspace browser journey. Keyboard focus on the emulated-touch board's status control clears the mobile dock.
+
+### Premium frontend v2 tablet rail
+
+At 768 px the expanded rail narrows to 188 px, leaving a 529 px main area in the rendered project fixture. The rail reaches 220 px by 1024 px; compact mode and the under-768 px mobile dock retain their behavior. [Four tablet captures](assets/liquid/premium-v2-after/) were inspected in both themes. Full-page axe, page width and navigation-label clipping checks passed; the command-palette journey still passes its keyboard, tenant-switching and compact preference assertions.
+
+### Premium frontend v2 disabled controls
+
+The shared disabled button now uses theme tokens for a readable label and surface. In the repository view, a capability-specific explanation sits beside the disabled embedding action and supplies its accessible description. The synthetic repository browser flow and both theme axe checks pass. Full light desktop and dark 390 px captures are in `assets/liquid/premium-v2-after/`. Enabled state, consent and backend rules remain unchanged.
+
 ### Aurora compact issue filters (2026-12-23)
 
 At 760px and below, issue search stays visible while the advanced filters can be expanded from a named button with `aria-expanded` and an active-filter count. Existing server queries and desktop controls remain in use. The 54-issue pagination journey confirmed an urgent priority selection persists through collapse, expansion and desktop resizing. [Light collapsed](assets/liquid/aurora-filters/collapsed-light-390.png), [light expanded](assets/liquid/aurora-filters/expanded-light-390.png), and [dark collapsed](assets/liquid/aurora-filters/collapsed-dark-390.png) 390px captures were reviewed; the two light states had zero scoped axe violations and no page overflow. Full filter-combination and physical-device acceptance remains open.

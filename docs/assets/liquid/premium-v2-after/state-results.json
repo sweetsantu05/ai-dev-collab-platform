@@ -1,0 +1,34 @@
+{
+  "results": [
+    {
+      "name": "projects-empty-dark-390",
+      "observedPath": "/projects",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "workspace-error-dark-390",
+      "observedPath": "/overview",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "workspace-loading-dark-390",
+      "observedPath": "/overview",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "initial-loading-dark-390",
+      "observedPath": "/overview",
+      "overflow": false,
+      "violations": []
+    },
+    {
+      "name": "workspaces-empty-light-390",
+      "observedPath": "/workspaces",
+      "overflow": false,
+      "violations": []
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "baseURL": "http://localhost:15176",
+  "browser": "156.0.8078.79",
+  "sample": "Local Vite development server, no throttling",
+  "results": [
+    {
+      "name": "landing",
+      "width": 390,
+      "trial": 1,
+      "fcp": 764,
+      "lcp": 1020,
+      "cls": 0.012820512820512822,
+      "observedPath": "/"
+    },
+    {
+      "name": "landing",
+      "width": 390,
+      "trial": 2,
+      "fcp": 584,
+      "lcp": 840,
+      "cls": 0.012820512820512822,
+      "observedPath": "/"
+    },
+    {
+      "name": "landing",
+      "width": 390,
+      "trial": 3,
+      "fcp": 580,
+      "lcp": 848,
+      "cls": 0.012820512820512822,
+      "observedPath": "/"
+    },
+    {
+      "name": "landing",
+      "width": 1440,
+      "trial": 1,
+      "fcp": 652,
+      "lcp": 1148,
+      "cls": 0.013744212962962963,
+      "observedPath": "/"
+    },
+    {
+      "name": "landing",
+      "width": 1440,
+      "trial": 2,
+      "fcp": 624,
+      "lcp": 1096,
+      "cls": 0.013744212962962963,
+      "observedPath": "/"
+    },
+    {
+      "name": "landing",
+      "width": 1440,
+      "trial": 3,
+      "fcp": 588,
+      "lcp": 968,
+      "cls": 0.013744212962962963,
+      "observedPath": "/"
+    },
+    {
+      "name": "overview",
+      "width": 390,
+      "trial": 1,
+      "fcp": 500,
+      "lcp": 1376,
+      "cls": 0.004375503323836657,
+      "observedPath": "/overview"
+    },
+    {
+      "name": "overview",
+      "width": 390,
+      "trial": 2,
+      "fcp": 464,
+      "lcp": 1348,
+      "cls": 0.004375503323836657,
+      "observedPath": "/overview"
+    },
+    {
+      "name": "overview",
+      "width": 390,
+      "trial": 3,
+      "fcp": 572,
+      "lcp": 1440,
+      "cls": 0.004375503323836657,
+      "observedPath": "/overview"
+    },
+    {
+      "name": "overview",
+      "width": 1440,
+      "trial": 1,
+      "fcp": 544,
+      "lcp": 1604,
+      "cls": 0.029245663941936728,
+      "observedPath": "/overview"
+    },
+    {
+      "name": "overview",
+      "width": 1440,
+      "trial": 2,
+      "fcp": 564,
+      "lcp": 1604,
+      "cls": 0.029245663941936728,
+      "observedPath": "/overview"
+    },
+    {
+      "name": "overview",
+      "width": 1440,
+      "trial": 3,
+      "fcp": 552,
+      "lcp": 1468,
+      "cls": 0.029245663941936728,
+      "observedPath": "/overview"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "results": [
+    {
+      "name": "projects-light-768-tablet-rail",
+      "overflow": false,
+      "railWidth": 188,
+      "mainWidth": 529,
+      "labelsClipped": false,
+      "violations": []
+    },
+    {
+      "name": "projects-dark-768-tablet-rail",
+      "overflow": false,
+      "railWidth": 188,
+      "mainWidth": 529,
+      "labelsClipped": false,
+      "violations": []
+    },
+    {
+      "name": "projects-light-1024-tablet-rail",
+      "overflow": false,
+      "railWidth": 220,
+      "mainWidth": 742,
+      "labelsClipped": false,
+      "violations": []
+    },
+    {
+      "name": "projects-dark-1024-tablet-rail",
+      "overflow": false,
+      "railWidth": 220,
+      "mainWidth": 742,
+      "labelsClipped": false,
+      "violations": []
+    }
+  ]
+}

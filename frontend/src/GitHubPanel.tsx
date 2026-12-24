@@ -157,6 +157,14 @@ export function GitHubPanel({
         accessToken,
       ),
   });
+  const embeddingReason = (repo: Repo) => {
+    if (!repo.indexed_commit) return "Index a source snapshot before generating embeddings.";
+    if (embedding.isPending) return "Checking embedding availability…";
+    if (embedding.error) return "Embedding availability could not be loaded.";
+    if (!embedding.data.database_supported) return "Vector storage is unavailable in this environment.";
+    if (embedding.data.provider === "disabled") return "An embedding provider is not configured.";
+    return null;
+  };
   return (
     <section className="repository-workspace" aria-label="Repository browser">
       <header className="repository-workspace-header">
@@ -310,6 +318,7 @@ export function GitHubPanel({
             Disconnect
           </button>
           <button
+            aria-describedby={embeddingReason(repo) ? "embedding-reason-" + repo.id : undefined}
             disabled={
               change.isPending ||
               !repo.indexed_commit ||
@@ -325,6 +334,9 @@ export function GitHubPanel({
           >
             Generate embeddings
           </button>
+          {embeddingReason(repo) && (
+            <p id={"embedding-reason-" + repo.id}>{embeddingReason(repo)}</p>
+          )}
           {repo.embedded_model && (
             <p>
               Vectors: {repo.embedded_chunks} chunks · {repo.embedded_provider}{" "}

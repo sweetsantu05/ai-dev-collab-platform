@@ -810,7 +810,8 @@ function IssueDetail({
               <div className="issue-description-heading"><span>Description</span><div className="view-toggle" aria-label="Description mode"><button type="button" aria-pressed={!descriptionPreview} onClick={() => setDescriptionPreview(false)}>Write</button><button type="button" aria-pressed={descriptionPreview} onClick={() => setDescriptionPreview(true)}>Preview</button></div></div>
               {descriptionPreview ? <><input type="hidden" name="description" value={descriptionText} /><div className="issue-markdown-preview" aria-label="Description preview"><IssueMarkdown body={descriptionText} /></div></> : <textarea aria-label="Description" name="description" value={descriptionText} onChange={(e) => setDescriptionText(e.target.value)} />}
             </div>
-            <div className="columns">
+            <fieldset className="issue-workflow-fields">
+              <legend>Workflow</legend>
               <label>
                 Status
                 <select name="status" defaultValue={i.status}>
@@ -823,6 +824,9 @@ function IssueDetail({
                   <Options values={["low", "medium", "high", "urgent"]} />
                 </select>
               </label>
+            </fieldset>
+            <fieldset className="issue-planning-fields">
+              <legend>Planning details</legend>
               <label>
                 Type
                 <select name="type" defaultValue={i.type}>
@@ -886,7 +890,7 @@ function IssueDetail({
                   ))}
                 </select>
               </label>
-            </div>
+            </fieldset>
           </Form>
         )}
         {workspace.role !== "viewer" && !archived && (

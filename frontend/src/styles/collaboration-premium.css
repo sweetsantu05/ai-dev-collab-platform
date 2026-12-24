@@ -8,6 +8,10 @@
 .channel-sidebar details summary { cursor: pointer; font-size: 12px; font-weight: 600; }
 .channel-sidebar details form { margin-top: 12px; }
 .channel-thread-card { padding: 0; }
+.channel-unavailable { display: grid; align-content: center; gap: 9px; min-height: 250px; padding: 24px; }
+.channel-unavailable h2 { margin: 0; font-size: 18px; }
+.channel-unavailable p { margin: 0; color: var(--muted); font-size: 13px; }
+.channel-unavailable [role="status"] { color: var(--ink); }
 .channel-thread { display: grid; grid-template-rows: auto auto auto minmax(180px,1fr) auto auto; gap: 12px; min-width: 0; padding: 20px; }
 .channel-thread-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .channel-thread-title { margin: 0; font-size: 18px; letter-spacing: -.025em; }

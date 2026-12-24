@@ -1,6 +1,6 @@
 # Release checklist
 
-The draft PR is the review surface. Record the exact commit and the Actions run when a gate passes. A run for an earlier commit is historical evidence. [Draft PR #1](https://github.com/sweetsantu05/ai-dev-collab-platform/pull/1)
+PR #1 was merged into `main` at `0bf099eea3d1d19109822e7adf9580ee2f7b140f`; its push Actions run `51338858648` passed. The new frontend v2 branch is a separate review surface. Record each proposed SHA and its Actions run; an earlier run is historical evidence. [Merged PR #1](https://github.com/sweetsantu05/ai-dev-collab-platform/pull/1) and the [Phase 1 audit](testing/PREMIUM_FRONTEND_V2_AUDIT.md) provide the baseline.
 
 | Gate | Current evidence and remaining work |
 |---|---|

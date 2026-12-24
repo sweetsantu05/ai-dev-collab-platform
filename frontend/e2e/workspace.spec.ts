@@ -16,6 +16,8 @@ test("guided setup creates a real workspace and project work persists", async ({
     .fill("browser-" + randomUUID() + "@example.com");
   await page.getByLabel("Password", { exact: true }).fill(randomUUID());
   await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("heading", { name: "Bring your work together" })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByLabel("Workspace name").fill("Browser lab");
   await page.getByRole("button", { name: "Create workspace" }).click();
   await expect(page).toHaveURL(/\/overview$/);
@@ -96,6 +98,8 @@ test("guided setup creates a real workspace and project work persists", async ({
   const secondIssueId = new URL(secondIssueUrl).searchParams.get("issue");
   expect(secondIssueId).toBeTruthy();
   const detailForm = page.locator("form").filter({ has: page.getByRole("button", { name: "Save issue", exact: true }) });
+  await expect(detailForm.getByRole("group", { name: "Workflow" }).getByLabel("Status")).toBeVisible();
+  await expect(detailForm.getByRole("group", { name: "Planning details" }).getByLabel("Sprint")).toBeVisible();
   const description = "# Rollout plan\n\nSafe **markdown** and [docs](https://example.com).\n\n<img src=x onerror=alert(1)>";
   await detailForm.getByRole("textbox", { name: "Description", exact: true }).fill(description);
   await page.getByRole("button", { name: "Preview", exact: true }).click();

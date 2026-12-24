@@ -76,8 +76,16 @@ button:active:not(:disabled),
   border-color: transparent;
 }
 button:disabled {
-  opacity: 0.55;
+  opacity: 1;
   cursor: not-allowed;
+  color: var(--muted);
+  background: var(--surface-alt);
+  border-color: var(--line);
+  box-shadow: none;
+}
+.primary:disabled {
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 input,
 select,
@@ -378,6 +386,21 @@ article,
 .loading .brandmark {
   animation: breathe 1.4s ease-in-out infinite;
 }
+.initial-loading {
+  max-width: 440px;
+  margin: min(24vh, 180px) auto 0;
+  padding: var(--space-6);
+}
+.initial-loading h1,
+.workspace-load-error h1,
+.workspace-pending h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(20px, 3vw, 26px);
+  letter-spacing: -0.03em;
+}
+.initial-loading .loading { padding-inline: 0; }
+.workspace-load-error { display: grid; gap: var(--space-4); }
 .workspace-pending {
   display: grid;
   gap: var(--space-3);

@@ -1,5 +1,9 @@
 # DevCollab Liquid progress
 
+### Premium frontend v2 disabled controls
+
+The shared disabled button now uses theme tokens for a readable label and surface. In the repository view, a capability-specific explanation sits beside the disabled embedding action and supplies its accessible description. The synthetic repository browser flow and both theme axe checks pass. Full light desktop and dark 390 px captures are in `assets/liquid/premium-v2-after/`. Enabled state, consent and backend rules remain unchanged.
+
 ### Aurora compact issue filters (2026-12-23)
 
 At 760px and below, issue search stays visible while the advanced filters can be expanded from a named button with `aria-expanded` and an active-filter count. Existing server queries and desktop controls remain in use. The 54-issue pagination journey confirmed an urgent priority selection persists through collapse, expansion and desktop resizing. [Light collapsed](assets/liquid/aurora-filters/collapsed-light-390.png), [light expanded](assets/liquid/aurora-filters/expanded-light-390.png), and [dark collapsed](assets/liquid/aurora-filters/collapsed-dark-390.png) 390px captures were reviewed; the two light states had zero scoped axe violations and no page overflow. Full filter-combination and physical-device acceptance remains open.

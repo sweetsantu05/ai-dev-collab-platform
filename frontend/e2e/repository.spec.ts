@@ -11,7 +11,11 @@ test('synthetic repository indexing produces cited sources and disconnect clears
  expect(created.status()).toBe(201);
  const workspace=await created.json();
  await page.goto('/repositories');
- await page.getByRole('button',{name:'Connect repository'}).click();
+ const [connected]=await Promise.all([
+  page.waitForResponse(response=>new URL(response.url()).pathname==='/api/v1/workspaces/'+workspace.id+'/github' && response.request().method()==='POST'),
+  page.getByRole('button',{name:'Connect repository'}).click(),
+ ]);
+ expect(connected.status()).toBe(201);
  const connections=await page.request.get('/api/v1/workspaces/'+workspace.id+'/github',{headers});
  expect(connections.status()).toBe(200);
  const repositoryId=(await connections.json())[0].id;
@@ -21,22 +25,32 @@ test('synthetic repository indexing produces cited sources and disconnect clears
  await page.getByRole('button',{name:'Show all repositories'}).click();
  await expect(page).toHaveURL(/\/repositories$/);
  await expect(page.locator('.repository-directory-heading')).toBeFocused();
+ await expect(page.getByText('Index a source snapshot before generating embeddings.')).toBeVisible();
  await page.getByRole('button',{name:'Index source snapshot'}).click();
  await expect(page.getByRole('status').filter({hasText:'Index published'})).toBeVisible();
  await expect(page.getByText(/Keyword index · 2 chunks/)).toBeVisible();
+ const embeddingResponse=await page.request.get('/api/v1/workspaces/'+workspace.id+'/github/embedding-capabilities',{headers});
+ expect(embeddingResponse.status()).toBe(200);
+ const embeddingCapabilities=await embeddingResponse.json();
+ if(!embeddingCapabilities.database_supported || embeddingCapabilities.provider==='disabled'){
+  await expect(page.getByRole('button',{name:'Generate embeddings'})).toBeDisabled();
+  await expect(page.locator('[id^="embedding-reason-"]')).toBeVisible();
+ }else{
+  await expect(page.getByRole('button',{name:'Generate embeddings'})).toBeEnabled();
+ }
  await page.getByLabel('Search indexed source').fill('normalization');
  await page.getByRole('button',{name:'Search sources'}).click();
  await expect(page.getByRole('heading',{name:'README.md',exact:true})).toBeVisible();
  await expect(page.getByText(/Lines 1–2/)).toBeVisible();
  expect((await new AxeBuilder({page}).include('.repository-workspace').analyze()).violations).toEqual([]);
  await page.evaluate(()=>window.scrollTo(0,0));
- await page.screenshot({path:'/tmp/devcollab-repository-workspace-light.png'});
+ await page.screenshot({path:'/tmp/devcollab-repository-workspace-light.png',fullPage:true});
  await page.getByRole('button',{name:'Switch to dark theme',exact:true}).click();
  await page.setViewportSize({width:390,height:844});
  await page.evaluate(()=>window.scrollTo(0,0));
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
  expect((await new AxeBuilder({page}).include('.repository-workspace').analyze()).violations).toEqual([]);
- await page.screenshot({path:'/tmp/devcollab-repository-workspace-dark-mobile.png'});
+ await page.screenshot({path:'/tmp/devcollab-repository-workspace-dark-mobile.png',fullPage:true});
  await page.setViewportSize({width:1440,height:900});
  await page.getByRole('button',{name:'Switch to light theme',exact:true}).click();
  await page.getByRole('link',{name:'AI studio',exact:true}).click();

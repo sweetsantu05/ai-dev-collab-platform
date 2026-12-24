@@ -76,8 +76,16 @@ button:active:not(:disabled),
   border-color: transparent;
 }
 button:disabled {
-  opacity: 0.55;
+  opacity: 1;
   cursor: not-allowed;
+  color: var(--muted);
+  background: var(--surface-alt);
+  border-color: var(--line);
+  box-shadow: none;
+}
+.primary:disabled {
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 input,
 select,

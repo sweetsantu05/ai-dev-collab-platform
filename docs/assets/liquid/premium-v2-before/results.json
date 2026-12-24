@@ -1,0 +1,1627 @@
+{
+  "baseline": "0bf099eea3d1d19109822e7adf9580ee2f7b140f",
+  "baseURL": "http://localhost:15176",
+  "results": [
+    {
+      "name": "landing",
+      "path": "/",
+      "observedPath": "/",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "landing",
+      "path": "/",
+      "observedPath": "/",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "landing",
+      "path": "/",
+      "observedPath": "/",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "landing",
+      "path": "/",
+      "observedPath": "/",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "landing",
+      "path": "/",
+      "observedPath": "/",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "landing",
+      "path": "/",
+      "observedPath": "/",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "login",
+      "path": "/login",
+      "observedPath": "/login",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "login",
+      "path": "/login",
+      "observedPath": "/login",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "login",
+      "path": "/login",
+      "observedPath": "/login",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "login",
+      "path": "/login",
+      "observedPath": "/login",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "login",
+      "path": "/login",
+      "observedPath": "/login",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "login",
+      "path": "/login",
+      "observedPath": "/login",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "registration",
+      "path": "/register",
+      "observedPath": "/register",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "registration",
+      "path": "/register",
+      "observedPath": "/register",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "registration",
+      "path": "/register",
+      "observedPath": "/register",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "registration",
+      "path": "/register",
+      "observedPath": "/register",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "registration",
+      "path": "/register",
+      "observedPath": "/register",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "registration",
+      "path": "/register",
+      "observedPath": "/register",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "forgot",
+      "path": "/forgot-password",
+      "observedPath": "/forgot-password",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "forgot",
+      "path": "/forgot-password",
+      "observedPath": "/forgot-password",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "forgot",
+      "path": "/forgot-password",
+      "observedPath": "/forgot-password",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "forgot",
+      "path": "/forgot-password",
+      "observedPath": "/forgot-password",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "forgot",
+      "path": "/forgot-password",
+      "observedPath": "/forgot-password",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "forgot",
+      "path": "/forgot-password",
+      "observedPath": "/forgot-password",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "reset",
+      "path": "/reset-password",
+      "observedPath": "/reset-password",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "reset",
+      "path": "/reset-password",
+      "observedPath": "/reset-password",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "reset",
+      "path": "/reset-password",
+      "observedPath": "/reset-password",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "reset",
+      "path": "/reset-password",
+      "observedPath": "/reset-password",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "reset",
+      "path": "/reset-password",
+      "observedPath": "/reset-password",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "reset",
+      "path": "/reset-password",
+      "observedPath": "/reset-password",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "verification",
+      "path": "/verify-email",
+      "observedPath": "/verify-email",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "verification",
+      "path": "/verify-email",
+      "observedPath": "/verify-email",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "verification",
+      "path": "/verify-email",
+      "observedPath": "/verify-email",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "verification",
+      "path": "/verify-email",
+      "observedPath": "/verify-email",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "verification",
+      "path": "/verify-email",
+      "observedPath": "/verify-email",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "verification",
+      "path": "/verify-email",
+      "observedPath": "/verify-email",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "overview",
+      "path": "/overview",
+      "observedPath": "/overview",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "overview",
+      "path": "/overview",
+      "observedPath": "/overview",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "overview",
+      "path": "/overview",
+      "observedPath": "/overview",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "overview",
+      "path": "/overview",
+      "observedPath": "/overview",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "overview",
+      "path": "/overview",
+      "observedPath": "/overview",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "overview",
+      "path": "/overview",
+      "observedPath": "/overview",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "onboarding",
+      "path": "/onboarding",
+      "observedPath": "/onboarding",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "onboarding",
+      "path": "/onboarding",
+      "observedPath": "/onboarding",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "onboarding",
+      "path": "/onboarding",
+      "observedPath": "/onboarding",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "onboarding",
+      "path": "/onboarding",
+      "observedPath": "/onboarding",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "onboarding",
+      "path": "/onboarding",
+      "observedPath": "/onboarding",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "onboarding",
+      "path": "/onboarding",
+      "observedPath": "/onboarding",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "my-work",
+      "path": "/my-work",
+      "observedPath": "/my-work",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "my-work",
+      "path": "/my-work",
+      "observedPath": "/my-work",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "my-work",
+      "path": "/my-work",
+      "observedPath": "/my-work",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "my-work",
+      "path": "/my-work",
+      "observedPath": "/my-work",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "my-work",
+      "path": "/my-work",
+      "observedPath": "/my-work",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "my-work",
+      "path": "/my-work",
+      "observedPath": "/my-work",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "projects",
+      "path": "/projects",
+      "observedPath": "/projects",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "projects",
+      "path": "/projects",
+      "observedPath": "/projects",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "projects",
+      "path": "/projects",
+      "observedPath": "/projects",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "projects",
+      "path": "/projects",
+      "observedPath": "/projects",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "projects",
+      "path": "/projects",
+      "observedPath": "/projects",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "projects",
+      "path": "/projects",
+      "observedPath": "/projects",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "project-overview",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Overview",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "project-overview",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Overview",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "project-overview",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Overview",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "project-overview",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Overview",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "project-overview",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Overview",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "project-overview",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Overview",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "board",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Board",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "board",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Board",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "board",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Board",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "board",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Board",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "board",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Board",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "board",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Board",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "issues",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Issues",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "issues",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Issues",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "issues",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Issues",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "issues",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Issues",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "issues",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Issues",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "issues",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Issues",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "backlog",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Backlog",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "backlog",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Backlog",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "backlog",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Backlog",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "backlog",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Backlog",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "backlog",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Backlog",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "backlog",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Backlog",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "sprints",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Sprints",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "sprints",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Sprints",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "sprints",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Sprints",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "sprints",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Sprints",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "sprints",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Sprints",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "sprints",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?tab=Sprints",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "issue-detail",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?issue=8f5d3e5c-a44e-4143-ae25-0563acb5d291",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "issue-detail",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?issue=8f5d3e5c-a44e-4143-ae25-0563acb5d291",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "issue-detail",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?issue=8f5d3e5c-a44e-4143-ae25-0563acb5d291",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "issue-detail",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?issue=8f5d3e5c-a44e-4143-ae25-0563acb5d291",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "issue-detail",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?issue=8f5d3e5c-a44e-4143-ae25-0563acb5d291",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "issue-detail",
+      "path": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131?issue=8f5d3e5c-a44e-4143-ae25-0563acb5d291",
+      "observedPath": "/projects/e7b4023b-b38d-4688-b014-ed7c13f74131",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "assistant",
+      "path": "/intelligence?view=assistant",
+      "observedPath": "/intelligence",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "assistant",
+      "path": "/intelligence?view=assistant",
+      "observedPath": "/intelligence",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "assistant",
+      "path": "/intelligence?view=assistant",
+      "observedPath": "/intelligence",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "assistant",
+      "path": "/intelligence?view=assistant",
+      "observedPath": "/intelligence",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "assistant",
+      "path": "/intelligence?view=assistant",
+      "observedPath": "/intelligence",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "assistant",
+      "path": "/intelligence?view=assistant",
+      "observedPath": "/intelligence",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "reviews",
+      "path": "/intelligence",
+      "observedPath": "/intelligence",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "reviews",
+      "path": "/intelligence",
+      "observedPath": "/intelligence",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "reviews",
+      "path": "/intelligence",
+      "observedPath": "/intelligence",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "reviews",
+      "path": "/intelligence",
+      "observedPath": "/intelligence",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "reviews",
+      "path": "/intelligence",
+      "observedPath": "/intelligence",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "reviews",
+      "path": "/intelligence",
+      "observedPath": "/intelligence",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "knowledge",
+      "path": "/intelligence?view=knowledge",
+      "observedPath": "/intelligence",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "knowledge",
+      "path": "/intelligence?view=knowledge",
+      "observedPath": "/intelligence",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "knowledge",
+      "path": "/intelligence?view=knowledge",
+      "observedPath": "/intelligence",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "knowledge",
+      "path": "/intelligence?view=knowledge",
+      "observedPath": "/intelligence",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "knowledge",
+      "path": "/intelligence?view=knowledge",
+      "observedPath": "/intelligence",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "knowledge",
+      "path": "/intelligence?view=knowledge",
+      "observedPath": "/intelligence",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "repositories",
+      "path": "/repositories",
+      "observedPath": "/repositories",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "repositories",
+      "path": "/repositories",
+      "observedPath": "/repositories",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "repositories",
+      "path": "/repositories",
+      "observedPath": "/repositories",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "repositories",
+      "path": "/repositories",
+      "observedPath": "/repositories",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "repositories",
+      "path": "/repositories",
+      "observedPath": "/repositories",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "repositories",
+      "path": "/repositories",
+      "observedPath": "/repositories",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "messaging",
+      "path": "/collaboration",
+      "observedPath": "/collaboration",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "messaging",
+      "path": "/collaboration",
+      "observedPath": "/collaboration",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "messaging",
+      "path": "/collaboration",
+      "observedPath": "/collaboration",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "messaging",
+      "path": "/collaboration",
+      "observedPath": "/collaboration",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "messaging",
+      "path": "/collaboration",
+      "observedPath": "/collaboration",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "messaging",
+      "path": "/collaboration",
+      "observedPath": "/collaboration",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "analytics",
+      "path": "/analytics",
+      "observedPath": "/analytics",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "analytics",
+      "path": "/analytics",
+      "observedPath": "/analytics",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "analytics",
+      "path": "/analytics",
+      "observedPath": "/analytics",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "analytics",
+      "path": "/analytics",
+      "observedPath": "/analytics",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "analytics",
+      "path": "/analytics",
+      "observedPath": "/analytics",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "analytics",
+      "path": "/analytics",
+      "observedPath": "/analytics",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "audit",
+      "path": "/audit",
+      "observedPath": "/audit",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "audit",
+      "path": "/audit",
+      "observedPath": "/audit",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "audit",
+      "path": "/audit",
+      "observedPath": "/audit",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "audit",
+      "path": "/audit",
+      "observedPath": "/audit",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "audit",
+      "path": "/audit",
+      "observedPath": "/audit",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "audit",
+      "path": "/audit",
+      "observedPath": "/audit",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "members",
+      "path": "/team",
+      "observedPath": "/team",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "members",
+      "path": "/team",
+      "observedPath": "/team",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "members",
+      "path": "/team",
+      "observedPath": "/team",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "members",
+      "path": "/team",
+      "observedPath": "/team",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "members",
+      "path": "/team",
+      "observedPath": "/team",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "members",
+      "path": "/team",
+      "observedPath": "/team",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "account",
+      "path": "/account",
+      "observedPath": "/account",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "account",
+      "path": "/account",
+      "observedPath": "/account",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "account",
+      "path": "/account",
+      "observedPath": "/account",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "account",
+      "path": "/account",
+      "observedPath": "/account",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "account",
+      "path": "/account",
+      "observedPath": "/account",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "account",
+      "path": "/account",
+      "observedPath": "/account",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "workspaces",
+      "path": "/workspaces",
+      "observedPath": "/workspaces",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "workspaces",
+      "path": "/workspaces",
+      "observedPath": "/workspaces",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "workspaces",
+      "path": "/workspaces",
+      "observedPath": "/workspaces",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "workspaces",
+      "path": "/workspaces",
+      "observedPath": "/workspaces",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "workspaces",
+      "path": "/workspaces",
+      "observedPath": "/workspaces",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "workspaces",
+      "path": "/workspaces",
+      "observedPath": "/workspaces",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "not-found",
+      "path": "/not-a-route",
+      "observedPath": "/not-a-route",
+      "width": 390,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "not-found",
+      "path": "/not-a-route",
+      "observedPath": "/not-a-route",
+      "width": 768,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "not-found",
+      "path": "/not-a-route",
+      "observedPath": "/not-a-route",
+      "width": 1440,
+      "theme": "light",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "not-found",
+      "path": "/not-a-route",
+      "observedPath": "/not-a-route",
+      "width": 390,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "not-found",
+      "path": "/not-a-route",
+      "observedPath": "/not-a-route",
+      "width": 768,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    },
+    {
+      "name": "not-found",
+      "path": "/not-a-route",
+      "observedPath": "/not-a-route",
+      "width": 1440,
+      "theme": "dark",
+      "overflow": false,
+      "brokenImages": [],
+      "violations": []
+    }
+  ],
+  "errors": []
+}

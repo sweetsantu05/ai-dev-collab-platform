@@ -31,7 +31,6 @@ Prerequisites: Git, Docker with Compose v2 and Python 3.12+. Native development 
 ```sh
 git clone https://github.com/sweetsantu05/ai-dev-collab-platform.git
 cd ai-dev-collab-platform
-git switch feature/devcollab-initial-platform
 python3 scripts/init_env.py
 docker compose up -d --build --wait
 ```

@@ -1,0 +1,53 @@
+# Premium frontend v2: Phase 1 audit
+
+## Baseline and method
+
+The baseline is `0bf099eea3d1d19109822e7adf9580ee2f7b140f`, the PR #1 merge on `main`. Its push Actions run `51338858648` passed. Audit work is on `feature/premium-frontend-v2`; the previous development branch is preserved. Older continuation text that describes PR #1 as open or `main` as untouched is historical, not the current branch state.
+
+A fresh migrated SQLite database, one synthetic owner, workspace, project, four issues, channel/message, knowledge document, demo review and fixture repository supplied the populated screens. No live provider or private repository was used. FastAPI and Vite ran locally on ports 18082 and 15176. [`premium-v2-audit.mjs`](../../frontend/scripts/premium-v2-audit.mjs) captured six public routes and 21 authenticated route/view variants at 390, 768 and 1440 px in light and dark themes: 162 screenshots. The [machine results](../assets/liquid/premium-v2-before/results.json) recorded no page width overflow, broken images, page exceptions or axe violations in those normal sampled states. The sweep covers rendered views, not every permission, loading or interaction state.
+
+[`premium-v2-states.mjs`](../../frontend/scripts/premium-v2-states.mjs) sampled four additional 390 px states. The [state results](../assets/liquid/premium-v2-before/state-results.json) found three structural axe cases:
+
+| State | Observed issue | Capture |
+|---|---|---|
+| First workspace, empty | `landmark-complementary-is-top-level`: `.workspace-preview` is an `aside` nested in main | [Empty workspace](../assets/liquid/premium-v2-before/workspaces-empty-light-390.jpg) |
+| Workspace loading | `landmark-one-main` and `page-has-heading-one` during the captured pending state | [Loading](../assets/liquid/premium-v2-before/workspace-loading-dark-390.jpg) |
+| Workspace request error | `page-has-heading-one`; the page shows the API error and Retry without page context | [Error](../assets/liquid/premium-v2-before/workspace-error-dark-390.jpg) |
+| Project search, no match | No axe finding in this sample; the empty result remains within the viewport | [Empty projects](../assets/liquid/premium-v2-before/projects-empty-dark-390.jpg) |
+
+The connected [repository at 390 px](../assets/liquid/premium-v2-before/repositories-light-390.jpg) includes a disabled Generate embeddings action when the local embedding service is unavailable. The screenshots were reviewed for the [landing page](../assets/liquid/premium-v2-before/landing-light-390.jpg), [authentication](../assets/liquid/premium-v2-before/login-dark-390.jpg), [desktop overview](../assets/liquid/premium-v2-before/overview-light-1440.jpg), [mobile overview](../assets/liquid/premium-v2-before/overview-dark-390.jpg), [tablet projects](../assets/liquid/premium-v2-before/projects-dark-768.jpg), [mobile board](../assets/liquid/premium-v2-before/board-dark-390.jpg), [issue drawer](../assets/liquid/premium-v2-before/issue-detail-dark-390.jpg), [assistant](../assets/liquid/premium-v2-before/assistant-light-390.jpg), [repository](../assets/liquid/premium-v2-before/repositories-light-390.jpg) and [analytics](../assets/liquid/premium-v2-before/analytics-light-390.jpg). The full capture directory holds the other routes and theme/width pairs.
+
+## Visual and interaction findings
+
+- The existing Liquid/Aurora shell, bundled typography, semantic color tokens and solid reading surfaces are coherent. At 768 px the full sidebar leaves a narrower work area; project cards have substantial unused space in sparse data.
+- The mobile board begins near the fixed dock. Its first visible card is partially covered in the initial viewport, although scrolling reveals it and page width stays within 390 px. Test dock clearance with keyboard focus and touch status changes before altering the board.
+- The issue drawer presents many editable properties before discussion and related work. The [390 px capture](../assets/liquid/premium-v2-before/issue-detail-dark-390.jpg) shows a tall form; prioritize title/status and separate secondary metadata without changing version checks.
+- The assistant and review surfaces share a very long mobile page. In the assistant capture, the review form and findings still follow the conversation. Give each task clearer orientation while retaining streaming, consent, citations and request identity.
+- Repository connection, indexing and retrieval controls stack ahead of source content on mobile. The disabled embedding action needs contextual explanation in addition to its disabled state.
+- The mobile analytics page renders many small cards, including empty histories, before exports. Group related measures and keep empty historical values explicit. The chart has a daily totals text alternative, which should remain.
+- The landing page communicates real capabilities and uses genuine synthetic product previews, but its mobile narrative is long. The desktop overview has several cards competing with the personal work list; preserve its actual counts and direct destinations while refining hierarchy.
+
+## Baseline build and timing
+
+`npm run build` passed with the locked local dependencies. Vite reported main JS **322.52 kB / 102.13 kB gzip**, main CSS **36.98 kB / 8.35 kB gzip**, deferred Projects JS **42.56 kB / 10.37 kB gzip**, and deferred Projects CSS **14.54 kB / 3.21 kB gzip**. These are build artifact sizes, not transferred route totals.
+
+[`premium-v2-performance.mjs`](../../frontend/scripts/premium-v2-performance.mjs) made three fresh-context trials per route and width against the local Vite development server, Chromium headless, no CPU or network throttling. A separate synthetic account signed in before each protected trial. The [raw results](../assets/liquid/premium-v2-before/performance.json) confirm the observed route. Medians:
+
+| Route | Width | FCP | LCP | Observed CLS |
+|---|---:|---:|---:|---:|
+| Landing | 390 px | 584 ms | 848 ms | 0.0128 |
+| Landing | 1440 px | 624 ms | 1096 ms | 0.0137 |
+| Overview | 390 px | 500 ms | 1376 ms | 0.0044 |
+| Overview | 1440 px | 552 ms | 1604 ms | 0.0292 |
+
+This small development-server sample cannot establish production Core Web Vitals, INP or low-power-device frame rates. A production build, throttled device profile and interaction measurements are needed before optimizing.
+
+## Prioritized implementation checklist
+
+1. **P0 — accessibility states:** repair the empty-workspace landmark and give loading/error screens a main landmark and clear page heading. Add focused axe assertions for those states without relaxing current checks.
+2. **P1 — shared components and shell:** review form/control, empty/error, dialog and pagination primitives against the same semantic tokens; test keyboard focus, reduced motion/transparency, the 768 px rail and mobile dock clearance.
+3. **P1 — work and AI task hierarchy:** make issue drawer editing easier to scan; verify dense-board touch/keyboard alternatives; separate assistant and review reading paths; move repository source content nearer to its controls.
+4. **P1 — analytics and public journeys:** group analytics sections without hiding data, shorten the mobile landing narrative, and preserve actual product screenshots and authentication recovery paths.
+5. **P2 — performance:** measure a production build and interaction latency, investigate long-route rendering and request duplication, then optimize only observed bottlenecks.
+
+The existing landing Chromium workflow passed, including its ten-width overflow and keyboard screenshot-dialog focus checks. All 11 frontend unit tests and the TypeScript/Vite build passed. Historical hosted integration for the merged baseline passed, but this audit branch needs its own exact-SHA CI. Physical touch, assistive-technology reading, browser zoom, every error/permission state, reduced-motion/transparency combinations, large data sets and all-route keyboard checks remain open.

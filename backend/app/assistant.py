@@ -74,7 +74,7 @@ class ProcessingAttempt(Attempt):
 
 def fresh_consent(row, allowed):
     external = os.getenv("AI_PROVIDER", "demo") != "demo" or (
-        row.payload.get("retrieval_mode") == "vector"
+        row.payload.get("retrieval_mode") in {"vector", "hybrid"}
         and os.getenv("EMBEDDING_PROVIDER", "disabled") not in {"disabled", "demo"}
     )
     if external and not row.payload.get("allow_external"):
@@ -430,10 +430,15 @@ def generate(request_id, attempt, token):
             messages = thread.messages if thread else []
             if len(messages) >= 40:
                 raise HTTPException(422, "Conversation is full")
-            if payload["retrieval_mode"] == "vector":
-                from .embeddings import vector_search
+            if payload["retrieval_mode"] in {"vector", "hybrid"}:
+                from .embeddings import hybrid_search, vector_search
 
-                result = vector_search(
+                search = (
+                    hybrid_search
+                    if payload["retrieval_mode"] == "hybrid"
+                    else vector_search
+                )
+                result = search(
                     db,
                     workspace_id,
                     payload["question"],

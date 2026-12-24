@@ -1,5 +1,9 @@
 # Development progress
 
+### Phase 2 bounded hybrid retrieval (current local checkpoint)
+
+Hybrid mode combines at most ten keyword and five vector results with reciprocal rank fusion and stable source-ID deduplication, returning at most five sources. The assistant carries mode, source context and external consent across durable retry/recovery; the UI offers hybrid only with vectors configured. Unit tests cover ranking/scope and a consent test covers hybrid recovery. The PostgreSQL script checks linked, unrelated and unlinked project retrieval without changing its existing vector lifecycle assertions. Focused backend 28/28, full backend 140/140, Ruff, CI-style mypy, frontend 11/11 and build pass. See [hybrid retrieval](ai/HYBRID_SEARCH.md). Await corrected previous-head CI before pushing.
+
 ### Phase 2 context selector mobile correction (current local checkpoint)
 
 The `79a54e6` hosted backend/frontend jobs and durable integration checks passed, but both integration runs failed when the assistant page measured 593 px at a 390 px viewport. A long nonwrapping context hint and the old composer column sizing caused the overflow. The composer now uses bounded two-column controls on larger screens and one column on mobile, with wrapping hints and shrinking selects. The focused knowledge Chromium workflow passes locally with added project/document mode width checks, its existing full-page axe scan, and the original conversation assertions. The full-page mobile capture was inspected. Frontend 11/11 and build pass. Verify the corrected hosted run before accepting this checkpoint.

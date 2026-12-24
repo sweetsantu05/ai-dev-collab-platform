@@ -50,6 +50,38 @@ with httpx.Client(
     message = grounded.json()["messages"][0]
     assert message["retrieval_mode"] == "deterministic_test_vectors"
     assert message["sources"][0]["title"] == "README.md"
+    projects = []
+    for key in ("VECTA", "VECTB"):
+        created = client.post(
+            f"/workspaces/{wid}/projects", json={"name": key, "key": key}
+        )
+        created.raise_for_status()
+        projects.append(created.json()["id"])
+    project_repo = f"/workspaces/{wid}/projects/{projects[0]}/repositories/{cid}"
+    client.put(project_repo).raise_for_status()
+    linked = client.post(
+        f"/workspaces/{wid}/intel/ask",
+        json={"question": "route normalization", "retrieval_mode": "hybrid",
+              "project_id": projects[0]},
+    )
+    linked.raise_for_status()
+    assert linked.json()["messages"][0]["retrieval_mode"] == "hybrid"
+    assert linked.json()["messages"][0]["sources"][0]["title"] == "README.md"
+    unlinked_project = client.post(
+        f"/workspaces/{wid}/intel/ask",
+        json={"question": "route normalization", "retrieval_mode": "hybrid",
+              "project_id": projects[1]},
+    )
+    unlinked_project.raise_for_status()
+    assert unlinked_project.json()["messages"][0]["sources"] == []
+    client.delete(project_repo).raise_for_status()
+    after_unlink = client.post(
+        f"/workspaces/{wid}/intel/ask",
+        json={"question": "route normalization", "retrieval_mode": "hybrid",
+              "project_id": projects[0]},
+    )
+    after_unlink.raise_for_status()
+    assert after_unlink.json()["messages"][0]["sources"] == []
     with SessionLocal.begin() as db:
         count = db.scalar(
             select(func.count())
@@ -129,5 +161,5 @@ with httpx.Client(
             == 0
         )
     print(
-        "PASS: actual pgvector distance, model separation, tenant scope and cascading cleanup (test embeddings)"
+        "PASS: actual pgvector distance, hybrid project scope, model separation, tenant scope and cascading cleanup (test embeddings)"
     )

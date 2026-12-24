@@ -15,7 +15,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .db import Base
 from .intel_models import SourceChunk, uid
-from .retrieval import LANGUAGE, SECRET, project_repository_ids
+from .retrieval import LANGUAGE, SECRET, project_repository_ids, retrieve
 
 DIMENSIONS = 64
 
@@ -230,5 +230,53 @@ def vector_search(
             }
             for chunk, score in rows
             if score is not None and 1 - float(score) >= 0.1
+        ],
+    }
+
+
+def hybrid_search(
+    db: Session,
+    workspace_id: str,
+    query: str,
+    allow_external: bool,
+    *,
+    project_id: str | None = None,
+    repository_id: str | None = None,
+):
+    """Merge bounded, identically scoped keyword and vector ranks by source ID."""
+    keyword = retrieve(
+        db,
+        workspace_id,
+        query,
+        k=10,
+        project_id=project_id,
+        repository_id=repository_id,
+    )
+    semantic = vector_search(
+        db,
+        workspace_id,
+        query,
+        allow_external,
+        project_id=project_id,
+        repository_id=repository_id,
+    )
+    ranked: dict[tuple[str, str], tuple[float, dict]] = {}
+    for results in (keyword, semantic["sources"]):
+        for position, source in enumerate(results, 1):
+            identity = (source.get("kind", "source"), source["id"])
+            previous_score, previous_source = ranked.get(identity, (0.0, source))
+            ranked[identity] = (
+                previous_score + 1 / (60 + position),
+                {**previous_source, **source},
+            )
+    return {
+        "mode": "hybrid",
+        "provider": semantic["provider"],
+        "vector_mode": semantic["mode"],
+        "sources": [
+            source
+            for _, source in sorted(
+                ranked.values(), key=lambda item: (-item[0], item[1]["id"])
+            )[:5]
         ],
     }

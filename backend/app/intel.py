@@ -105,7 +105,7 @@ class DocEdit(DocIn):
 
 
 class Ask(Input):
-    retrieval_mode: Literal["keyword", "vector"] = "keyword"
+    retrieval_mode: Literal["keyword", "vector", "hybrid"] = "keyword"
     question: Question
     conversation_id: UUID | None = None
     project_id: UUID | None = None
@@ -119,7 +119,7 @@ class Ask(Input):
             raise ValueError("Choose a repository or selected documents")
         if len(set(self.document_ids)) != len(self.document_ids):
             raise ValueError("Select each document once")
-        if self.document_ids and self.retrieval_mode == "vector":
+        if self.document_ids and self.retrieval_mode != "keyword":
             raise ValueError("Selected documents require keyword retrieval")
         self.document_ids.sort()
         return self
@@ -791,10 +791,11 @@ def ask(workspace_id: str, body: Ask, db: DB, user: Actor):
     messages = thread.messages if thread else []
     if len(messages) >= 40:
         raise HTTPException(422, "Conversation is full. Start a new one.")
-    if body.retrieval_mode == "vector":
-        from .embeddings import vector_search
+    if body.retrieval_mode in {"vector", "hybrid"}:
+        from .embeddings import hybrid_search, vector_search
 
-        retrieval = vector_search(
+        search = hybrid_search if body.retrieval_mode == "hybrid" else vector_search
+        retrieval = search(
             db,
             workspace_id,
             body.question,

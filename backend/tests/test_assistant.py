@@ -752,7 +752,7 @@ def test_stale_process_recovery_rejects_old_producer_before_provider_call(
     assert json.loads(result.text.splitlines()[-1])["type"] == "done" and calls == [1]
 
 
-@pytest.mark.parametrize("external_kind", ["llm", "embedding"])
+@pytest.mark.parametrize("external_kind", ["llm", "embedding", "hybrid_embedding"])
 def test_external_recovery_requires_fresh_consent_without_changing_keyed_input(
     client, alice, workspace_id, monkeypatch, external_kind
 ):
@@ -760,7 +760,7 @@ def test_external_recovery_requires_fresh_consent_without_changing_keyed_input(
 
     monkeypatch.setenv("AI_PROVIDER", "openai" if external_kind == "llm" else "demo")
     monkeypatch.setenv(
-        "EMBEDDING_PROVIDER", "openai" if external_kind == "embedding" else "disabled"
+        "EMBEDDING_PROVIDER", "openai" if external_kind != "llm" else "disabled"
     )
     monkeypatch.setenv("OPENAI_API_KEY", "synthetic-fixture-credential")
     monkeypatch.setenv("OPENAI_MODEL", "fixture-model")
@@ -769,14 +769,24 @@ def test_external_recovery_requires_fresh_consent_without_changing_keyed_input(
     )
     monkeypatch.setattr(
         "app.embeddings.vector_search",
-        lambda *args: {"sources": [], "mode": "fixture_vectors"},
+        lambda *args, **kwargs: {
+            "sources": [],
+            "mode": "fixture_vectors",
+            "provider": "demo",
+        },
     )
     path, payload, row = create(
         client,
         alice,
         workspace_id,
         allow_external=True,
-        retrieval_mode="vector" if external_kind == "embedding" else "keyword",
+        retrieval_mode=(
+            "keyword"
+            if external_kind == "llm"
+            else "hybrid"
+            if external_kind == "hybrid_embedding"
+            else "vector"
+        ),
     )
     endpoint = path + "/" + row["id"]
     assert (
@@ -811,14 +821,13 @@ def test_external_recovery_requires_fresh_consent_without_changing_keyed_input(
         ).status_code
         == 422
     )
-    assert (
-        client.post(
-            endpoint + "/stream",
-            headers=alice["headers"],
-            json={"attempt": 2, "allow_external": True},
-        ).status_code
-        == 200
+    completed = client.post(
+        endpoint + "/stream",
+        headers=alice["headers"],
+        json={"attempt": 2, "allow_external": True},
     )
+    assert completed.status_code == 200
+    assert json.loads(completed.text.splitlines()[-1])["type"] == "done"
     assert (
         client.post(path, headers=alice["headers"], json=payload).json()["id"]
         == row["id"]

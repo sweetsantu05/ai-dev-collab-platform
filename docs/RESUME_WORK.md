@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Phase 2 bounded hybrid retrieval (current local checkpoint)
+
+Hybrid assistant retrieval now fuses at most ten scoped keyword candidates with five scoped vector candidates, deduplicates source IDs and returns five ranked sources. It uses the same project/repository boundary and requires fresh external embedding consent on retry. The frontend exposes the mode only when vectors are configured and keeps selected-document context keyword-only. The actual PostgreSQL/pgvector integration script now checks associated, unrelated and unlinked project cases. See [hybrid retrieval](ai/HYBRID_SEARCH.md). Focused backend 28/28, full backend 140/140, Ruff, CI-style mypy, frontend 11/11 and build pass. Await the corrected context/ingestion head's exact-SHA CI before pushing this checkpoint.
+
 ## Phase 2 context selector mobile correction (current local checkpoint)
 
 The `79a54e6` context checkpoint passed hosted backend/frontend jobs and durable service verification, but both exact-SHA integration runs failed at the assistant's 390 px width check: the new unwrapped context hint expanded the page to 593 px. The composer now uses two bounded columns above 600 px and one column on mobile; labels, selects and hints shrink and wrap. The focused knowledge Chromium workflow passes locally with added 390 px project/document selection, full-page axe/width checks and the original conversation assertions. The temporary full-page mobile capture was inspected. Frontend 11/11 and build pass. Do not treat the failed CI runs as green; verify the corrected exact-SHA runs after push.

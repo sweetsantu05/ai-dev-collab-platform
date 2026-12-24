@@ -210,7 +210,7 @@ function Assistant({
   const [contextMode, setContextMode] = useState<
     "workspace" | "project" | "repository" | "documents"
   >("workspace");
-  const [retrievalMode, setRetrievalMode] = useState<"keyword" | "vector">("keyword");
+  const [retrievalMode, setRetrievalMode] = useState<"keyword" | "vector" | "hybrid">("keyword");
   const cache = useQueryClient(),
     [selected, setSelected] = useState(params.get("conversation") ?? "");
   useEffect(() => {
@@ -900,6 +900,9 @@ function Assistant({
                   <option value="keyword">Keyword search</option>
                   <option value="vector" disabled={!vectorAvailable || contextMode === "documents"}>
                     Configured vectors (demo provider uses test vectors)
+                  </option>
+                  <option value="hybrid" disabled={!vectorAvailable || contextMode === "documents"}>
+                    Keyword and vectors
                   </option>
                 </select>
               </label>

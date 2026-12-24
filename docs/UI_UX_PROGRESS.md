@@ -1,5 +1,9 @@
 # DevCollab Liquid progress
 
+### Private conversation revocation recovery
+
+When a selected private conversation is revoked, the channel list and live socket may update in either order. The collaboration view now retains a generic “Session expired or access revoked” state for an explicitly selected missing channel instead of silently switching the thread to a public channel. Its name and messages are absent. The focused two-browser workflow checks the stored revocation, denied REST access, live status, stale deep link and existing notification behavior. No private-channel permission changes were made.
+
 ### Premium frontend v2 issue editor hierarchy
 
 The issue drawer now places status and priority side by side near the description, with the remaining planning fields in a separate named group. This shortens the common editing path on a 390 px screen without hiding optional controls. At 320 px the optional fields use one column. [Three edited drawer captures](assets/liquid/premium-v2-after/) were inspected; all passed axe and horizontal-width checks. Existing issue save, dependency navigation and drawer focus return passed in the workspace browser journey. Keyboard focus on the emulated-touch board's status control clears the mobile dock.

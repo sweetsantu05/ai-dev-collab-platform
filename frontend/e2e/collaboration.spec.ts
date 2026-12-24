@@ -128,8 +128,15 @@ test('two authorized browsers exchange persistent messages and notification stat
   await expect(second.getByText('Private browser fixture',{exact:true})).toBeVisible();
   await expect(second.getByRole('button',{name:'# restricted · private · 1 unread',exact:true})).toHaveCount(0);
   first.once('dialog', dialog=>dialog.accept());
+  const revokedResponse=first.waitForResponse(response=>response.url().endsWith('/channels/'+privateChannel.id+'/members/'+b.user.id)&&response.request().method()==='DELETE');
   await first.getByRole('button',{name:'Remove channel access for Recipient live',exact:true}).click();
+  expect((await revokedResponse).status()).toBe(204);
+  expect((await recipient.request.get(root+'/channels/'+privateChannel.id+'/messages',{headers:bh})).status()).toBe(404);
+  await expect(second.getByRole('status').filter({hasText:'Session expired or access revoked'})).toBeVisible({timeout:15_000});
+  await expect(second.getByText('Private browser fixture',{exact:true})).toHaveCount(0);
+  await second.goto('/collaboration?channel='+privateChannel.id);
   await expect(second.getByRole('status').filter({hasText:'Session expired or access revoked'})).toBeVisible();
+  await expect(second.getByRole('button',{name:'# restricted · private',exact:true})).toHaveCount(0);
   await expect(second.getByText('Private browser fixture',{exact:true})).toHaveCount(0);
   expect((await recipient.request.get(root+'/search?q=Private%20browser',{headers:bh})).ok()).toBeTruthy();
   expect((await (await recipient.request.get(root+'/search?q=Private%20browser',{headers:bh})).json()).messages).toEqual([]);

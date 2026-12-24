@@ -95,8 +95,12 @@ function Discussions({ workspaceId, accessToken }: Props) {
         accessToken,
       ),
   });
-  const channel =
-    channels.data?.find((c) => c.id === selected) ?? channels.data?.[0];
+  // Keep an explicitly selected conversation unavailable after access changes.
+  // Falling back to a public channel can hide the revocation state while its
+  // socket and the channel list refresh at different times.
+  const channel = selected
+    ? channels.data?.find((c) => c.id === selected)
+    : channels.data?.[0];
   const write = async <T,>(path: string, options: RequestInit) => {
     const result = await request<T>(base + path, options, accessToken);
     await cache.invalidateQueries({ queryKey: key });
@@ -173,6 +177,10 @@ function Discussions({ workspaceId, accessToken }: Props) {
                 members: members.data ?? [],
               }}
             />
+          ) : selected && channels.data ? (
+            <p role="status">Session expired or access revoked</p>
+          ) : channels.isLoading ? (
+            <Loading />
           ) : (
             <p>Create a channel to start a discussion.</p>
           )}

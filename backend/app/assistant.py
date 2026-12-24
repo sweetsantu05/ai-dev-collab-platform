@@ -99,6 +99,35 @@ def owned(db, workspace_id, user, request_id, write=False):
     return row
 
 
+def project_scope(db, workspace_id, user, project_id, sources=()):
+    if not project_id:
+        return
+    from .intel_models import Knowledge, SourceChunk
+    from .retrieval import project_repository_ids
+    from .work import project_access
+
+    project_access(db, workspace_id, project_id, user)
+    repositories = set(db.scalars(project_repository_ids(workspace_id, project_id)).all())
+    for source in sources:
+        if source.get("repository_id"):
+            chunk = db.get(SourceChunk, source["id"])
+            if (
+                chunk is None
+                or chunk.workspace_id != workspace_id
+                or chunk.repository_id not in repositories
+            ):
+                raise HTTPException(409, "Project sources changed; start a new request")
+        elif source.get("kind") == "knowledge":
+            document = db.get(Knowledge, source["id"])
+            if (
+                document is None
+                or document.workspace_id != workspace_id
+                or document.project_id != project_id
+                or document.archived
+            ):
+                raise HTTPException(409, "Project sources changed; start a new request")
+
+
 def view(row):
     return {
         **{
@@ -115,6 +144,7 @@ def view(row):
         "content_removed": not bool(row.payload),
         "question": row.payload.get("question"),
         "retrieval_mode": row.payload.get("retrieval_mode"),
+        "project_id": row.payload.get("project_id"),
     }
 
 
@@ -123,6 +153,7 @@ def submit(workspace_id: str, body: Submit, request: Request, db: DB, user: Acto
     require_member(workspace_id, db, user, write=True)
     throttle(request, db, "assistant:" + user.id, 60)
     payload = body.model_dump(mode="json", exclude={"submission_key"})
+    project_scope(db, workspace_id, user, payload.get("project_id"))
     fingerprint = hashlib.sha256(
         json.dumps(payload, sort_keys=True).encode()
     ).hexdigest()
@@ -269,6 +300,7 @@ def retry(
     row = owned(db, workspace_id, user, request_id, True)
     if not row.payload:
         raise HTTPException(410, "Request content was removed")
+    project_scope(db, workspace_id, user, row.payload.get("project_id"))
     fresh_consent(row, body.allow_external)
     eligible = AssistantRequest.status.in_(["failed", "interrupted", "cancelled"]) | (
         (AssistantRequest.status == "running") & (AssistantRequest.updated < now() - 90)
@@ -317,6 +349,8 @@ def generate(request_id, attempt, token):
                 return
             payload = row.payload
             workspace_id = row.workspace_id
+            project_id = payload.get("project_id")
+            project_scope(db, workspace_id, user, project_id)
             thread = (
                 thread_for(db, workspace_id, user, payload["conversation_id"])
                 if payload["conversation_id"]
@@ -329,17 +363,25 @@ def generate(request_id, attempt, token):
                 from .embeddings import vector_search
 
                 result = vector_search(
-                    db, workspace_id, payload["question"], payload["allow_external"]
+                    db,
+                    workspace_id,
+                    payload["question"],
+                    payload["allow_external"],
+                    project_id=project_id,
                 )
                 sources = result["sources"]
                 mode = result["mode"]
             else:
-                sources = retrieve(db, workspace_id, payload["question"])
+                sources = retrieve(
+                    db, workspace_id, payload["question"], project_id=project_id
+                )
                 mode = "keyword"
+            project_scope(db, workspace_id, user, project_id, sources)
             history = [
                 {"question": m["question"][:500], "answer": m["answer"][:500]}
-                for m in messages[-3:]
-            ]
+                for m in messages
+                if m.get("project_id") == project_id
+            ][-3:]
             service = checked_provider(
                 payload["allow_external"],
                 str(sources) + payload["question"] + str(history),
@@ -358,6 +400,7 @@ def generate(request_id, attempt, token):
                 if user is None:
                     raise HTTPException(401, "Session unavailable")
                 owned(db, workspace_id, user, request_id, True)
+                project_scope(db, workspace_id, user, project_id, sources)
                 changed = db.execute(
                     update(AssistantRequest)
                     .where(
@@ -382,6 +425,7 @@ def generate(request_id, attempt, token):
             if user is None:
                 raise HTTPException(401, "Session unavailable")
             owned(db, workspace_id, user, request_id, True)
+            project_scope(db, workspace_id, user, project_id, sources)
             # Claim finalization before appending. Cancellation/retries invalidate this fence.
             changed = db.execute(
                 update(AssistantRequest)
@@ -399,6 +443,7 @@ def generate(request_id, attempt, token):
                 return
             message = {
                 "question": payload["question"],
+                "project_id": project_id,
                 "answer": answer,
                 "sources": sources,
                 "provider": service.name,
@@ -492,6 +537,7 @@ def stream(
     row = owned(db, workspace_id, user, request_id, True)
     if not row.payload:
         raise HTTPException(410, "Request content was removed")
+    project_scope(db, workspace_id, user, row.payload.get("project_id"))
     fresh_consent(row, body.allow_external)
     changed = db.execute(
         update(AssistantRequest)

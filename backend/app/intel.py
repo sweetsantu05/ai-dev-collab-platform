@@ -108,6 +108,7 @@ class Ask(Input):
     retrieval_mode: Literal["keyword", "vector"] = "keyword"
     question: Question
     conversation_id: UUID | None = None
+    project_id: UUID | None = None
     allow_external: bool = False
 
 
@@ -759,6 +760,10 @@ def delete_conversation(workspace_id: str, thread_id: str, db: DB, user: Actor):
 @router.post("/ask")
 def ask(workspace_id: str, body: Ask, db: DB, user: Actor):
     require_member(workspace_id, db, user, write=True)
+    if body.project_id:
+        from .work import project_access
+
+        project_access(db, workspace_id, str(body.project_id), user)
     thread = (
         thread_for(db, workspace_id, user, body.conversation_id)
         if body.conversation_id
@@ -770,16 +775,28 @@ def ask(workspace_id: str, body: Ask, db: DB, user: Actor):
     if body.retrieval_mode == "vector":
         from .embeddings import vector_search
 
-        retrieval = vector_search(db, workspace_id, body.question, body.allow_external)
+        retrieval = vector_search(
+            db,
+            workspace_id,
+            body.question,
+            body.allow_external,
+            project_id=str(body.project_id) if body.project_id else None,
+        )
         sources = retrieval["sources"]
         retrieval_mode = retrieval["mode"]
     else:
-        sources = retrieve(db, workspace_id, body.question)
+        sources = retrieve(
+            db,
+            workspace_id,
+            body.question,
+            project_id=str(body.project_id) if body.project_id else None,
+        )
         retrieval_mode = "keyword"
     history = [
         {"question": m["question"][:500], "answer": m["answer"][:500]}
-        for m in messages[-3:]
-    ]
+        for m in messages
+        if m.get("project_id") == (str(body.project_id) if body.project_id else None)
+    ][-3:]
     service = checked_provider(
         body.allow_external, str(sources) + body.question + str(history)
     )
@@ -789,6 +806,7 @@ def ask(workspace_id: str, body: Ask, db: DB, user: Actor):
         raise HTTPException(503, str(exc)) from exc
     response = {
         "question": body.question,
+        "project_id": str(body.project_id) if body.project_id else None,
         "retrieval_mode": retrieval_mode,
         "answer": answer,
         "sources": sources,

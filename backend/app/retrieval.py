@@ -148,7 +148,29 @@ def tokens(text: str) -> list[str]:
     return re.findall(r"[\w]{2,64}", text.casefold())
 
 
-def retrieve(db: Session, workspace_id: str, query: str, k: int = 5) -> list[dict]:
+def project_repository_ids(workspace_id: str, project_id: str):
+    """Use current, tenant-owned project links for both retrieval strategies."""
+    from .github_routes import Connection
+    from .work_references import ProjectRepository
+
+    return (
+        select(ProjectRepository.repository_id)
+        .join(Connection, Connection.id == ProjectRepository.repository_id)
+        .where(
+            ProjectRepository.project_id == project_id,
+            Connection.workspace_id == workspace_id,
+        )
+    )
+
+
+def retrieve(
+    db: Session,
+    workspace_id: str,
+    query: str,
+    k: int = 5,
+    *,
+    project_id: str | None = None,
+) -> list[dict]:
     terms = list(dict.fromkeys(w for w in tokens(query) if w not in STOP))[:12]
     if not terms:
         return []
@@ -156,7 +178,7 @@ def retrieve(db: Session, workspace_id: str, query: str, k: int = 5) -> list[dic
     def matches(column):
         return or_(*(func.lower(column).contains(t, autoescape=True) for t in terms))
 
-    docs = db.scalars(
+    docs_query = (
         select(Knowledge)
         .where(
             Knowledge.workspace_id == workspace_id,
@@ -166,7 +188,9 @@ def retrieve(db: Session, workspace_id: str, query: str, k: int = 5) -> list[dic
         .order_by(Knowledge.updated_at.desc(), Knowledge.id)
         .limit(120)
     )
-    chunks = db.scalars(
+    if project_id is not None:
+        docs_query = docs_query.where(Knowledge.project_id == project_id)
+    chunks_query = (
         select(SourceChunk)
         .where(
             SourceChunk.workspace_id == workspace_id,
@@ -175,6 +199,14 @@ def retrieve(db: Session, workspace_id: str, query: str, k: int = 5) -> list[dic
         .order_by(SourceChunk.path, SourceChunk.first_line, SourceChunk.id)
         .limit(120)
     )
+    if project_id is not None:
+        chunks_query = chunks_query.where(
+            SourceChunk.repository_id.in_(
+                project_repository_ids(workspace_id, project_id)
+            )
+        )
+    docs = db.scalars(docs_query)
+    chunks = db.scalars(chunks_query)
     candidates: list[dict] = []
     for doc in docs:
         candidates.append(

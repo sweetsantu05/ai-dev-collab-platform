@@ -14,7 +14,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .db import Base
 from .intel_models import SourceChunk, uid
-from .retrieval import SECRET
+from .retrieval import SECRET, project_repository_ids
 
 DIMENSIONS = 64
 
@@ -164,12 +164,19 @@ def embed_repository(
     }
 
 
-def vector_search(db: Session, workspace_id: str, query: str, allow_external: bool):
+def vector_search(
+    db: Session,
+    workspace_id: str,
+    query: str,
+    allow_external: bool,
+    *,
+    project_id: str | None = None,
+):
     require_postgres(db)
     provider, model = configuration()
     vector = embed([query], allow_external)[0]
     distance = ChunkVector.embedding.cosine_distance(vector)
-    rows = db.execute(
+    search = (
         select(SourceChunk, distance)
         .join(ChunkVector, ChunkVector.chunk_id == SourceChunk.id)
         .where(
@@ -181,6 +188,13 @@ def vector_search(db: Session, workspace_id: str, query: str, allow_external: bo
         .order_by(distance, SourceChunk.id)
         .limit(5)
     )
+    if project_id is not None:
+        search = search.where(
+            SourceChunk.repository_id.in_(
+                project_repository_ids(workspace_id, project_id)
+            )
+        )
+    rows = db.execute(search)
     return {
         "mode": "deterministic_test_vectors" if provider == "demo" else "semantic",
         "provider": provider,

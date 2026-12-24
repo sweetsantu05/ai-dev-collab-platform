@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Phase 2 project-scoped assistant (current local checkpoint)
+
+The assistant now accepts an optional project context, persists it with each durable request and completed conversation turn, and limits keyword documents and indexed repository chunks to current project associations. Vector retrieval uses the same repository boundary. Prompt history includes only turns from the selected context. Project access and source links are rechecked during streaming so an unlink or archived document stops further output. The composer exposes an accessible workspace/project selector using the real project API. See [project context](ai/PROJECT_ASSISTANT_CONTEXT.md). Synthetic scope/revocation tests and the full backend suite passed 133/133; Ruff, CI-style mypy, frontend 11/11 and build passed. Check exact-SHA hosted CI after pushing. Continue with repository/document selection and RAG citation quality; this checkpoint covers project scope only. No paid calls or main changes.
+
 ## Phase 2 bounded provider contract (current local checkpoint)
 
 The existing OpenAI adapter now validates configured model/output bounds before network I/O, respects short numeric rate-limit hints with at most three status-based attempts, returns generic busy/timeout/malformed errors, and normalizes malformed or timed-out streaming frames. Stream generator cancellation closes the provider response. Defaults remain deterministic demo/disabled embeddings; no live call was made. [Provider configuration](ai/PROVIDER_CONFIGURATION.md) documents staging activation and remaining usage/quality limits. The full backend suite passed 130/130 before the last test-only addition, and final provider-validation passed 24/24 afterward. Ruff/mypy, frontend 11/11 and production build passed. Check exact-SHA CI after pushing. Phase 1 PR #2 remains a draft dependency of Phase 2 PR #3.

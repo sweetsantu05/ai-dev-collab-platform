@@ -40,6 +40,7 @@ interface Source {
 }
 interface Message {
   retrieval_mode?: string;
+  project_id?: string | null;
   question: string;
   answer: string;
   provider: string;
@@ -219,6 +220,15 @@ function Assistant({
         token,
       ),
   });
+  const projects = useQuery({
+    queryKey: [path, token, "assistant-projects"],
+    queryFn: () =>
+      request<{ id: string; name: string }[]>(
+        path.replace(/\/intel$/, "/projects?limit=200"),
+        {},
+        token,
+      ),
+  });
   const [historySearch, setHistorySearch] = useState("");
   const [draft, setDraft] = useState("");
   const composerRef = useRef<HTMLTextAreaElement>(null);
@@ -237,6 +247,7 @@ function Assistant({
     partial: string;
     question?: string | null;
     retrieval_mode?: string | null;
+    project_id?: string | null;
     conversation_id?: string | null;
   } | null>(null);
   const [partial, setPartial] = useState("");
@@ -347,6 +358,7 @@ function Assistant({
         question: field(data, "question"),
         conversation_id: selected || null,
         retrieval_mode: field(data, "retrieval_mode"),
+        project_id: field(data, "project_id") || null,
         allow_external: data.get("external") === "on",
       };
       const signature = JSON.stringify(payload);
@@ -649,7 +661,11 @@ function Assistant({
                 <div className="assistant-answer">
                   <header>
                     <span>{message.provider} response</span>
-                    <span>{message.retrieval_mode ?? "keyword"} retrieval</span>
+                    <span>
+                      {message.project_id
+                        ? projects.data?.find((project) => project.id === message.project_id)?.name ?? "Project"
+                        : "Workspace"} · {message.retrieval_mode ?? "keyword"} retrieval
+                    </span>
                   </header>
                   <SafeMarkdown body={message.answer} />
                   <h4>Sources</h4>
@@ -849,6 +865,23 @@ function Assistant({
                   </option>
                 </select>
               </label>
+              <label>
+                Search context
+                <select name="project_id" defaultValue="">
+                  <option value="">Entire workspace</option>
+                  {projects.data?.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      Project: {project.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <span className="assistant-key-hint">
+                Project context searches its documents and directly linked repositories.
+              </span>
+              {projects.error && (
+                <ErrorNotice error={projects.error} retry={projects.refetch} />
+              )}
               <label className="assistant-consent">
                 <input name="external" type="checkbox" />
                 Allow this question, recent conversation and retrieved passages

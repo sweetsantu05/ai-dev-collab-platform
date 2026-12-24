@@ -25,6 +25,161 @@ def create(client, alice, workspace_id, **extra):
     return path, payload, row.json()
 
 
+def test_project_context_restricts_documents_repositories_and_history(
+    client, alice, workspace_id, session_factory, monkeypatch
+):
+    from app.intel_models import Knowledge
+    from app.retrieval import index_snapshot
+    from app.work_references import ProjectRepository
+
+    root = f"/api/v1/workspaces/{workspace_id}"
+    project_ids = []
+    for key in ("ALPHA", "BETA"):
+        response = client.post(
+            root + "/projects",
+            headers=alice["headers"],
+            json={"name": key, "key": key},
+        )
+        assert response.status_code == 201
+        project_ids.append(response.json()["id"])
+    repo = client.post(
+        root + "/github",
+        headers=alice["headers"],
+        json={"slug": "example/compass", "mode": "fixture"},
+    )
+    assert repo.status_code == 201
+    repo_id = repo.json()["id"]
+    with session_factory.begin() as db:
+        for project_id, title in zip(project_ids, ("Alpha", "Beta"), strict=True):
+            db.add(
+                Knowledge(
+                    workspace_id=workspace_id,
+                    user_id=alice["user"]["id"],
+                    project_id=project_id,
+                    title=title,
+                    body=f"deployment guidance for {title}",
+                    tags=[],
+                )
+            )
+        index_snapshot(
+            db,
+            workspace_id,
+            repo_id,
+            "main",
+            "a" * 40,
+            {"deploy.md": "deployment repository guidance"},
+        )
+    project = project_ids[0]
+    path, _, row = create(client, alice, workspace_id, project_id=project)
+    response = client.post(
+        path + "/" + row["id"] + "/stream",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    )
+    frames = [json.loads(line) for line in response.text.splitlines()]
+    sources = frames[0]["sources"]
+    assert [source["title"] for source in sources] == ["Alpha"]
+    assert row["project_id"] == project
+    assert frames[-1]["type"] == "done"
+    conversation_id = frames[-1]["conversation_id"]
+
+    with session_factory.begin() as db:
+        db.add(ProjectRepository(project_id=project, repository_id=repo_id))
+    _, _, linked = create(client, alice, workspace_id, project_id=project)
+    linked_response = client.post(
+        path + "/" + linked["id"] + "/stream",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    )
+    linked_sources = json.loads(linked_response.text.splitlines()[0])["sources"]
+    assert {source["title"] for source in linked_sources} == {"Alpha", "deploy.md"}
+
+    captured = []
+    original = Demo.stream_answer
+
+    def tracked(self, question, sources, history):
+        captured.append(history)
+        yield from original(self, question, sources, history)
+
+    monkeypatch.setattr(Demo, "stream_answer", tracked)
+    _, _, other = create(
+        client,
+        alice,
+        workspace_id,
+        project_id=project_ids[1],
+        conversation_id=conversation_id,
+    )
+    other_response = client.post(
+        path + "/" + other["id"] + "/stream",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    )
+    other_frames = [json.loads(line) for line in other_response.text.splitlines()]
+    assert [source["title"] for source in other_frames[0]["sources"]] == ["Beta"]
+    assert captured == [[]]
+
+
+def test_project_scope_rejects_foreign_project_and_unlinked_source_during_stream(
+    client, alice, workspace_id, session_factory
+):
+    from app.retrieval import index_snapshot
+    from app.work_references import ProjectRepository
+
+    root = f"/api/v1/workspaces/{workspace_id}"
+    project = client.post(
+        root + "/projects",
+        headers=alice["headers"],
+        json={"name": "Alpha", "key": "ALPHA"},
+    ).json()["id"]
+    other_workspace = client.post(
+        "/api/v1/workspaces", headers=alice["headers"], json={"name": "Other"}
+    ).json()["id"]
+    other_project = client.post(
+        f"/api/v1/workspaces/{other_workspace}/projects",
+        headers=alice["headers"],
+        json={"name": "Other", "key": "OTHER"},
+    ).json()["id"]
+    path = root + "/assistant/requests"
+    forbidden = client.post(
+        path,
+        headers=alice["headers"],
+        json={
+            "question": "deployment",
+            "submission_key": str(uuid4()),
+            "project_id": other_project,
+        },
+    )
+    assert forbidden.status_code == 404
+    repo_id = client.post(
+        root + "/github",
+        headers=alice["headers"],
+        json={"slug": "example/compass", "mode": "fixture"},
+    ).json()["id"]
+    with session_factory.begin() as db:
+        db.add(ProjectRepository(project_id=project, repository_id=repo_id))
+        index_snapshot(
+            db,
+            workspace_id,
+            repo_id,
+            "main",
+            "a" * 40,
+            {"deploy.md": "deployment procedure"},
+        )
+    _, _, row = create(client, alice, workspace_id, project_id=project)
+    with session_factory.begin() as db:
+        db.get(assistant.AssistantRequest, row["id"]).status = "running"
+    generator = assistant.generate(row["id"], 1, alice["access_token"])
+    first = json.loads(next(generator))
+    assert first["type"] == "start" and first["sources"][0]["title"] == "deploy.md"
+    with session_factory.begin() as db:
+        db.delete(db.get(ProjectRepository, (project, repo_id)))
+    assert json.loads(next(generator))["type"] == "error"
+    assert (
+        client.get(path + "/" + row["id"], headers=alice["headers"]).json()["status"]
+        == "failed"
+    )
+
+
 def test_duplicate_key_and_stream_claim_publish_once(
     client, alice, workspace_id, monkeypatch
 ):

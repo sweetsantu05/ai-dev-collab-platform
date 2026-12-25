@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Phase 2 AI metrics (current local checkpoint)
+
+Added bounded Prometheus histograms for keyword/vector/hybrid retrieval, one-step planning, OpenAI completion/streaming and synchronous embedding; counters for agent and confirmation outcomes; and a SQL-backed durable assistant status gauge. Labels exclude prompts and identifiers. The synthetic evaluation test scrapes protected `/metrics` and checks expected samples and absent query/ID text. The first full run caught an extra simulated deadline-clock read in the metric wrapper; timing now uses a separate performance clock and the unchanged test passes. Final full backend 149/149, focused 42/42, Ruff and mypy pass. See [AI observability](ai/AI_OBSERVABILITY.md). Token usage and production alert thresholds remain open.
+
 ## Phase 2 review finding to issue draft (current local checkpoint)
 
 The review page now offers an authorized shortcut that prefills the existing controlled issue tool with finding evidence and remediation. The user still chooses a project, inspects a private preview and explicitly confirms; the browser journey checked prefill, preview and discard without creating an issue. Frontend 13/13 and production build pass; the full workspace Chromium journey passes with existing theme/mobile/axe assertions. See [connected developer workflows](ai/DEVELOPER_WORKFLOWS.md). This is a first productivity slice; dedicated pull-request and function-targeted journeys remain open.

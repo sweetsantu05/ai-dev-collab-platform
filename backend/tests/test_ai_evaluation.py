@@ -23,7 +23,9 @@ def create(client, path, headers, payload):
     return response.json()["id"]
 
 
-def test_synthetic_retrieval_and_agent_evaluation(client, alice, workspace_id, db):
+def test_synthetic_retrieval_and_agent_evaluation(
+    client, alice, workspace_id, db, session_factory, monkeypatch
+):
     headers = alice["headers"]
     root = f"/api/v1/workspaces/{workspace_id}"
     other = create(client, "/api/v1/workspaces", headers, {"name": "Other corpus"})
@@ -167,6 +169,22 @@ def test_synthetic_retrieval_and_agent_evaluation(client, alice, workspace_id, d
     with pytest.raises(ProviderError, match="unsupported source citation"):
         verified_citations("Unsupported [99]", sources)
     assert "could not find supporting" in Demo().answer("unanswerable", [], []).lower()
+
+    from app import observability
+
+    monkeypatch.setenv("METRICS_TOKEN", "synthetic-evaluation-metrics-token")
+    monkeypatch.setattr(observability, "SessionLocal", session_factory)
+    metrics = client.get(
+        "/metrics",
+        headers={"Authorization": "Bearer synthetic-evaluation-metrics-token"},
+    )
+    assert metrics.status_code == 200
+    assert 'devcollab_ai_retrieval_seconds_count{mode="keyword",scope="project"}' in metrics.text
+    assert 'devcollab_ai_agent_invocations_total{outcome="success",provider="demo"}' in metrics.text
+    assert 'devcollab_assistant_requests{status="queued"} 0.0' in metrics.text
+    assert case["query"] not in metrics.text
+    assert workspace_id not in metrics.text
+    assert projects["alpha"] not in metrics.text
 
     print(
         "AI_EVALUATION "

@@ -1,5 +1,9 @@
 # Development progress
 
+### Phase 2 AI metrics (current local checkpoint)
+
+The authenticated Prometheus export now measures durable assistant states, retrieval mode/scope latency, one-step planner time and outcomes, preview confirmation outcomes, OpenAI completion/stream duration and synchronous embedding duration. Labels use fixed values and omit user/source/project IDs and prompt contents. Synthetic API evaluation checks metric presence and query/ID exclusion; provider transport tests check timing samples. The first full run exposed a metric wrapper reading the simulated stream deadline clock; a separate performance clock fixed it without changing the deadline assertion. Final full backend 149/149, focused 42/42, Ruff and mypy pass; hosted checks remain. See [AI observability](ai/AI_OBSERVABILITY.md).
+
 ### Phase 2 review finding to issue draft (current local checkpoint)
 
 The existing review card can populate the controlled issue form with its visible title, severity, evidence and remediation. Only roles allowed to draft see the shortcut; selecting a project, previewing and explicit confirmation still use the existing server permission boundary. The full workspace Chromium journey passes prefill, preview and discard as well as its earlier review, mobile and axe checks. Frontend 13/13 and build pass. See [developer workflows](ai/DEVELOPER_WORKFLOWS.md). This is one workflow within the broader productivity milestone.

@@ -3,6 +3,7 @@ import json
 import httpx
 import pytest
 from fastapi import HTTPException
+from prometheus_client import REGISTRY
 
 from app.ai_provider import OpenAI, ProviderError
 from app.embeddings import embed
@@ -64,6 +65,13 @@ def test_completion_uses_approved_limits_and_short_rate_hint(monkeypatch):
     assert len(calls) == 2 and waits == [2]
     assert calls[0]["json"]["max_tokens"] == 512
     assert calls[0]["json"]["model"] == "fixture-model"
+    assert (
+        REGISTRY.get_sample_value(
+            "devcollab_ai_provider_seconds_count",
+            {"provider": "openai", "operation": "completion"},
+        )
+        or 0
+    ) >= 1
 
 
 def test_completion_rejects_long_rate_hint_without_retry(monkeypatch):

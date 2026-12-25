@@ -5,10 +5,13 @@ import os
 import re
 import time
 from collections.abc import Iterator
+from time import perf_counter
 from typing import Literal, Protocol
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from .observability import ai_provider_seconds
 
 
 class ProviderError(Exception):
@@ -163,6 +166,20 @@ class OpenAI:
         self, system: str, payload: dict, structured: bool,
         *, deadline_seconds: float | None = None,
     ) -> str:
+        started = perf_counter()
+        try:
+            return self._complete(
+                system, payload, structured, deadline_seconds=deadline_seconds
+            )
+        finally:
+            ai_provider_seconds.labels("openai", "completion").observe(
+                perf_counter() - started
+            )
+
+    def _complete(
+        self, system: str, payload: dict, structured: bool,
+        *, deadline_seconds: float | None = None,
+    ) -> str:
         key, model, output_limit = openai_settings()
         deadline = time.monotonic() + deadline_seconds if deadline_seconds else None
         request = {
@@ -264,6 +281,15 @@ class OpenAI:
         )
 
     def stream_answer(self, question, sources, history):
+        started = perf_counter()
+        try:
+            yield from self._stream_answer(question, sources, history)
+        finally:
+            ai_provider_seconds.labels("openai", "stream").observe(
+                perf_counter() - started
+            )
+
+    def _stream_answer(self, question, sources, history):
         key, model, output_limit = openai_settings()
         payload = {
             "model": model,

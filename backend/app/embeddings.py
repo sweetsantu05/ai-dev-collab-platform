@@ -5,6 +5,7 @@ import json
 import math
 import os
 import re
+import time
 from pathlib import PurePosixPath
 
 import httpx
@@ -15,6 +16,11 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .db import Base
 from .intel_models import SourceChunk, uid
+from .observability import (
+    ai_embedding_job_seconds,
+    ai_retrieval_seconds,
+    retrieval_scope,
+)
 from .retrieval import LANGUAGE, SECRET, project_repository_ids, retrieve
 
 DIMENSIONS = 64
@@ -125,6 +131,16 @@ def require_postgres(db: Session):
 def embed_repository(
     db: Session, workspace_id: str, repository_id: str, allow_external: bool
 ):
+    started = time.monotonic()
+    try:
+        return _embed_repository(db, workspace_id, repository_id, allow_external)
+    finally:
+        ai_embedding_job_seconds.observe(time.monotonic() - started)
+
+
+def _embed_repository(
+    db: Session, workspace_id: str, repository_id: str, allow_external: bool
+):
     require_postgres(db)
     chunks = list(
         db.scalars(
@@ -166,6 +182,27 @@ def embed_repository(
 
 
 def vector_search(
+    db: Session,
+    workspace_id: str,
+    query: str,
+    allow_external: bool,
+    *,
+    project_id: str | None = None,
+    repository_id: str | None = None,
+):
+    started = time.monotonic()
+    try:
+        return _vector_search(
+            db, workspace_id, query, allow_external,
+            project_id=project_id, repository_id=repository_id,
+        )
+    finally:
+        ai_retrieval_seconds.labels(
+            "vector", retrieval_scope(project_id, repository_id)
+        ).observe(time.monotonic() - started)
+
+
+def _vector_search(
     db: Session,
     workspace_id: str,
     query: str,
@@ -235,6 +272,27 @@ def vector_search(
 
 
 def hybrid_search(
+    db: Session,
+    workspace_id: str,
+    query: str,
+    allow_external: bool,
+    *,
+    project_id: str | None = None,
+    repository_id: str | None = None,
+):
+    started = time.monotonic()
+    try:
+        return _hybrid_search(
+            db, workspace_id, query, allow_external,
+            project_id=project_id, repository_id=repository_id,
+        )
+    finally:
+        ai_retrieval_seconds.labels(
+            "hybrid", retrieval_scope(project_id, repository_id)
+        ).observe(time.monotonic() - started)
+
+
+def _hybrid_search(
     db: Session,
     workspace_id: str,
     query: str,

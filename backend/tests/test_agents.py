@@ -1,5 +1,6 @@
 """The provider proposes one tool; the server owns authorization and writes."""
 
+from prometheus_client import REGISTRY
 from sqlalchemy import func, select
 
 from app.ai_provider import Demo, ToolProposal
@@ -58,6 +59,18 @@ def test_demo_agent_search_is_scoped_and_draft_requires_confirmation(
     second = client.post(confirm, headers=alice["headers"], json={"confirmed": True})
     assert first.status_code == 200 and second.json()["id"] == first.json()["id"]
     assert db.scalar(select(func.count()).select_from(Issue)) == 1
+    assert (
+        REGISTRY.get_sample_value(
+            "devcollab_ai_tool_confirmations_total", {"outcome": "created"}
+        )
+        or 0
+    ) >= 1
+    assert (
+        REGISTRY.get_sample_value(
+            "devcollab_ai_tool_confirmations_total", {"outcome": "replay"}
+        )
+        or 0
+    ) >= 1
 
 
 def test_agent_rejects_foreign_context_unknown_tools_and_changed_project(

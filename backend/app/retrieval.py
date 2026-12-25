@@ -2,6 +2,7 @@
 
 import hashlib
 import re
+import time
 from collections import Counter
 from pathlib import PurePosixPath
 
@@ -9,6 +10,7 @@ from sqlalchemy import delete, false, func, or_, select
 from sqlalchemy.orm import Session
 
 from .intel_models import Knowledge, SourceChunk
+from .observability import ai_retrieval_seconds, retrieval_scope
 from .work_models import Issue, Sprint
 
 SECRET = re.compile(
@@ -206,6 +208,33 @@ def project_repository_ids(workspace_id: str, project_id: str):
 
 
 def retrieve(
+    db: Session,
+    workspace_id: str,
+    query: str,
+    k: int = 5,
+    *,
+    project_id: str | None = None,
+    repository_id: str | None = None,
+    document_ids: list[str] | None = None,
+) -> list[dict]:
+    started = time.monotonic()
+    try:
+        return _retrieve(
+            db,
+            workspace_id,
+            query,
+            k,
+            project_id=project_id,
+            repository_id=repository_id,
+            document_ids=document_ids,
+        )
+    finally:
+        ai_retrieval_seconds.labels(
+            "keyword", retrieval_scope(project_id, repository_id, document_ids)
+        ).observe(time.monotonic() - started)
+
+
+def _retrieve(
     db: Session,
     workspace_id: str,
     query: str,

@@ -14,6 +14,7 @@ from .auth import User, current_user, now, require_member, throttle
 from .collab import record_activity
 from .db import Base, get_db
 from .intel_models import uid
+from .observability import ai_tool_confirmations
 from .retrieval import retrieve
 
 router = APIRouter(
@@ -163,11 +164,14 @@ def confirm(
         .with_for_update()
     )
     if preview is None:
+        ai_tool_confirmations.labels("unavailable").inc()
         raise HTTPException(404, "Preview unavailable")
     project = work.project_access(db, workspace_id, preview.project_id, user, True)
     if preview.issue_id:
+        ai_tool_confirmations.labels("replay").inc()
         return work.issue_for(db, project.id, preview.issue_id)
     if preview.expires <= now():
+        ai_tool_confirmations.labels("expired").inc()
         raise HTTPException(410, "Preview expired. Generate a fresh preview.")
     claim = db.execute(
         update(ToolPreview)
@@ -177,7 +181,9 @@ def confirm(
     if not cast(CursorResult, claim).rowcount:
         db.refresh(preview)
         if preview.issue_id:
+            ai_tool_confirmations.labels("replay").inc()
             return work.issue_for(db, project.id, preview.issue_id)
+        ai_tool_confirmations.labels("conflict").inc()
         raise HTTPException(409, "Preview changed; reload before confirming")
     issue = work.persist_issue(
         db, project, work_schemas.IssueInput.model_validate(preview.payload), user
@@ -191,4 +197,5 @@ def confirm(
         "Confirmed issue draft " + issue.identifier,
     )
     db.commit()
+    ai_tool_confirmations.labels("created").inc()
     return issue

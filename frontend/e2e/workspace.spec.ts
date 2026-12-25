@@ -207,6 +207,15 @@ test("guided setup creates a real workspace and project work persists", async ({
   await expect(
     page.getByRole("heading", { name: "Name the expected exception" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Prepare issue draft" }).click();
+  await expect(page.getByLabel("Draft issue title")).toHaveValue("Name the expected exception");
+  await expect(page.getByLabel("Draft issue description")).toHaveValue(/Observed evidence:/);
+  await page.getByLabel("Draft project").selectOption({ label: "Release engineering" });
+  await page.getByRole("button", { name: "Preview issue", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Issue draft preview" })).toBeVisible();
+  await page.screenshot({ path: "/tmp/devcollab-review-finding-draft.png" });
+  await page.getByRole("button", { name: "Discard preview" }).click();
+  await expect(page.getByRole("region", { name: "Issue draft preview" })).toHaveCount(0);
   await page.getByRole("button", { name: "Resolve", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Reopen", exact: true }),

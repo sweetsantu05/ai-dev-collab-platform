@@ -7,6 +7,7 @@ const KnowledgeAssistant = lazy(() =>
 );
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { request, json } from "./api";
+import type { ReviewIssueDraft } from "./ToolsPanel";
 import "./styles/review-premium.css";
 export function IntelPanel({
   workspaceId,
@@ -20,6 +21,7 @@ export function IntelPanel({
   const path = "/workspaces/" + workspaceId + "/intel",
     cache = useQueryClient();
   const [code, setCode] = useState("");
+  const [reviewDraft, setReviewDraft] = useState<ReviewIssueDraft | null>(null);
   const [language, setLanguage] = useState("python"),
     [context, setContext] = useState(""),
     [consent, setConsent] = useState(false);
@@ -32,6 +34,10 @@ export function IntelPanel({
         {},
         accessToken,
       ),
+  });
+  const toolCapability = useQuery({
+    queryKey: [path, accessToken, "tool-capability"],
+    queryFn: () => request<{can_draft: boolean}>(path + "/tools", {}, accessToken),
   });
   const reviews = useQuery({
     queryKey: [path, "reviews"],
@@ -80,7 +86,7 @@ export function IntelPanel({
     <section>
       <h1>AI studio</h1>
       <Suspense fallback={<p role="status">Loading knowledge tools…</p>}>
-        <KnowledgeAssistant path={path} token={accessToken} />
+        <KnowledgeAssistant path={path} token={accessToken} reviewDraft={reviewDraft} />
       </Suspense>
       <section
         className="review-workspace"
@@ -186,7 +192,17 @@ export function IntelPanel({
             )}
             {selectedReview ? (
               <section className="review-selected" aria-label="Selected review">
-                <Review key={selectedReview} path={path + "/reviews/" + selectedReview} token={accessToken} />
+                <Review
+                  key={selectedReview}
+                  path={path + "/reviews/" + selectedReview}
+                  token={accessToken}
+                  canDraft={toolCapability.data?.can_draft === true}
+                  onDraft={(finding) => setReviewDraft({
+                    id: crypto.randomUUID(),
+                    title: finding.title,
+                    description: `Review finding ${selectedReview}\nSeverity: ${finding.severity}\n\n${finding.description}\n\nObserved evidence:\n${finding.evidence}\n\nSuggested remediation:\n${finding.remediation}`,
+                  })}
+                />
               </section>
             ) : !!reviews.data?.length ? (
               <p className="review-selection-hint">Choose a review to inspect its findings.</p>
@@ -216,7 +232,7 @@ interface ReviewResult {
   status: string;
   error: string | null;
 }
-function Review({ path, token }: { path: string; token: string }) {
+function Review({ path, token, canDraft, onDraft }: { path: string; token: string; canDraft: boolean; onDraft: (finding: Finding) => void }) {
   const cache = useQueryClient();
   const [severity, setSeverity] = useState("");
   const [consent, setConsent] = useState(false),
@@ -322,6 +338,11 @@ function Review({ path, token }: { path: string; token: string }) {
             <pre>{f.evidence}</pre>
             <h4>Suggested remediation</h4>
             <p>{f.remediation}</p>
+            {canDraft && (
+              <button type="button" onClick={() => onDraft(f)}>
+                Prepare issue draft
+              </button>
+            )}
             <button
               onClick={async () => {
                 try {

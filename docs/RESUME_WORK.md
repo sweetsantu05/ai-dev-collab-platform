@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Phase 2 review finding to issue draft (current local checkpoint)
+
+The review page now offers an authorized shortcut that prefills the existing controlled issue tool with finding evidence and remediation. The user still chooses a project, inspects a private preview and explicitly confirms; the browser journey checked prefill, preview and discard without creating an issue. Frontend 13/13 and production build pass; the full workspace Chromium journey passes with existing theme/mobile/axe assertions. See [connected developer workflows](ai/DEVELOPER_WORKFLOWS.md). This is a first productivity slice; dedicated pull-request and function-targeted journeys remain open.
+
 ## Phase 2 synthetic AI evaluation (current local checkpoint)
 
 The new [AI evaluation corpus](ai/AI_EVALUATION.md) exercises real API authorization, demo agent selection, indexed repository and knowledge retrieval, project and workspace isolation, unanswerable context, prompt-injection data, citation references and preview-only drafting. The deterministic local run passed 9 retrieval cases and 3 tool tasks, with recall@5 1.000, precision@5 0.958 and MRR@5 1.000; p95 TestClient API latency was 51.5 ms. Full backend 149/149, Ruff and mypy pass. These are synthetic infrastructure measurements, not live model quality. The optional live provider gate remains pending credentials and explicit spending authorization. Preserve this as a separate milestone after controlled-agent CI.

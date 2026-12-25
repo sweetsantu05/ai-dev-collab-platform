@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { request, json } from "./api";
@@ -19,8 +19,15 @@ interface AgentResult {
     title?: string;
   };
 }
-export function ToolsPanel({ path, token }: { path: string; token: string }) {
+export interface ReviewIssueDraft {
+  id: string;
+  title: string;
+  description: string;
+}
+export function ToolsPanel({ path, token, reviewDraft }: { path: string; token: string; reviewDraft?: ReviewIssueDraft | null }) {
   const root = path.replace(/\/intel$/, "");
+  const details = useRef<HTMLDetailsElement>(null);
+  const openedDraft = useRef<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [agentResult, setAgentResult] = useState<AgentResult | null>(null);
   const [created, setCreated] = useState<{
@@ -41,6 +48,19 @@ export function ToolsPanel({ path, token }: { path: string; token: string }) {
         token,
       ),
   });
+  useEffect(() => {
+    if (!reviewDraft) {
+      openedDraft.current = null;
+      return;
+    }
+    if (!projects.data || !capability.data?.can_draft || openedDraft.current === reviewDraft.id) return;
+    openedDraft.current = reviewDraft.id;
+    details.current?.setAttribute("open", "");
+    details.current?.scrollIntoView({ block: "start" });
+    details.current?.querySelector<HTMLInputElement>('input[name="title"]')?.focus();
+    setPreview(null);
+    setCreated(null);
+  }, [reviewDraft, projects.data, capability.data?.can_draft]);
   const confirm = useMutation({
     mutationFn: () =>
       request<{ id: string; identifier: string; project_id: string }>(
@@ -51,7 +71,7 @@ export function ToolsPanel({ path, token }: { path: string; token: string }) {
     onSuccess: setCreated,
   });
   return (
-    <details className="panel">
+    <details className="panel" ref={details}>
       <summary>Controlled issue drafting tool</summary>
       <p>
         Drafting creates a preview. The application creates an issue only after
@@ -68,6 +88,7 @@ export function ToolsPanel({ path, token }: { path: string; token: string }) {
         </p>
       ) : (
         <Form
+          key={reviewDraft?.id ?? "manual"}
           submit="Preview issue"
           onSave={async (data) => {
             const result = await request<Preview>(
@@ -102,11 +123,11 @@ export function ToolsPanel({ path, token }: { path: string; token: string }) {
           </label>
           <label>
             Draft issue title
-            <input name="title" required maxLength={180} />
+            <input name="title" required maxLength={180} defaultValue={reviewDraft?.title ?? ""} />
           </label>
           <label>
             Draft issue description
-            <textarea name="description" maxLength={20000} />
+            <textarea name="description" maxLength={20000} defaultValue={reviewDraft?.description ?? ""} />
           </label>
         </Form>
       )}

@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ToolsPanel } from "./ToolsPanel";
+import { ToolsPanel, type ReviewIssueDraft } from "./ToolsPanel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -128,7 +128,7 @@ function MarkdownCodeBlock({ children }: { children: ReactNode }) {
   );
 }
 
-export function KnowledgeAssistant({ path, token }: Props) {
+export function KnowledgeAssistant({ path, token, reviewDraft }: Props & {reviewDraft?: ReviewIssueDraft | null}) {
   const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState<"assistant" | "knowledge">(
     params.get("view") === "knowledge" ? "knowledge" : "assistant",
@@ -150,7 +150,7 @@ export function KnowledgeAssistant({ path, token }: Props) {
   return (
     <section>
       <h2>Developer knowledge</h2>
-      <ToolsPanel path={path} token={token} />
+      <ToolsPanel path={path} token={token} reviewDraft={reviewDraft} />
       {provider.error ? (
         <ErrorNotice error={provider.error} />
       ) : (

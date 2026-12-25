@@ -1,5 +1,9 @@
 # Development progress
 
+### Phase 2 review finding to issue draft (current local checkpoint)
+
+The existing review card can populate the controlled issue form with its visible title, severity, evidence and remediation. Only roles allowed to draft see the shortcut; selecting a project, previewing and explicit confirmation still use the existing server permission boundary. The full workspace Chromium journey passes prefill, preview and discard as well as its earlier review, mobile and axe checks. Frontend 13/13 and build pass. See [developer workflows](ai/DEVELOPER_WORKFLOWS.md). This is one workflow within the broader productivity milestone.
+
 ### Phase 2 synthetic AI evaluation (current local checkpoint)
 
 Added `backend/evaluation/corpus.json` and an isolated API evaluation test for synthetic repository files, knowledge documents, nine retrieval cases and three agent tasks. It measures recall@5, precision@5, MRR@5, tool selection and local API latency while asserting scope isolation, no answerable fallback for missing context, prompt-injection data boundaries, citation validity and no issue before confirmation. The focused run passed with recall 1.000, precision 0.958, MRR 1.000, tool selection 3/3 and p95 51.5 ms; see [evaluation notes](ai/AI_EVALUATION.md). Full backend 149/149, Ruff and mypy pass; hosted checks remain. Live model quality is an explicit separate gate.

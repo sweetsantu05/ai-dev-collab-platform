@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from . import (
     admin_reports,
+    agents,
     analytics,
     assistant,
     auth,
@@ -50,6 +51,7 @@ for api in (
     repository_jobs.router,
     intel.router,
     tools.router,
+    agents.router,
 ):
     app.include_router(api, prefix="/api/v1")
 

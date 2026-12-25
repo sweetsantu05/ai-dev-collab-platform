@@ -1,5 +1,9 @@
 # Development progress
 
+### Phase 2 controlled one-step agent (current local checkpoint)
+
+The agent endpoint requests one structured tool proposal, validates it against the current controlled-tool schemas and selected project, and executes one server-authorized call. Issue drafting remains preview plus explicit confirmation. The intelligence panel provides a one-step task form with per-request external consent. Synthetic tests cover one-call search and preview, project/role isolation, malformed proposals and idempotent confirmation; see [controlled agents](ai/CONTROLLED_AGENTS.md). Full backend 148/148, Ruff, mypy, frontend 13/13 and build pass. Two focused local Chromium tool journeys pass, including 390 px width and full-page axe; desktop and mobile captures were inspected. Hosted checks remain.
+
 ### Phase 2 review evidence validation (current local checkpoint)
 
 External review findings now require exact source evidence, clear unsupported line claims and deduplicate repeated observations. The existing review page surfaces category, confidence, evidence and remediation. The durable queue, version fencing, retry, cancel and recovery paths remain unchanged. Focused review tests 29/29, full backend 144/144, Ruff, CI-style mypy, frontend 12/12 and build pass. Hosted checks remain. See [review evidence](ai/REVIEW_EVIDENCE.md).

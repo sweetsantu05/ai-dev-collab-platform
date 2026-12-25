@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Phase 2 controlled one-step agent (current local checkpoint)
+
+Added one bounded provider proposal over the existing server-authorized tool allowlist. Selected project, membership, argument schemas, rate limits and write permissions are revalidated; a proposed draft remains a private preview until explicit confirmation. The panel exposes the task, context and external-provider consent and clears stale previews after read-only results. See [controlled agents](ai/CONTROLLED_AGENTS.md). Full backend 148/148, Ruff, mypy, frontend 13/13 and build passed. Both focused local Chromium tool journeys passed, including project-scoped search, explicit confirmation, 390 px width and full-page axe; desktop and mobile preview captures were inspected. Hosted checks remain. No live provider call or main change. Phase 2 developer workflows, reliability, safety, evaluation and release work remain open.
+
 ## Phase 2 review evidence validation (current local checkpoint)
 
 External structured review findings now require an exact source excerpt, drop duplicates and clear unsupported line numbers before publication. The review page shows category, confidence, observed evidence and remediation in the existing card layout. See [review evidence](ai/REVIEW_EVIDENCE.md). Focused review tests 29/29, full backend 144/144, Ruff, CI-style mypy, frontend 12/12 and build pass. Commit this slice separately; push only after the citation head has its own hosted result. Durable review controls and demo provider remain unchanged.

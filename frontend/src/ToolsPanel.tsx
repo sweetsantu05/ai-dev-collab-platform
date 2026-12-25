@@ -10,9 +10,19 @@ interface Preview {
   issue: { title: string; description: string };
   expires: number;
 }
+interface AgentResult {
+  provider: string;
+  tool: string;
+  result: Partial<Preview> & {
+    sources?: { id: string; title: string }[];
+    name?: string;
+    title?: string;
+  };
+}
 export function ToolsPanel({ path, token }: { path: string; token: string }) {
   const root = path.replace(/\/intel$/, "");
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [agentResult, setAgentResult] = useState<AgentResult | null>(null);
   const [created, setCreated] = useState<{
     id: string;
     identifier: string;
@@ -99,6 +109,65 @@ export function ToolsPanel({ path, token }: { path: string; token: string }) {
             <textarea name="description" maxLength={20000} />
           </label>
         </Form>
+      )}
+      {projects.data && (
+        <section aria-label="One step agent assistance">
+          <h3>One step assistance</h3>
+          <p>Choose a project when needed. The provider proposes one tool; issue drafts still require your confirmation.</p>
+          <Form
+            submit="Run one controlled tool"
+            onSave={async (data) => {
+              setAgentResult(null);
+              const result = await request<AgentResult>(
+                path + "/agents/invoke",
+                json("POST", {
+                  task: field(data, "agent_task"),
+                  project_id: field(data, "agent_project") || null,
+                  allow_external: data.get("agent_external") === "on",
+                }),
+                token,
+              );
+              setAgentResult(result);
+              if (result.tool === "draft_issue" && result.result.preview_id) {
+                confirm.reset();
+                setPreview(result.result as Preview);
+                setCreated(null);
+              } else {
+                setPreview(null);
+              }
+            }}
+          >
+            <label>
+              Task
+              <input name="agent_task" required minLength={2} maxLength={300} placeholder="Search deployment guidance" />
+            </label>
+            <label>
+              Project context
+              <select name="agent_project" defaultValue="">
+                <option value="">Workspace search</option>
+                {projects.data.map((project) => (
+                  <option key={project.id} value={project.id}>{project.name}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <input type="checkbox" name="agent_external" />
+              Allow this task to be sent to the configured external provider
+            </label>
+          </Form>
+          {agentResult && (
+            <div role="status">
+              <p>{agentResult.provider} proposed {agentResult.tool.replaceAll("_", " ")}.</p>
+              {agentResult.result.sources && (
+                agentResult.result.sources.length
+                  ? <ul>{agentResult.result.sources.map((source) => <li key={source.id}>{source.title}</li>)}</ul>
+                  : <p>No matching sources in the selected context.</p>
+              )}
+              {agentResult.result.name && <p>{agentResult.result.name}</p>}
+              {agentResult.result.title && <p>{agentResult.result.title}</p>}
+            </div>
+          )}
+        </section>
       )}
       {preview && !created && (
         <section aria-label="Issue draft preview">

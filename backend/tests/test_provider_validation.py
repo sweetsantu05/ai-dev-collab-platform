@@ -18,7 +18,9 @@ class CompletionResponse:
     def __init__(self, status=200, content=None, headers=None):
         self.status_code = status
         self.headers = headers or {}
-        self.content = content or {"choices": [{"message": {"content": "Grounded result"}}]}
+        self.content = content or {
+            "choices": [{"message": {"content": "Grounded result"}}]
+        }
 
     def __enter__(self):
         return self
@@ -30,7 +32,9 @@ class CompletionResponse:
         if self.status_code >= 400:
             raise httpx.HTTPStatusError(
                 "private upstream response",
-                request=httpx.Request("POST", "https://api.openai.com/v1/chat/completions"),
+                request=httpx.Request(
+                    "POST", "https://api.openai.com/v1/chat/completions"
+                ),
                 response=httpx.Response(self.status_code),
             )
 
@@ -53,7 +57,10 @@ def test_completion_uses_approved_limits_and_short_rate_hint(monkeypatch):
 
     monkeypatch.setattr("app.ai_provider.httpx.stream", send)
     monkeypatch.setattr("app.ai_provider.time.sleep", waits.append)
-    assert OpenAI().complete("Ground the answer", {"question": "fixture"}, False) == "Grounded result"
+    assert (
+        OpenAI().complete("Ground the answer", {"question": "fixture"}, False)
+        == "Grounded result"
+    )
     assert len(calls) == 2 and waits == [2]
     assert calls[0]["json"]["max_tokens"] == 512
     assert calls[0]["json"]["model"] == "fixture-model"
@@ -106,7 +113,11 @@ def test_non_retryable_status_is_normalized_without_retry(monkeypatch):
 
 @pytest.mark.parametrize(
     "content",
-    [{"choices": []}, {"choices": [{"message": {"content": ""}}]}, {"other": "private upstream response"}],
+    [
+        {"choices": []},
+        {"choices": [{"message": {"content": ""}}]},
+        {"other": "private upstream response"},
+    ],
 )
 def test_completion_rejects_malformed_output_without_retry(monkeypatch, content):
     configured_openai(monkeypatch)
@@ -152,7 +163,9 @@ def test_completion_stops_at_response_byte_limit(monkeypatch):
             yield b"x" * 100_001
             raise AssertionError("Must not read more provider bytes")
 
-    monkeypatch.setattr("app.ai_provider.httpx.stream", lambda *args, **kwargs: Oversized())
+    monkeypatch.setattr(
+        "app.ai_provider.httpx.stream", lambda *args, **kwargs: Oversized()
+    )
     with pytest.raises(ProviderError, match="size limit"):
         OpenAI().complete("Ground", {}, False)
 
@@ -165,7 +178,10 @@ def test_invalid_configuration_stops_before_provider_call(monkeypatch, model, li
     configured_openai(monkeypatch)
     monkeypatch.setenv("OPENAI_MODEL", model)
     monkeypatch.setenv("OPENAI_MAX_OUTPUT_TOKENS", limit)
-    monkeypatch.setattr("app.ai_provider.httpx.stream", lambda *args, **kwargs: pytest.fail("Provider must not be called"))
+    monkeypatch.setattr(
+        "app.ai_provider.httpx.stream",
+        lambda *args, **kwargs: pytest.fail("Provider must not be called"),
+    )
     with pytest.raises(ProviderError, match="configuration"):
         OpenAI().complete("Ground", {}, False)
     with pytest.raises(ProviderError, match="configuration"):
@@ -175,7 +191,10 @@ def test_invalid_configuration_stops_before_provider_call(monkeypatch, model, li
 def test_missing_credentials_stop_before_provider_call(monkeypatch):
     configured_openai(monkeypatch)
     monkeypatch.delenv("OPENAI_API_KEY")
-    monkeypatch.setattr("app.ai_provider.httpx.stream", lambda *args, **kwargs: pytest.fail("Provider must not be called"))
+    monkeypatch.setattr(
+        "app.ai_provider.httpx.stream",
+        lambda *args, **kwargs: pytest.fail("Provider must not be called"),
+    )
     with pytest.raises(ProviderError, match="credentials"):
         OpenAI().complete("Ground", {}, False)
     with pytest.raises(ProviderError, match="credentials"):
@@ -191,7 +210,9 @@ def test_stream_normalizes_malformed_frame_and_timeout(monkeypatch):
         def iter_bytes(self):
             yield from self.frames
 
-    monkeypatch.setattr("app.ai_provider.httpx.stream", lambda *args, **kwargs: StreamResponse())
+    monkeypatch.setattr(
+        "app.ai_provider.httpx.stream", lambda *args, **kwargs: StreamResponse()
+    )
     with pytest.raises(ProviderError, match="invalid stream") as error:
         list(OpenAI().stream_answer("Question", [], []))
     assert "private upstream" not in str(error.value)
@@ -218,7 +239,9 @@ def test_stream_cancellation_closes_provider_response(monkeypatch):
             yield b'data: {"choices":[{"delta":{"content":"first"}}]}\n'
             yield b'data: {"choices":[{"delta":{"content":"second"}}]}\n'
 
-    monkeypatch.setattr("app.ai_provider.httpx.stream", lambda *args, **kwargs: StreamResponse())
+    monkeypatch.setattr(
+        "app.ai_provider.httpx.stream", lambda *args, **kwargs: StreamResponse()
+    )
     stream = OpenAI().stream_answer("Question", [], [])
     assert next(stream) == "first"
     stream.close()
@@ -254,12 +277,39 @@ def test_review_discards_unsupported_source_location(monkeypatch):
 
 def test_review_deduplicates_observations_with_real_source_evidence(monkeypatch):
     monkeypatch.setattr(
-        OpenAI, "complete",
+        OpenAI,
+        "complete",
         lambda *args: json.dumps({"findings": [finding(), finding()]}),
     )
     result = OpenAI().review("python", "return value", "")
     assert len(result.findings) == 1
     assert result.findings[0].line == 1
+
+
+def test_tool_planner_uses_bounded_structured_output(monkeypatch):
+    calls = []
+
+    def complete(self, system, payload, structured, **options):
+        calls.append((structured, options, payload))
+        return json.dumps(
+            {"name": "search_sources", "arguments": {"query": "deployment"}}
+        )
+
+    monkeypatch.setattr(OpenAI, "complete", complete)
+    proposal = OpenAI().propose_tool("deployment", None)
+    assert proposal.name == "search_sources"
+    assert calls == [
+        (
+            True,
+            {"deadline_seconds": 30},
+            {"task": "deployment", "selected_project_id": None},
+        )
+    ]
+    monkeypatch.setattr(
+        OpenAI, "complete", lambda *args, **kwargs: '{"name":"execute_shell"}'
+    )
+    with pytest.raises(ProviderError, match="invalid tool"):
+        OpenAI().propose_tool("run command", None)
 
 
 @pytest.mark.parametrize(

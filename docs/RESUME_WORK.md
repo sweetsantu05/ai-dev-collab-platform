@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Phase 2 synthetic AI evaluation (current local checkpoint)
+
+The new [AI evaluation corpus](ai/AI_EVALUATION.md) exercises real API authorization, demo agent selection, indexed repository and knowledge retrieval, project and workspace isolation, unanswerable context, prompt-injection data, citation references and preview-only drafting. The deterministic local run passed 9 retrieval cases and 3 tool tasks, with recall@5 1.000, precision@5 0.958 and MRR@5 1.000; p95 TestClient API latency was 51.5 ms. Full backend 149/149, Ruff and mypy pass. These are synthetic infrastructure measurements, not live model quality. The optional live provider gate remains pending credentials and explicit spending authorization. Preserve this as a separate milestone after controlled-agent CI.
+
 ## Phase 2 controlled one-step agent (current local checkpoint)
 
 Added one bounded provider proposal over the existing server-authorized tool allowlist. Selected project, membership, argument schemas, rate limits and write permissions are revalidated; a proposed draft remains a private preview until explicit confirmation. The panel exposes the task, context and external-provider consent and clears stale previews after read-only results. See [controlled agents](ai/CONTROLLED_AGENTS.md). Full backend 148/148, Ruff, mypy, frontend 13/13 and build passed. Both focused local Chromium tool journeys passed, including project-scoped search, explicit confirmation, 390 px width and full-page axe; desktop and mobile preview captures were inspected. Hosted checks remain. No live provider call or main change. Phase 2 developer workflows, reliability, safety, evaluation and release work remain open.

@@ -1,5 +1,9 @@
 # Development progress
 
+### Phase 2 synthetic AI evaluation (current local checkpoint)
+
+Added `backend/evaluation/corpus.json` and an isolated API evaluation test for synthetic repository files, knowledge documents, nine retrieval cases and three agent tasks. It measures recall@5, precision@5, MRR@5, tool selection and local API latency while asserting scope isolation, no answerable fallback for missing context, prompt-injection data boundaries, citation validity and no issue before confirmation. The focused run passed with recall 1.000, precision 0.958, MRR 1.000, tool selection 3/3 and p95 51.5 ms; see [evaluation notes](ai/AI_EVALUATION.md). Full backend 149/149, Ruff and mypy pass; hosted checks remain. Live model quality is an explicit separate gate.
+
 ### Phase 2 controlled one-step agent (current local checkpoint)
 
 The agent endpoint requests one structured tool proposal, validates it against the current controlled-tool schemas and selected project, and executes one server-authorized call. Issue drafting remains preview plus explicit confirmation. The intelligence panel provides a one-step task form with per-request external consent. Synthetic tests cover one-call search and preview, project/role isolation, malformed proposals and idempotent confirmation; see [controlled agents](ai/CONTROLLED_AGENTS.md). Full backend 148/148, Ruff, mypy, frontend 13/13 and build pass. Two focused local Chromium tool journeys pass, including 390 px width and full-page axe; desktop and mobile captures were inspected. Hosted checks remain.

@@ -82,6 +82,13 @@ def test_project_context_restricts_documents_repositories_and_history(
     assert row["project_id"] == project
     assert frames[-1]["type"] == "done"
     conversation_id = frames[-1]["conversation_id"]
+    conversation = client.get(
+        root + "/intel/conversations/" + conversation_id,
+        headers=alice["headers"],
+    ).json()
+    assert conversation["messages"][0]["citations"] == [
+        {"number": 1, "source_id": sources[0]["id"], "kind": "knowledge"}
+    ]
 
     with session_factory.begin() as db:
         db.add(ProjectRepository(project_id=project, repository_id=repo_id))
@@ -353,6 +360,70 @@ def test_project_context_includes_only_its_issues_and_sprints(
         "BETA" not in source["title"] and "Beta" not in source["title"]
         for source in sources
     )
+
+
+def test_unsupported_model_citation_cannot_complete_or_persist(
+    client, alice, workspace_id, session_factory, monkeypatch
+):
+    from app.intel_models import Knowledge
+
+    with session_factory.begin() as db:
+        db.add(
+            Knowledge(
+                workspace_id=workspace_id,
+                user_id=alice["user"]["id"],
+                title="Deployment note",
+                body="deployment procedure",
+                tags=[],
+            )
+        )
+    monkeypatch.setattr(
+        Demo, "stream_answer", lambda *args: iter(["Invented citation [9]"])
+    )
+    path, _, row = create(client, alice, workspace_id)
+    response = client.post(
+        path + "/" + row["id"] + "/stream",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    )
+    assert json.loads(response.text.splitlines()[-1])["type"] == "error"
+    saved = client.get(path + "/" + row["id"], headers=alice["headers"]).json()
+    assert saved["status"] == "failed" and saved["conversation_id"] is None
+    monkeypatch.setattr(Demo, "answer", lambda *args: "Invented citation [9]")
+    legacy = client.post(
+        f"/api/v1/workspaces/{workspace_id}/intel/ask",
+        headers=alice["headers"],
+        json={"question": "deployment"},
+    )
+    assert legacy.status_code == 503
+
+
+def test_workspace_document_archival_stops_inflight_citation(
+    client, alice, workspace_id, session_factory
+):
+    from app.intel_models import Knowledge
+
+    with session_factory.begin() as db:
+        document = Knowledge(
+            workspace_id=workspace_id,
+            user_id=alice["user"]["id"],
+            title="Deployment note",
+            body="deployment procedure",
+            tags=[],
+        )
+        db.add(document)
+        db.flush()
+        document_id = document.id
+    path, _, row = create(client, alice, workspace_id)
+    with session_factory.begin() as db:
+        db.get(assistant.AssistantRequest, row["id"]).status = "running"
+    generator = assistant.generate(row["id"], 1, alice["access_token"])
+    assert json.loads(next(generator))["type"] == "start"
+    with session_factory.begin() as db:
+        db.get(Knowledge, document_id).archived = True
+    assert json.loads(next(generator))["type"] == "error"
+    saved = client.get(path + "/" + row["id"], headers=alice["headers"]).json()
+    assert saved["status"] == "failed" and saved["conversation_id"] is None
 
 
 def test_duplicate_key_and_stream_claim_publish_once(

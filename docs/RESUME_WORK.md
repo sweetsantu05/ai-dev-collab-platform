@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Phase 2 verified citation references (current local checkpoint)
+
+Completed assistant answers now resolve bracketed source numbers against the exact retrieved IDs and reject out-of-range citations before persistence. Durable generation rechecks source existence and archive state even in workspace mode. Assistant Markdown links render as text, and the UI marks server-verified cited source cards. See [verified citations](ai/GROUNDED_CITATIONS.md), including the explicit partial-stream limitation. The full backend 143/143, Ruff, CI-style mypy, frontend 12/12 and build passed locally. The corrected context/ingestion head passed both hosted runs; the hybrid commit is pushed and its exact-SHA checks are pending. Push this citation checkpoint after the hybrid checks complete.
+
 ## Phase 2 bounded hybrid retrieval (current local checkpoint)
 
 Hybrid assistant retrieval now fuses at most ten scoped keyword candidates with five scoped vector candidates, deduplicates source IDs and returns five ranked sources. It uses the same project/repository boundary and requires fresh external embedding consent on retry. The frontend exposes the mode only when vectors are configured and keeps selected-document context keyword-only. The actual PostgreSQL/pgvector integration script now checks associated, unrelated and unlinked project cases. See [hybrid retrieval](ai/HYBRID_SEARCH.md). Focused backend 28/28, full backend 140/140, Ruff, CI-style mypy, frontend 11/11 and build pass. Await the corrected context/ingestion head's exact-SHA CI before pushing this checkpoint.

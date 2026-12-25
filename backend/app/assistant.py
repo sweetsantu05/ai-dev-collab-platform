@@ -26,6 +26,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .ai_provider import ProviderError
 from .auth import User, authenticated, current_user, now, require_member, throttle
+from .citations import verified_citations
 from .db import Base, SessionLocal, get_db
 from .intel import Ask, checked_provider, thread_for
 from .intel_models import Conversation, uid
@@ -108,7 +109,7 @@ def context_scope(
     document_ids=(),
     sources=(),
 ):
-    if not project_id and not repository_id and not document_ids:
+    if not project_id and not repository_id and not document_ids and not sources:
         return
     from .github_routes import Connection
     from .intel_models import Knowledge, SourceChunk
@@ -503,6 +504,7 @@ def generate(request_id, attempt, token):
             yield event("delta", text=delta)
         if not answer.strip():
             raise ValueError("Empty output")
+        citations = verified_citations(answer, sources)
         with SessionLocal() as db:
             session = authenticated(db, token)
             user = db.get(User, session.user_id)
@@ -532,6 +534,7 @@ def generate(request_id, attempt, token):
                 "document_ids": payload.get("document_ids", []),
                 "answer": answer,
                 "sources": sources,
+                "citations": citations,
                 "provider": service.name,
                 "retrieval_mode": mode,
             }

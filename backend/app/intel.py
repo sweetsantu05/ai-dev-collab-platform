@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from .ai_provider import ProviderError, provider
 from .auth import User, current_user, require_member
+from .citations import verified_citations
 from .collab import record_activity
 from .db import SessionLocal, get_db
 from .engineering_history import EngineeringEvent
@@ -829,6 +830,7 @@ def ask(workspace_id: str, body: Ask, db: DB, user: Actor):
     )
     try:
         answer = service.answer(body.question, sources, history)
+        citations = verified_citations(answer, sources)
     except ProviderError as exc:
         raise HTTPException(503, str(exc)) from exc
     response = {
@@ -839,6 +841,7 @@ def ask(workspace_id: str, body: Ask, db: DB, user: Actor):
         "retrieval_mode": retrieval_mode,
         "answer": answer,
         "sources": sources,
+        "citations": citations,
         "provider": service.name,
     }
     if thread:

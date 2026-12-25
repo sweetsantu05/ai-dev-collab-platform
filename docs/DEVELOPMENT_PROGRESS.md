@@ -1,5 +1,9 @@
 # Development progress
 
+### Phase 2 verified citation references (current local checkpoint)
+
+Completed synchronous and durable answers now resolve numeric citations to the actual retrieved source IDs. Unsupported citations fail safely without a completed conversation message. Workspace sources are rechecked during durable streaming, so archival/deletion stops an in-flight answer. The UI marks verified cited sources and renders model supplied links as plain text. Synthetic tests cover valid/invalid references, rejected persistence, in-flight archival and non-clickable links; see [citation notes](ai/GROUNDED_CITATIONS.md) for the transient partial-output limitation. Full backend 143/143, Ruff, CI-style mypy, frontend 12/12 and build pass locally. Hybrid exact-SHA checks are pending before this citation slice is pushed.
+
 ### Phase 2 bounded hybrid retrieval (current local checkpoint)
 
 Hybrid mode combines at most ten keyword and five vector results with reciprocal rank fusion and stable source-ID deduplication, returning at most five sources. The assistant carries mode, source context and external consent across durable retry/recovery; the UI offers hybrid only with vectors configured. Unit tests cover ranking/scope and a consent test covers hybrid recovery. The PostgreSQL script checks linked, unrelated and unlinked project retrieval without changing its existing vector lifecycle assertions. Focused backend 28/28, full backend 140/140, Ruff, CI-style mypy, frontend 11/11 and build pass. See [hybrid retrieval](ai/HYBRID_SEARCH.md). Await corrected previous-head CI before pushing.

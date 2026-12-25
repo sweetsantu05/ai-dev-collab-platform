@@ -47,6 +47,7 @@ interface Message {
   answer: string;
   provider: string;
   sources: Source[];
+  citations?: { number: number; source_id: string; kind: string }[];
 }
 interface Thread {
   id: string;
@@ -54,7 +55,7 @@ interface Thread {
   messages: Message[];
 }
 
-export function SafeMarkdown({ body }: { body: string }) {
+export function SafeMarkdown({ body, allowLinks = true }: { body: string; allowLinks?: boolean }) {
   return (
     <div className="markdown">
       <Markdown
@@ -62,9 +63,9 @@ export function SafeMarkdown({ body }: { body: string }) {
         skipHtml
         disallowedElements={["img"]}
         components={{
-          a: (props) => (
-            <a {...props} target="_blank" rel="noreferrer noopener" />
-          ),
+          a: (props) => allowLinks
+            ? <a {...props} target="_blank" rel="noreferrer noopener" />
+            : <span>{props.children}</span>,
           pre: ({ children }) => <MarkdownCodeBlock>{children}</MarkdownCodeBlock>,
         }}
       >
@@ -697,7 +698,7 @@ function Assistant({
                         : "Workspace"} · {message.retrieval_mode ?? "keyword"} retrieval
                     </span>
                   </header>
-                  <SafeMarkdown body={message.answer} />
+                  <SafeMarkdown body={message.answer} allowLinks={false} />
                   <h4>Sources</h4>
                   {message.sources.length === 0 ? (
                     <p>No supporting sources found.</p>
@@ -712,6 +713,9 @@ function Assistant({
                               "–" +
                               source.last_line
                             : ""}
+                          {message.citations?.some(
+                            (citation) => citation.number === i + 1 && citation.source_id === source.id,
+                          ) ? " · cited" : ""}
                         </summary>
                         {source.commit && <small>Commit {source.commit}</small>}
                         <pre>{source.text}</pre>
@@ -831,7 +835,7 @@ function Assistant({
                 aria-label="Streaming answer"
                 tabIndex={0}
               >
-                <SafeMarkdown body={partial} />
+                <SafeMarkdown body={partial} allowLinks={false} />
               </div>
             </section>
           )}

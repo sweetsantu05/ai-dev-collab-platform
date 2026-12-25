@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Phase 2 review evidence validation (current local checkpoint)
+
+External structured review findings now require an exact source excerpt, drop duplicates and clear unsupported line numbers before publication. The review page shows category, confidence, observed evidence and remediation in the existing card layout. See [review evidence](ai/REVIEW_EVIDENCE.md). Focused review tests 29/29, full backend 144/144, Ruff, CI-style mypy, frontend 12/12 and build pass. Commit this slice separately; push only after the citation head has its own hosted result. Durable review controls and demo provider remain unchanged.
+
 ## Phase 2 verified citation references (current local checkpoint)
 
 Completed assistant answers now resolve bracketed source numbers against the exact retrieved IDs and reject out-of-range citations before persistence. Durable generation rechecks source existence and archive state even in workspace mode. Assistant Markdown links render as text, and the UI marks server-verified cited source cards. See [verified citations](ai/GROUNDED_CITATIONS.md), including the explicit partial-stream limitation. The full backend 143/143, Ruff, CI-style mypy, frontend 12/12 and build passed locally. The corrected context/ingestion head passed both hosted runs; the hybrid commit is pushed and its exact-SHA checks are pending. Push this citation checkpoint after the hybrid checks complete.

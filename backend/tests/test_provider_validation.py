@@ -247,7 +247,19 @@ def test_review_discards_unsupported_source_location(monkeypatch):
         ),
     )
     result = OpenAI().review("python", "return value", "")
+    assert len(result.findings) == 1
+    assert result.findings[0].evidence == "return value"
     assert all(item.line is None for item in result.findings)
+
+
+def test_review_deduplicates_observations_with_real_source_evidence(monkeypatch):
+    monkeypatch.setattr(
+        OpenAI, "complete",
+        lambda *args: json.dumps({"findings": [finding(), finding()]}),
+    )
+    result = OpenAI().review("python", "return value", "")
+    assert len(result.findings) == 1
+    assert result.findings[0].line == 1
 
 
 @pytest.mark.parametrize(

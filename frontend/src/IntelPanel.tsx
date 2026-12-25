@@ -201,6 +201,8 @@ export function IntelPanel({
 interface Finding {
   title: string;
   severity: string;
+  category?: string;
+  confidence?: string;
   description: string;
   evidence: string;
   line: number | null;
@@ -311,10 +313,14 @@ function Review({ path, token }: { path: string; token: string }) {
             <h3>{f.title}</h3>
             <p>
               {f.severity} · {f.status}
+              {f.category ? " · " + f.category : ""}
+              {f.confidence ? " · " + f.confidence + " confidence" : ""}
               {f.line ? " · Line " + f.line : ""}
             </p>
             <p>{f.description}</p>
+            <h4>Observed evidence</h4>
             <pre>{f.evidence}</pre>
+            <h4>Suggested remediation</h4>
             <p>{f.remediation}</p>
             <button
               onClick={async () => {

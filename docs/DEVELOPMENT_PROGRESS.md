@@ -1,5 +1,9 @@
 # Development progress
 
+### Phase 2 review evidence validation (current local checkpoint)
+
+External review findings now require exact source evidence, clear unsupported line claims and deduplicate repeated observations. The existing review page surfaces category, confidence, evidence and remediation. The durable queue, version fencing, retry, cancel and recovery paths remain unchanged. Focused review tests 29/29, full backend 144/144, Ruff, CI-style mypy, frontend 12/12 and build pass. Hosted checks remain. See [review evidence](ai/REVIEW_EVIDENCE.md).
+
 ### Phase 2 verified citation references (current local checkpoint)
 
 Completed synchronous and durable answers now resolve numeric citations to the actual retrieved source IDs. Unsupported citations fail safely without a completed conversation message. Workspace sources are rechecked during durable streaming, so archival/deletion stops an in-flight answer. The UI marks verified cited sources and renders model supplied links as plain text. Synthetic tests cover valid/invalid references, rejected persistence, in-flight archival and non-clickable links; see [citation notes](ai/GROUNDED_CITATIONS.md) for the transient partial-output limitation. Full backend 143/143, Ruff, CI-style mypy, frontend 12/12 and build pass locally. Hybrid exact-SHA checks are pending before this citation slice is pushed.

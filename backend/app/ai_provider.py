@@ -194,14 +194,24 @@ class OpenAI:
                 "The model returned malformed review findings."
             ) from None
         lines = code.splitlines()
+        verified = []
+        seen = set()
         for finding in output.findings:
+            evidence = finding.evidence.strip()
+            # A provider observation is not publishable without an exact
+            # excerpt from the submitted source. Never promote invented text.
+            if not evidence or evidence not in code:
+                continue
             if finding.line and (
                 finding.line > len(lines)
-                or not finding.evidence.strip()
-                or finding.evidence.strip() not in lines[finding.line - 1]
+                or evidence not in lines[finding.line - 1]
             ):
                 finding.line = None
-        return output
+            identity = (finding.category, finding.title.casefold(), evidence)
+            if identity not in seen:
+                verified.append(finding)
+                seen.add(identity)
+        return ReviewOutput(findings=verified)
 
     def answer(self, question: str, sources: list[dict], history: list[dict]) -> str:
         return self.complete(

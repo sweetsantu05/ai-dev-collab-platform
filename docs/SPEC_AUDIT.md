@@ -22,7 +22,7 @@ Evidence: backend pytest (91 after channel read-cursor acceptance), ten Vitest c
 |3 / 12,35|Custom header/CORS and production trusted Origin, secure cookie settings|PARTIALLY_VERIFIED|Positive/negative unit cases; production TLS browser deployment unverified|
 |3 / 12|Single-use reset, verification, session invalidation, generic forgot result|VERIFIED|Captured-mail reset/sign-in/replay browser and API tests|
 |3 / 12|Real email delivery|NOT_IMPLEMENTED|Private test capture only; production rejects capture|
-|3 / 12,19|OAuth identity flow/state/PKCE/expiry/revocation|NOT_IMPLEMENTED|Configured repository token is not OAuth login|
+|3 / 12,19|OAuth identity flow/state/PKCE/expiry/revocation|PARTIALLY_VERIFIED|Phase 3 adds mocked GitHub identity linking with one-use state, browser/session binding and PKCE. It does not replace DevCollab login or retain a credential; live link/revocation acceptance remains open.|
 |4 / 13|Workspace CRUD/archive/switch, invitations/expiry/cancel, owner/admin/developer/QA/viewer|PARTIALLY_VERIFIED|auth.py, MemberControls/Workspace and six role cases; full browser role matrix missing|
 |4 / 13|Ownership transfer/last-owner protection/member removal and escalation denial|PARTIALLY_VERIFIED|Role tests and serialized workspace lock; actual concurrent transfer now preserves exactly one owner|
 |4 / 13,37|Nested tenant access, cache/vector/socket/request ownership boundaries|VERIFIED|Work/roles/retrieval/socket/assistant negative cases and PG isolation smoke; status applies to tested routes only|
@@ -65,7 +65,7 @@ Evidence: backend pytest (91 after channel read-cursor acceptance), ten Vitest c
 |12 / 18|Every requested invitation/comment/subscribed-status/repo/sprint event and navigation link|PARTIALLY_VERIFIED|Verified invitations, assignment, mention, comment, status subscription, review outcomes, sprint and repository sync notices exist. Payload and target visibility are scoped. Dedicated push for non-channel updates remains open.|
 |13 / 19|Fixture/public/configured read-only repositories, metadata/branches/commits/PR browsing|PARTIALLY_VERIFIED|Fixtures/mocked configured API and browser repository flow; live private behavior not tested|
 |13 / 19|Signed webhook signature/replay identity and sync-required marker|VERIFIED|GitHub integration signed fixtures; no raw payload persistence|
-|13 / 19|OAuth/PKCE, encrypted user tokens and expiry lifecycle|NOT_IMPLEMENTED|Server secret/allowlist mechanism exists; no stored per-user OAuth credentials|
+|13 / 19|OAuth/PKCE, encrypted user tokens and expiry lifecycle|PARTIALLY_VERIFIED|Mocked identity link uses state/PKCE and discards the token. Encrypted installation/repository credentials and live expiry/revocation lifecycle remain unimplemented.|
 |13 / 19|Live private/revoked/renamed/rate-limit behavior|BLOCKED|No authorized real integration credentials used; safe fixture coverage available|
 |13 / 19|Issue↔commit/PR links and API pagination/backoff/sync summaries|PARTIALLY_VERIFIED|Issue links use connected snapshots. Provider browsing covers up to three pages per list, one transient retry, throttle hints and sync status. Larger repositories and authorized live integrations remain open.|
 |14 / 23|Immutable approved branch/commit acquisition, exclusions/size/secret checks/chunks|VERIFIED|github_routes/retrieval tests and indexed fixture browser flow|

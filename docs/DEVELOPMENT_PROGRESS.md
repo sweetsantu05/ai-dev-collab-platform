@@ -1,10 +1,14 @@
 # Development progress
 
+### Phase 3 GitHub identity link (current local checkpoint)
+
+Added `backend/app/github_oauth.py`, migration 200, synthetic OAuth contract tests and `docs/integrations/GITHUB_AUTHORIZATION.md`. Initiation binds a one-time state to a callback-path HttpOnly cookie and current DevCollab session; S256 PKCE and a fixed callback protect the code exchange. The callback consumes state before a bounded GitHub request, fetches stable `/user.id` without trusting email, rejects nonempty scopes, and stores no access token. A unique provider ID prevents account-link conflicts; reconnect and local unlink are user-scoped. Existing configured repository access remains separate. Focused backend 30/30, full backend 156/156 with 91% coverage, Ruff, mypy, disposable SQLite migration and Compose config pass. Live identity access and repository grant acceptance remain open. Check exact-SHA CI after the preceding scan correction clears.
+
 ### Phase 3 external integrations architecture audit
 
 Stacked `feature/external-integrations` on verified Phase 2 SHA `8c5165a`; Phase 1/2 PRs remain unmerged. `docs/integrations/INTEGRATION_ARCHITECTURE.md` traces the existing GitHub connection/token allowlist, signed webhook, fenced repository index job, workspace notices, account challenge and synthetic capture paths. It distinguishes implemented foundations from OAuth/App authorization, encrypted per-connection credentials, incremental manifests, durable webhook processing and SMTP outbox gaps. The focused GitHub, indexing, notification and identity baseline passed 28/28 tests; `git diff --check` passed. No external credential or live provider was used. Continue with official GitHub protocol review and a mocked identity-linking contract; record exact-SHA CI after this audit commit.
 
-Audit `cf41b21` passed backend/frontend hosted checks; integration stopped at the history scan because Gitleaks treated a checklist phrase about key metadata as a generic API key. The first exception `f6bcfad` passed the local newer binary but failed under CI's pinned v8.24.3 config syntax. Changed to that version's rule-specific `[[rules.allowlists]]` form, still extending all default rules. Reproduced the original CI scan locally with the pinned v8.24.3 binary and `stdin --redact --no-banner`; it now reports no leaks. Publish and verify this correction separately before the OAuth feature checkpoint.
+Audit `cf41b21` passed backend/frontend hosted checks; integration stopped at the history scan because Gitleaks treated a checklist phrase about key metadata as a generic API key. The first exception `f6bcfad` used newer syntax than CI's v8.24.3. The second `5694bf6` used compatible syntax but the scanner container lacked the repository config. The workflow now mounts `.gitleaks.toml` read-only and passes `--config` explicitly. The pinned binary, complete patch-history input and default rules remain; the pinned local scan passes with that exact config. Publish and verify the workflow correction before the OAuth checkpoint.
 
 ### Phase 2 AI engineering handbook (current local checkpoint)
 

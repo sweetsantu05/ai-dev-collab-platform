@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Phase 3 external integrations audit
+
+Created `feature/external-integrations` from verified Phase 2 head `8c5165afc9b96dd2c9456dc3aec495140608270d`; draft PR #3 still depends on draft PR #2. [The integration architecture audit](integrations/INTEGRATION_ARCHITECTURE.md) maps existing configured read-only GitHub access, signed webhook receipt, durable indexing, in-app notices and development mail capture to the Phase 3 gaps. The focused GitHub, indexing, notification and identity baseline passed 28/28 tests; the documentation diff passed whitespace review. No live GitHub, SMTP or AI call was made. Next verify the current official GitHub authorization contracts, then implement identity linking and per-connection credential storage with mocked providers. Preserve the existing server token/fixture modes and avoid merging earlier PRs.
+
 ## Phase 2 AI engineering handbook (current local checkpoint)
 
 Added [AI engineering handbook](learning/AI_ENGINEERING_HANDBOOK.md) with implemented architecture and request-sequence diagrams, 25 code-linked concepts, four walkthroughs and 40 practical interview questions/answers. It distinguishes demo infrastructure verification from live provider quality and documents the current authorization, streaming, preview and evaluation boundaries. Documentation paths and diff whitespace were checked. Hosted code checks for preceding checkpoints remain in progress; the handbook is a separate documentation slice.

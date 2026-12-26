@@ -1,5 +1,9 @@
 # Development progress
 
+### Phase 3 external integrations architecture audit
+
+Stacked `feature/external-integrations` on verified Phase 2 SHA `8c5165a`; Phase 1/2 PRs remain unmerged. `docs/integrations/INTEGRATION_ARCHITECTURE.md` traces the existing GitHub connection/token allowlist, signed webhook, fenced repository index job, workspace notices, account challenge and synthetic capture paths. It distinguishes implemented foundations from OAuth/App authorization, encrypted per-connection credentials, incremental manifests, durable webhook processing and SMTP outbox gaps. The focused GitHub, indexing, notification and identity baseline passed 28/28 tests; `git diff --check` passed. No external credential or live provider was used. Continue with official GitHub protocol review and a mocked identity-linking contract; record exact-SHA CI after this audit commit.
+
 ### Phase 2 AI engineering handbook (current local checkpoint)
 
 Added [AI engineering handbook](learning/AI_ENGINEERING_HANDBOOK.md) with two diagrams based on current source, a code-linked concept table, four product walkthroughs and 40 interview Q&As. It covers models, tokens, RAG, vectors, citations, agents, safety, durability, evaluation and observability with concrete limits and trade-offs. Documentation paths and whitespace were checked. No runtime code changed.

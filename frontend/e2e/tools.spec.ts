@@ -4,10 +4,17 @@ import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 
-test('issue tool preview has no write until explicit confirmation',async({page})=>{
- const registered=await page.request.post('/api/v1/auth/register',{data:{name:'Tool engineer',email:'tool-browser-'+randomUUID()+'@example.org',password:randomUUID()}});
+const toolEmail='tool-browser-'+randomUUID()+'@example.org';
+const toolPassword=randomUUID();
+test.beforeAll(async({request})=>{
+ const registered=await request.post('/api/v1/auth/register',{data:{name:'Tool engineer',email:toolEmail,password:toolPassword}});
  expect(registered.status()).toBe(201);
- const account=await registered.json(),headers={Authorization:'Bearer '+account.access_token};
+});
+
+test('issue tool preview has no write until explicit confirmation',async({page})=>{
+ const login=await page.request.post('/api/v1/auth/login',{data:{email:toolEmail,password:toolPassword}});
+ expect(login.status()).toBe(200);
+ const account=await login.json(),headers={Authorization:'Bearer '+account.access_token};
  const workspace=await (await page.request.post('/api/v1/workspaces',{headers,data:{name:'Tool workflow'}})).json();
  const path='/api/v1/workspaces/'+workspace.id+'/projects';
  const project=await (await page.request.post(path,{headers,data:{name:'Release tooling',key:'TOOL'}})).json();
@@ -31,9 +38,9 @@ test('issue tool preview has no write until explicit confirmation',async({page})
 });
 
 test('one step agent stays in project context and drafts through confirmation',async({page})=>{
- const registered=await page.request.post('/api/v1/auth/register',{data:{name:'Agent engineer',email:'agent-browser-'+randomUUID()+'@example.org',password:randomUUID()}});
- expect(registered.status()).toBe(201);
- const account=await registered.json(),headers={Authorization:'Bearer '+account.access_token};
+ const login=await page.request.post('/api/v1/auth/login',{data:{email:toolEmail,password:toolPassword}});
+ expect(login.status()).toBe(200);
+ const account=await login.json(),headers={Authorization:'Bearer '+account.access_token};
  const workspace=await (await page.request.post('/api/v1/workspaces',{headers,data:{name:'Agent workflow'}})).json();
  const root='/api/v1/workspaces/'+workspace.id;
  const project=await (await page.request.post(root+'/projects',{headers,data:{name:'Scoped project',key:'AGENT'}})).json();

@@ -1,5 +1,9 @@
 # Development progress
 
+### Phase 2 AI security review (current local checkpoint)
+
+Documented tenant/project scope, provider consent, source instructions, bounded tools, previews, citations, output rendering, retention and metrics trust boundaries in [AI security review](ai/AI_SECURITY_REVIEW.md). A new agent test confirms no external proposal call occurs without consent or after a detected secret, and injected retrieved text remains data outside the planner prompt. Focused agent tests pass 4/4; full backend 151/151, Ruff and mypy pass. Hosted checks remain. Heuristic secret detection and semantic groundedness still require separate evaluation.
+
 ### Phase 2 durable assistant active-request cap (current local checkpoint)
 
 Added a configurable 1–20 active generation limit, default 8, for queued/running assistant requests per user. Admission and retry count under a PostgreSQL user-row lock; duplicate submission keys can replay without consuming capacity. The synthetic two-slot test covers rejection, replay, cancellation and retry once capacity opens. The focused assistant suite passes 22/22, full backend 150/150, Ruff and mypy pass. Hosted checks remain. See [request reliability](ai/REQUEST_RELIABILITY.md).

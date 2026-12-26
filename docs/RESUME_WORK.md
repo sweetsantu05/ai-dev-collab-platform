@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Phase 2 AI security review (current local checkpoint)
+
+Added a [trust-boundary review](ai/AI_SECURITY_REVIEW.md) and a negative agent test showing that unconsented or detected-secret tasks stop before a mocked external provider, while an injected knowledge document remains search data rather than a tool instruction. Focused agent tests pass 4/4; full backend 151/151, Ruff and mypy pass. Existing preview expiry/revocation, scope, citation and rendering regressions are mapped in the review. Hosted checks remain. The secret filter and citation support checks retain documented limits.
+
 ## Phase 2 durable assistant active-request cap (current local checkpoint)
 
 `ASSISTANT_MAX_ACTIVE_REQUESTS` now bounds queued/running durable generations per user (default 8, accepted 1–20). PostgreSQL user-row locking serializes admission; identical keys still replay at capacity, and retry requires a free slot. Existing attempt fencing, cancellation, consent and context checks remain. The focused assistant suite passes 22/22, full backend 150/150, Ruff and mypy pass. Hosted checks remain. See [request reliability](ai/REQUEST_RELIABILITY.md). The limit applies to durable assistant requests; broader load and failure injection remain open.

@@ -4,6 +4,8 @@
 
 Stacked `feature/external-integrations` on verified Phase 2 SHA `8c5165a`; Phase 1/2 PRs remain unmerged. `docs/integrations/INTEGRATION_ARCHITECTURE.md` traces the existing GitHub connection/token allowlist, signed webhook, fenced repository index job, workspace notices, account challenge and synthetic capture paths. It distinguishes implemented foundations from OAuth/App authorization, encrypted per-connection credentials, incremental manifests, durable webhook processing and SMTP outbox gaps. The focused GitHub, indexing, notification and identity baseline passed 28/28 tests; `git diff --check` passed. No external credential or live provider was used. Continue with official GitHub protocol review and a mocked identity-linking contract; record exact-SHA CI after this audit commit.
 
+Audit `cf41b21` passed backend/frontend hosted checks; integration stopped at the history scan because Gitleaks treated a checklist phrase about key metadata as a generic API key. Added a rule-specific, exact-phrase exception while extending all default rules. Reproduced the CI scan locally with the pinned scanner command's `stdin --redact --no-banner` arguments; it now reports no leaks. Publish and verify this correction separately before the OAuth feature checkpoint.
+
 ### Phase 2 AI engineering handbook (current local checkpoint)
 
 Added [AI engineering handbook](learning/AI_ENGINEERING_HANDBOOK.md) with two diagrams based on current source, a code-linked concept table, four product walkthroughs and 40 interview Q&As. It covers models, tokens, RAG, vectors, citations, agents, safety, durability, evaluation and observability with concrete limits and trade-offs. Documentation paths and whitespace were checked. No runtime code changed.

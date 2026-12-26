@@ -1,0 +1,10 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The Phase 3 architecture checklist describes key metadata, not a credential"
+targetRules = ["generic-api-key"]
+regexTarget = "line"
+regexes = [
+  '''Add scoped identity/installation and credential records with an externally supplied encryption key, key version, expiry/revocation metadata and no plaintext API fields''',
+]

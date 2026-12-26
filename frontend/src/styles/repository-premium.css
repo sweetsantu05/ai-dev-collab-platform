@@ -53,3 +53,32 @@
 
 .repository-index-controls { display: grid; gap: 6px; justify-items: start; }
 .repository-index-controls p { margin: 0; }
+
+.repository-identity-card { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; min-width: 0; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: linear-gradient(125deg, var(--surface), var(--surface-alt)); box-shadow: var(--shadow-sm); }
+.repository-identity-card h2 { margin: 4px 0; font-size: 17px; letter-spacing: -.02em; }
+.repository-identity-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.repository-identity-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.repository-identity-actions strong { color: var(--ink); }
+.repository-credential-fields { display: grid; gap: 10px; flex: 1 1 100%; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-alt); }
+.repository-credential-fields p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.repository-credential-fields label,.repository-credential-management label { display: grid; gap: 5px; min-width: 0; color: var(--muted); font-size: 11px; }
+.repository-credential-fields input,.repository-credential-management input { min-width: 0; width: 100%; }
+.repository-credential-fields button { justify-self: start; }
+.repository-discovery { display: grid; gap: 10px; min-width: 0; margin-top: 16px; }
+.repository-discovery h3 { margin: 0; font-size: 13px; }
+.repository-discovery ul { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
+.repository-discovery li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-alt); }
+.repository-discovery li div { min-width: 0; overflow-wrap: anywhere; }
+.repository-discovery li strong { color: var(--ink); font-size: 12px; }
+.repository-discovery li span { display: block; color: var(--muted); font-size: 11px; }
+.repository-discovery li p { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
+.repository-discovery-pages { display: flex; gap: 8px; }
+.repository-credential-management { min-width: 0; }
+.repository-credential-management p { margin: 10px 0; }
+.repository-credential-management form { display: grid; gap: 10px; max-width: 340px; margin: 12px 0; }
+.repository-credential-management form button { justify-self: start; }
+@media (max-width: 520px) {
+  .repository-identity-card { padding: 14px; }
+  .repository-discovery li { display: grid; }
+  .repository-discovery li button { justify-self: start; }
+}

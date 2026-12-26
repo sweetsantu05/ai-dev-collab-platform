@@ -553,3 +553,7 @@ Audited six public routes and seventeen authenticated views with a synthetic bac
 ### Premium frontend browser follow-up
 
 The expanded viewport sweep passed 414 checks across 23 views, two themes and nine widths. A loaded browser run checked the retried assistant conversation while it was still receiving data. The regression now checks the retry stream's HTTP response and waits for the terminal conversation UI within the existing test budget. The three focused streaming workflows passed, covering cancellation and retry, lost completion recovery, and erasure.
+
+### Phase 3 repository connection
+
+The Phase 3 audit and OAuth checkpoints passed exact-SHA hosted checks. Encrypted, expiring and revocable per-repository credentials are committed and pushed separately. The next checkpoint adds manager-scoped, bounded GitHub discovery with no token retention before connection, server-side selected-repository revalidation, credential status and management controls, identity status, metadata and responsive layouts. Existing public, configured and synthetic paths and project association remain available. See [access policy and limitations](integrations/REPOSITORY_CONNECTION.md). Live private-provider acceptance has not run.

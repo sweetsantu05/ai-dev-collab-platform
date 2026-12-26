@@ -118,6 +118,12 @@ class CredentialReplacement(BaseModel):
         return self
 
 
+class DiscoverInput(BaseModel):
+    access_token: SecretStr = Field(min_length=1, max_length=512)
+    page: int = Field(default=1, ge=1, le=100)
+    query: str = Field(default="", max_length=100)
+
+
 def configured_github_token(slug: str) -> str | None:
     allowed = {
         entry.strip().casefold()
@@ -248,6 +254,8 @@ def load_snapshot(mode: str, slug: str, *, auth_token: str | None = None) -> dic
         return {
             "branch": "main",
             "description": "Synthetic project navigation library",
+            "visibility": "synthetic",
+            "language": "Python",
             "branches": ["main", "docs"],
             "commits": [{"sha": "a" * 40, "title": "Document route matching"}],
             "pulls": [{"number": 1, "title": "Add normalized routes", "state": "open"}],
@@ -299,6 +307,8 @@ def load_snapshot(mode: str, slug: str, *, auth_token: str | None = None) -> dic
         return {
             "branch": meta["default_branch"],
             "description": (meta.get("description") or "")[:512],
+            "visibility": "private" if meta["private"] else "public",
+            "language": str(meta.get("language") or "")[:60],
             "branches": [b["name"] for b in branches],
             "commits": [
                 {"sha": c["sha"], "title": c["commit"]["message"].split("\n")[0][:200]}
@@ -356,6 +366,78 @@ def credential_token(row: Connection) -> str | None:
     if not row.credential:
         raise HTTPException(403, "Repository credential is unavailable")
     return decrypt_token(row.credential)
+
+
+@router.post("/discover")
+def discover(
+    workspace_id: str,
+    body: DiscoverInput,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(current_user)],
+):
+    require_manager(workspace_id, db, user)
+    token = body.access_token.get_secret_value()
+    try:
+        with httpx.stream(
+            "GET",
+            "https://api.github.com/user/repos",
+            params={"per_page": 25, "page": body.page, "sort": "updated"},
+            headers={
+                "Accept": "application/vnd.github+json",
+                "Authorization": "Bearer " + token,
+            },
+            timeout=8,
+            follow_redirects=False,
+        ) as response:
+            if response.status_code == 401:
+                raise HTTPException(403, "GitHub credential is invalid or revoked")
+            if response.status_code in {403, 429}:
+                raise HTTPException(
+                    503, "GitHub access limited. Retry later.",
+                    headers={"Retry-After": str(github_retry_delay(response.headers))},
+                )
+            if response.status_code != 200:
+                raise HTTPException(502, "GitHub repository discovery failed")
+            data = bytearray()
+            for chunk in response.iter_bytes(32768):
+                data.extend(chunk)
+                if len(data) > MAX_RESPONSE:
+                    raise HTTPException(502, "GitHub discovery exceeds browsing limit")
+            repositories = json.loads(data)
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(502, "GitHub repository discovery failed") from exc
+    if not isinstance(repositories, list) or len(repositories) > 25:
+        raise HTTPException(502, "Unexpected GitHub discovery response")
+    query = body.query.strip().casefold()
+    items = []
+    for repo in repositories:
+        if not isinstance(repo, dict):
+            raise HTTPException(502, "Unexpected GitHub discovery response")
+        slug = repo.get("full_name")
+        if (
+            not isinstance(slug, str)
+            or not SLUG.fullmatch(slug)
+            or slug.split("/", 1)[1] in {".", ".."}
+        ):
+            raise HTTPException(502, "Unexpected GitHub discovery response")
+        permissions = repo.get("permissions")
+        if isinstance(permissions, dict) and permissions.get("pull") is False:
+            continue
+        if query and query not in slug.casefold():
+            continue
+        owner, name = slug.split("/", 1)
+        items.append(
+            {
+                "slug": slug.lower(),
+                "owner": owner,
+                "name": name,
+                "description": str(repo.get("description") or "")[:512],
+                "default_branch": str(repo.get("default_branch") or "")[:200],
+                "private": repo.get("private") is True,
+                "language": str(repo.get("language") or "")[:60],
+            }
+        )
+    return {"items": items, "page": body.page, "has_more": len(repositories) == 25}
 
 
 def connection(db: Session, workspace_id: str, cid: str, lock: bool = False):
@@ -749,6 +831,13 @@ def integration_status(
         credential_available = True
     except HTTPException:
         credential_available = False
+    from .github_oauth import configuration
+
+    try:
+        configuration()
+        oauth_supported = True
+    except HTTPException:
+        oauth_supported = False
     return {
         "configured_available": bool(
             os.getenv("GITHUB_INTEGRATION_TOKEN")
@@ -758,7 +847,7 @@ def integration_status(
         "credential_available": credential_available,
         "can_connect_credential": member.role in {"owner", "admin"},
         "webhooks_configured": len(os.getenv("GITHUB_WEBHOOK_SECRET", "")) >= 32,
-        "oauth_supported": False,
+        "oauth_supported": oauth_supported,
     }
 
 

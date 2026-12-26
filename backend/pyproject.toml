@@ -17,6 +17,7 @@ dependencies = [
   "celery>=5.5,<6",
   "prometheus-client>=0.22,<1",
   "pgvector==0.4.2",
+  "cryptography>=44,<47",
 ]
 [dependency-groups]
 dev = ["pytest>=8,<10", "ruff>=0.12,<1", "mypy>=1.16,<2","pytest-cov>=6,<8"]

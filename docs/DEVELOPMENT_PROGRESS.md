@@ -1,5 +1,9 @@
 # Development progress
 
+### Phase 3 encrypted repository credentials (current local checkpoint)
+
+Added `github_credentials` migration 210, Fernet encryption with externally supplied key IDs, manager-only create/replace/revoke/disconnect, public credential status, a dry-run-first rewrap script and synthetic negative tests. The fixed GitHub read routes and source indexing use only the selected repository credential after current expiry/revocation/key checks; failed refreshes keep prior snapshots. Existing configured/public/fixture modes and project associations remain. Focused GitHub/indexing tests 20/20, full backend 159/159 at 91% coverage, Ruff/mypy, Alembic SQLite upgrade and Compose config pass. No live token or GitHub request. See [credential lifecycle](integrations/GITHUB_CREDENTIALS.md). Await OAuth exact-SHA CI before pushing this independent milestone; authorized discovery and UI remain.
+
 ### Phase 3 GitHub identity link (current local checkpoint)
 
 Added `backend/app/github_oauth.py`, migration 200, synthetic OAuth contract tests and `docs/integrations/GITHUB_AUTHORIZATION.md`. Initiation binds a one-time state to a callback-path HttpOnly cookie and current DevCollab session; S256 PKCE and a fixed callback protect the code exchange. The callback consumes state before a bounded GitHub request, fetches stable `/user.id` without trusting email, rejects nonempty scopes, and stores no access token. A unique provider ID prevents account-link conflicts; reconnect and local unlink are user-scoped. Existing configured repository access remains separate. Focused backend 30/30, full backend 156/156 with 91% coverage, Ruff, mypy, disposable SQLite migration and Compose config pass. Live identity access and repository grant acceptance remain open. Check exact-SHA CI after the preceding scan correction clears.

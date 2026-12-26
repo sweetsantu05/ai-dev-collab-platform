@@ -17,15 +17,16 @@ from uuid import uuid4
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 from sqlalchemy import JSON, DateTime, ForeignKey, String, UniqueConstraint, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Mapped, Session, mapped_column
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 from starlette.concurrency import run_in_threadpool
 
 from .auth import Membership, User, current_user, require_manager, require_member
 from .db import Base, get_db
 from .embeddings import configuration, embed_repository, vector_search
+from .github_credentials import GitHubCredential, decrypt_token, encrypt_token, keyring
 from .retrieval import eligible_path, index_snapshot, remove_snapshot
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/github", tags=["GitHub"])
@@ -50,6 +51,13 @@ class Connection(Base):
     mode: Mapped[str] = mapped_column(String(10))
     snapshot: Mapped[dict] = mapped_column(JSON)
     synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    credential: Mapped[GitHubCredential | None] = relationship(
+        GitHubCredential,
+        lazy="selectin",
+        uselist=False,
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
 
 
 class WebhookDelivery(Base):
@@ -73,8 +81,10 @@ class WebhookDelivery(Base):
 
 
 class Connect(BaseModel):
-    mode: Literal["fixture", "public", "configured"]
+    mode: Literal["fixture", "public", "configured", "credential"]
     slug: str = Field(max_length=140)
+    access_token: SecretStr | None = None
+    expires_at: int | None = None
 
     @field_validator("slug")
     @classmethod
@@ -82,6 +92,30 @@ class Connect(BaseModel):
         if not SLUG.fullmatch(value) or value.split("/")[1] in {".", ".."}:
             raise ValueError("Enter owner/repository")
         return value.lower()
+
+    @model_validator(mode="after")
+    def credential_fields(self):
+        if self.mode == "credential":
+            if not self.access_token or not 1 <= len(self.access_token.get_secret_value()) <= 512:
+                raise ValueError("A bounded repository credential is required")
+            if not self.expires_at or not int(time.time()) + 60 < self.expires_at <= int(time.time()) + 365 * 86400:
+                raise ValueError("A future credential expiry within one year is required")
+        elif self.access_token is not None or self.expires_at is not None:
+            raise ValueError("Credentials are only accepted for credential connections")
+        return self
+
+
+class CredentialReplacement(BaseModel):
+    access_token: SecretStr
+    expires_at: int
+
+    @model_validator(mode="after")
+    def bounded(self):
+        if not 1 <= len(self.access_token.get_secret_value()) <= 512:
+            raise ValueError("A bounded repository credential is required")
+        if not int(time.time()) + 60 < self.expires_at <= int(time.time()) + 365 * 86400:
+            raise ValueError("A future credential expiry within one year is required")
+        return self
 
 
 def configured_github_token(slug: str) -> str | None:
@@ -97,6 +131,7 @@ def github(
     route: str,
     *,
     use_configured_token: bool = False,
+    auth_token: str | None = None,
     deadline: float | None = None,
     **params,
 ):
@@ -110,6 +145,8 @@ def github(
                 403, "Repository is no longer authorized for configured reads"
             )
         headers["Authorization"] = "Bearer " + token
+    elif auth_token:
+        headers["Authorization"] = "Bearer " + auth_token
     deadline = (
         deadline if deadline is not None else time.monotonic() + GITHUB_READ_BUDGET
     )
@@ -175,7 +212,14 @@ def github_retry_delay(headers: httpx.Headers) -> int:
 
 
 def github_pages(
-    slug: str, route: str, *, per_page: int, configured: bool, deadline: float, **params
+    slug: str,
+    route: str,
+    *,
+    per_page: int,
+    configured: bool,
+    deadline: float,
+    auth_token: str | None = None,
+    **params,
 ) -> tuple[list[dict], bool]:
     items: list[dict] = []
     for page in range(1, GITHUB_PAGE_LIMIT + 1):
@@ -186,6 +230,7 @@ def github_pages(
             page=page,
             deadline=deadline,
             use_configured_token=configured,
+            auth_token=auth_token,
             **params,
         )
         if not isinstance(batch, list) or len(batch) > per_page:
@@ -196,7 +241,7 @@ def github_pages(
     return items, True
 
 
-def load_snapshot(mode: str, slug: str) -> dict:
+def load_snapshot(mode: str, slug: str, *, auth_token: str | None = None) -> dict:
     if mode == "fixture":
         if slug != EXAMPLE:
             raise HTTPException(422, f"The synthetic repository is {EXAMPLE}")
@@ -208,20 +253,26 @@ def load_snapshot(mode: str, slug: str) -> dict:
             "pulls": [{"number": 1, "title": "Add normalized routes", "state": "open"}],
         }
     configured = mode == "configured"
+    if mode == "credential" and not auth_token:
+        raise HTTPException(503, "Repository credential is unavailable")
     if configured and not configured_github_token(slug):
         raise HTTPException(
             503, "Configure an app token and explicit repository allowlist"
         )
     deadline = time.monotonic() + GITHUB_READ_BUDGET
     try:
-        meta = github(slug, "", deadline=deadline, use_configured_token=configured)
-        if meta["private"] and mode != "configured":
+        meta = github(
+            slug, "", deadline=deadline,
+            use_configured_token=configured, auth_token=auth_token,
+        )
+        if meta["private"] and mode not in {"configured", "credential"}:
             raise HTTPException(403, "Public repository required")
         branches, branch_limit = github_pages(
             slug,
             "/branches",
             per_page=25,
             configured=configured,
+            auth_token=auth_token,
             deadline=deadline,
         )
         commits, commit_limit = (
@@ -230,6 +281,7 @@ def load_snapshot(mode: str, slug: str) -> dict:
                 "/commits",
                 per_page=20,
                 configured=configured,
+                auth_token=auth_token,
                 deadline=deadline,
             )
             if branches
@@ -240,6 +292,7 @@ def load_snapshot(mode: str, slug: str) -> dict:
             "/pulls",
             per_page=20,
             configured=configured,
+            auth_token=auth_token,
             deadline=deadline,
             state="all",
         )
@@ -270,13 +323,39 @@ def present(row: Connection):
     synced_at = row.synced_at
     if synced_at.tzinfo is None:
         synced_at = synced_at.replace(tzinfo=UTC)
-    return {
+    result = {
         "id": row.id,
         "slug": row.slug,
         "mode": row.mode,
         "synced_at": synced_at,
         **row.snapshot,
     }
+    if row.mode == "credential":
+        credential = row.credential
+        result["credential_expires_at"] = credential.expires_at if credential else None
+        if not credential:
+            result["credential_status"] = "missing"
+        elif credential.revoked:
+            result["credential_status"] = "revoked"
+        elif credential.expires_at <= int(time.time()):
+            result["credential_status"] = "expired"
+        else:
+            try:
+                available_keys = {key_id for key_id, _ in keyring()}
+            except HTTPException:
+                available_keys = set()
+            result["credential_status"] = (
+                "active" if credential.key_id in available_keys else "key_unavailable"
+            )
+    return result
+
+
+def credential_token(row: Connection) -> str | None:
+    if row.mode != "credential":
+        return None
+    if not row.credential:
+        raise HTTPException(403, "Repository credential is unavailable")
+    return decrypt_token(row.credential)
 
 
 def connection(db: Session, workspace_id: str, cid: str, lock: bool = False):
@@ -315,16 +394,35 @@ def connect(
     user: Annotated[User, Depends(current_user)],
 ):
     require_member(workspace_id, db, user, write=True)
-    if body.mode == "configured":
+    if body.mode in {"configured", "credential"}:
         require_manager(workspace_id, db, user)
+    token = None
+    encrypted = None
+    key_id = None
+    if body.mode == "credential":
+        token = body.access_token.get_secret_value() if body.access_token else None
+        if token is None:
+            raise HTTPException(422, "Repository credential is required")
+        encrypted, key_id = encrypt_token(token)
     row = Connection(
         workspace_id=workspace_id,
         slug=body.slug,
         mode=body.mode,
-        snapshot=load_snapshot(body.mode, body.slug),
+        snapshot=load_snapshot(body.mode, body.slug, auth_token=token)
+        if body.mode == "credential" else load_snapshot(body.mode, body.slug),
         synced_at=datetime.now(UTC),
     )
     db.add(row)
+    if encrypted and key_id and body.expires_at:
+        db.flush()
+        db.add(
+            GitHubCredential(
+                connection_id=row.id,
+                ciphertext=encrypted,
+                key_id=key_id,
+                expires_at=body.expires_at,
+            )
+        )
     try:
         db.commit()
     except IntegrityError as exc:
@@ -376,13 +474,62 @@ def sync(
     previous = row.snapshot
     row.snapshot = {
         **{k: v for k, v in previous.items() if k.startswith("indexed_")},
-        **load_snapshot(row.mode, row.slug),
+        **(
+            load_snapshot(row.mode, row.slug, auth_token=credential_token(row))
+            if row.mode == "credential" else load_snapshot(row.mode, row.slug)
+        ),
     }
     row.synced_at = datetime.now(UTC)
     if previous != row.snapshot:
         notify_repository_managers(
             db, row, user.id, "synced", str(int(row.synced_at.timestamp() * 1_000_000))
         )
+    db.commit()
+    return present(row)
+
+
+@router.put("/{cid}/credential")
+def replace_credential(
+    workspace_id: str,
+    cid: str,
+    body: CredentialReplacement,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(current_user)],
+):
+    require_manager(workspace_id, db, user)
+    row = connection(db, workspace_id, cid, lock=True)
+    if row.mode != "credential" or not row.credential:
+        raise HTTPException(404, "Repository credential unavailable")
+    token = body.access_token.get_secret_value()
+    ciphertext, key_id = encrypt_token(token)
+    snapshot = load_snapshot(row.mode, row.slug, auth_token=token)
+    row.credential.ciphertext = ciphertext
+    row.credential.key_id = key_id
+    row.credential.expires_at = body.expires_at
+    row.credential.revoked = False
+    row.snapshot = {
+        **{k: v for k, v in row.snapshot.items() if k.startswith("indexed_")},
+        **snapshot,
+    }
+    row.synced_at = datetime.now(UTC)
+    db.commit()
+    return present(row)
+
+
+@router.post("/{cid}/credential/revoke")
+def revoke_credential(
+    workspace_id: str,
+    cid: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(current_user)],
+):
+    require_manager(workspace_id, db, user)
+    row = connection(db, workspace_id, cid, lock=True)
+    if row.mode != "credential" or not row.credential:
+        raise HTTPException(404, "Repository credential unavailable")
+    row.credential.revoked = True
+    row.credential.ciphertext = ""
+    row.credential.key_id = ""
     db.commit()
     return present(row)
 
@@ -414,6 +561,7 @@ def pull(
         f"/pulls/{number}/files",
         per_page=10,
         configured=row.mode == "configured",
+        auth_token=credential_token(row),
         deadline=time.monotonic() + GITHUB_READ_BUDGET,
     )
     try:
@@ -456,11 +604,13 @@ def source_snapshot(
         }
     deadline = time.monotonic() + GITHUB_READ_BUDGET
     configured = row.mode == "configured"
+    token = credential_token(row)
     try:
         commit = github(
             row.slug,
             "/commits/" + quote(branch, safe=""),
             use_configured_token=configured,
+            auth_token=token,
             deadline=deadline,
         )
         sha = commit["sha"]
@@ -473,6 +623,7 @@ def source_snapshot(
             row.slug,
             "/git/trees/" + tree_sha,
             use_configured_token=configured,
+            auth_token=token,
             deadline=deadline,
             recursive=1,
         )
@@ -503,6 +654,7 @@ def source_snapshot(
                 row.slug,
                 "/git/blobs/" + entry["sha"],
                 use_configured_token=configured,
+                auth_token=token,
                 deadline=deadline,
             )
             if progress:
@@ -531,6 +683,7 @@ def require_index_eligibility(row: Connection) -> None:
         raise HTTPException(
             403, "Repository is no longer authorized for configured indexing"
         )
+    credential_token(row)
 
 
 def publish_index(
@@ -591,12 +744,19 @@ def integration_status(
     user: Annotated[User, Depends(current_user)],
 ):
     member = require_member(workspace_id, db, user)
+    try:
+        keyring()
+        credential_available = True
+    except HTTPException:
+        credential_available = False
     return {
         "configured_available": bool(
             os.getenv("GITHUB_INTEGRATION_TOKEN")
             and os.getenv("GITHUB_ALLOWED_REPOSITORIES")
         ),
         "can_connect_configured": member.role in {"owner", "admin"},
+        "credential_available": credential_available,
+        "can_connect_credential": member.role in {"owner", "admin"},
         "webhooks_configured": len(os.getenv("GITHUB_WEBHOOK_SECRET", "")) >= 32,
         "oauth_supported": False,
     }
@@ -742,6 +902,8 @@ def disconnect(
 ):
     require_member(workspace_id, db, user, write=True)
     row = connection(db, workspace_id, cid, lock=True)
+    if row.mode == "credential":
+        require_manager(workspace_id, db, user)
     remove_snapshot(db, workspace_id, row.id)
     db.delete(row)
     db.commit()

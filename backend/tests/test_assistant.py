@@ -25,6 +25,44 @@ def create(client, alice, workspace_id, **extra):
     return path, payload, row.json()
 
 
+def test_active_request_limit_preserves_replay_and_fences_retry(
+    client, alice, workspace_id, monkeypatch
+):
+    monkeypatch.setattr(assistant.settings(), "assistant_max_active_requests", 2)
+    path, first_payload, first = create(client, alice, workspace_id)
+    _, _, second = create(client, alice, workspace_id)
+    third_payload = {
+        "question": "Explain the release",
+        "submission_key": str(uuid4()),
+    }
+    assert client.post(path, headers=alice["headers"], json=third_payload).status_code == 429
+    replay = client.post(path, headers=alice["headers"], json=first_payload)
+    assert replay.status_code == 201 and replay.json()["id"] == first["id"]
+    assert client.post(
+        path + "/" + first["id"] + "/cancel",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    ).status_code == 200
+    third = client.post(path, headers=alice["headers"], json=third_payload)
+    assert third.status_code == 201
+    assert client.post(
+        path + "/" + first["id"] + "/retry",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    ).status_code == 429
+    assert client.post(
+        path + "/" + second["id"] + "/cancel",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    ).status_code == 200
+    retry = client.post(
+        path + "/" + first["id"] + "/retry",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    )
+    assert retry.status_code == 200 and retry.json()["attempt"] == 2
+
+
 def test_project_context_restricts_documents_repositories_and_history(
     client, alice, workspace_id, session_factory, monkeypatch
 ):

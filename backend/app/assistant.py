@@ -18,6 +18,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     case,
+    func,
     select,
     update,
 )
@@ -27,7 +28,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from .ai_provider import ProviderError
 from .auth import User, authenticated, current_user, now, require_member, throttle
 from .citations import verified_citations
-from .db import Base, SessionLocal, get_db
+from .db import Base, SessionLocal, get_db, settings
 from .intel import Ask, checked_provider, thread_for
 from .intel_models import Conversation, uid
 from .retrieval import retrieve
@@ -220,6 +221,24 @@ def view(row):
     }
 
 
+def reserve_capacity(
+    db: Session, user_id: str, ignore_id: str | None = None, *, locked: bool = False
+):
+    """Serialize active-request admission for a user on PostgreSQL."""
+    if not locked:
+        db.scalar(select(User.id).where(User.id == user_id).with_for_update())
+    active = select(func.count()).select_from(AssistantRequest).where(
+        AssistantRequest.user_id == user_id,
+        AssistantRequest.status.in_(["queued", "running"]),
+    )
+    if ignore_id:
+        active = active.where(AssistantRequest.id != ignore_id)
+    if (db.scalar(active) or 0) >= settings().assistant_max_active_requests:
+        raise HTTPException(
+            429, "Too many active AI requests. Finish or cancel one before retrying."
+        )
+
+
 @router.post("", status_code=201)
 def submit(workspace_id: str, body: Submit, request: Request, db: DB, user: Actor):
     require_member(workspace_id, db, user, write=True)
@@ -236,6 +255,12 @@ def submit(workspace_id: str, body: Submit, request: Request, db: DB, user: Acto
     )
     row = db.scalar(query)
     if row is None:
+        # A user-row lock makes the count and insert one admission transaction.
+        # Re-read the key after waiting so an identical concurrent submission replays.
+        db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+        row = db.scalar(query)
+    if row is None:
+        reserve_capacity(db, user.id, locked=True)
         if body.conversation_id:
             thread_for(db, workspace_id, user, body.conversation_id)
         row = AssistantRequest(
@@ -374,6 +399,7 @@ def retry(
         raise HTTPException(410, "Request content was removed")
     request_scope(db, workspace_id, user, row.payload)
     fresh_consent(row, body.allow_external)
+    reserve_capacity(db, user.id, row.id)
     eligible = AssistantRequest.status.in_(["failed", "interrupted", "cancelled"]) | (
         (AssistantRequest.status == "running") & (AssistantRequest.updated < now() - 90)
     )

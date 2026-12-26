@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Phase 2 durable assistant active-request cap (current local checkpoint)
+
+`ASSISTANT_MAX_ACTIVE_REQUESTS` now bounds queued/running durable generations per user (default 8, accepted 1–20). PostgreSQL user-row locking serializes admission; identical keys still replay at capacity, and retry requires a free slot. Existing attempt fencing, cancellation, consent and context checks remain. The focused assistant suite passes 22/22, full backend 150/150, Ruff and mypy pass. Hosted checks remain. See [request reliability](ai/REQUEST_RELIABILITY.md). The limit applies to durable assistant requests; broader load and failure injection remain open.
+
 ## Phase 2 AI metrics (current local checkpoint)
 
 Added bounded Prometheus histograms for keyword/vector/hybrid retrieval, one-step planning, OpenAI completion/streaming and synchronous embedding; counters for agent and confirmation outcomes; and a SQL-backed durable assistant status gauge. Labels exclude prompts and identifiers. The synthetic evaluation test scrapes protected `/metrics` and checks expected samples and absent query/ID text. The first full run caught an extra simulated deadline-clock read in the metric wrapper; timing now uses a separate performance clock and the unchanged test passes. Final full backend 149/149, focused 42/42, Ruff and mypy pass. See [AI observability](ai/AI_OBSERVABILITY.md). Token usage and production alert thresholds remain open.

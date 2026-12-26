@@ -1,5 +1,9 @@
 # Development progress
 
+### Phase 2 durable assistant active-request cap (current local checkpoint)
+
+Added a configurable 1–20 active generation limit, default 8, for queued/running assistant requests per user. Admission and retry count under a PostgreSQL user-row lock; duplicate submission keys can replay without consuming capacity. The synthetic two-slot test covers rejection, replay, cancellation and retry once capacity opens. The focused assistant suite passes 22/22, full backend 150/150, Ruff and mypy pass. Hosted checks remain. See [request reliability](ai/REQUEST_RELIABILITY.md).
+
 ### Phase 2 AI metrics (current local checkpoint)
 
 The authenticated Prometheus export now measures durable assistant states, retrieval mode/scope latency, one-step planner time and outcomes, preview confirmation outcomes, OpenAI completion/stream duration and synchronous embedding duration. Labels use fixed values and omit user/source/project IDs and prompt contents. Synthetic API evaluation checks metric presence and query/ID exclusion; provider transport tests check timing samples. The first full run exposed a metric wrapper reading the simulated stream deadline clock; a separate performance clock fixed it without changing the deadline assertion. Final full backend 149/149, focused 42/42, Ruff and mypy pass; hosted checks remain. See [AI observability](ai/AI_OBSERVABILITY.md).

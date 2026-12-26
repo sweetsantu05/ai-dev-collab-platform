@@ -30,6 +30,7 @@ export function ToolsPanel({ path, token, reviewDraft }: { path: string; token: 
   const openedDraft = useRef<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [agentResult, setAgentResult] = useState<AgentResult | null>(null);
+  const [agentBusy, setAgentBusy] = useState(false);
   const [created, setCreated] = useState<{
     id: string;
     identifier: string;
@@ -90,6 +91,8 @@ export function ToolsPanel({ path, token, reviewDraft }: { path: string; token: 
         <Form
           key={reviewDraft?.id ?? "manual"}
           submit="Preview issue"
+          reset={false}
+          successMessage="Private preview ready."
           onSave={async (data) => {
             const result = await request<Preview>(
               path + "/tools/invoke",
@@ -136,25 +139,32 @@ export function ToolsPanel({ path, token, reviewDraft }: { path: string; token: 
           <h3>One step assistance</h3>
           <p>Choose a project when needed. The provider proposes one tool; issue drafts still require your confirmation.</p>
           <Form
-            submit="Run one controlled tool"
+            submit={agentBusy ? "Preparing authorized tool result…" : "Run one controlled tool"}
+            reset={false}
+            successMessage="Tool result ready."
             onSave={async (data) => {
               setAgentResult(null);
-              const result = await request<AgentResult>(
-                path + "/agents/invoke",
-                json("POST", {
-                  task: field(data, "agent_task"),
-                  project_id: field(data, "agent_project") || null,
-                  allow_external: data.get("agent_external") === "on",
-                }),
-                token,
-              );
-              setAgentResult(result);
-              if (result.tool === "draft_issue" && result.result.preview_id) {
-                confirm.reset();
-                setPreview(result.result as Preview);
-                setCreated(null);
-              } else {
-                setPreview(null);
+              setAgentBusy(true);
+              try {
+                const result = await request<AgentResult>(
+                  path + "/agents/invoke",
+                  json("POST", {
+                    task: field(data, "agent_task"),
+                    project_id: field(data, "agent_project") || null,
+                    allow_external: data.get("agent_external") === "on",
+                  }),
+                  token,
+                );
+                setAgentResult(result);
+                if (result.tool === "draft_issue" && result.result.preview_id) {
+                  confirm.reset();
+                  setPreview(result.result as Preview);
+                  setCreated(null);
+                } else {
+                  setPreview(null);
+                }
+              } finally {
+                setAgentBusy(false);
               }
             }}
           >
@@ -176,6 +186,7 @@ export function ToolsPanel({ path, token, reviewDraft }: { path: string; token: 
               Allow this task to be sent to the configured external provider
             </label>
           </Form>
+          {agentBusy && <p role="status">Preparing one authorized tool result…</p>}
           {agentResult && (
             <div role="status">
               <p>{agentResult.provider} proposed {agentResult.tool.replaceAll("_", " ")}.</p>

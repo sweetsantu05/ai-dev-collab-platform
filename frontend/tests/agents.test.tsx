@@ -29,5 +29,7 @@ test('one step agent sends selected context and displays authorized sources',asy
  await user.click(screen.getByRole('button',{name:'Run one controlled tool'}));
  await waitFor(()=>expect(payload).toMatchObject({task:'deployment guidance',project_id:'project-1',allow_external:false}));
  expect(await screen.findByText('Release guide')).toBeTruthy();
+ expect((screen.getByLabelText('Project context') as HTMLSelectElement).value).toBe('project-1');
+ expect(await screen.findByText('Tool result ready.')).toBeTruthy();
  client.clear();
 });

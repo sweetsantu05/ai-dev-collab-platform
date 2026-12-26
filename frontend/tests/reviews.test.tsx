@@ -55,6 +55,7 @@ test('review sends language context consent and reuses unchanged submission iden
  expect((await screen.findByRole('alert')).textContent).toContain('Synthetic connection lost');
  await user.click(screen.getByRole('button',{name:'Submit review'}));
  await waitFor(()=>expect(submissions).toHaveLength(2));
+ expect(await screen.findByText('Configured OpenAI provider')).toBeTruthy();
  expect(submissions[0]).toMatchObject({language:'go',code:'package main',context:'Review error handling',allow_external:true});
  expect(submissions[1].submission_key).toBe(submissions[0].submission_key);
  client.clear();

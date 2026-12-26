@@ -194,6 +194,7 @@ export function KnowledgeAssistant({ path, token, reviewDraft }: Props & {review
           key={path + token}
           {...{ path, token }}
           vectorAvailable={provider.data?.vector_supported}
+          providerName={provider.data?.provider}
         />
       ) : (
         <Knowledge key={path + token} {...{ path, token }} />
@@ -206,7 +207,8 @@ function Assistant({
   path,
   token,
   vectorAvailable = false,
-}: Props & { vectorAvailable?: boolean }) {
+  providerName,
+}: Props & { vectorAvailable?: boolean; providerName?: string }) {
   const [params, setParams] = useSearchParams();
   const [contextMode, setContextMode] = useState<
     "workspace" | "project" | "repository" | "documents"
@@ -652,7 +654,13 @@ function Assistant({
                 : "Ask about debugging, refactoring or engineering knowledge."}
             </p>
           </div>
-          <span className="assistant-demo-pill">Demo AI behavior</span>
+          <span className="assistant-demo-pill">
+            {providerName === "demo"
+              ? "Demo AI behavior"
+              : providerName === "openai"
+                ? "Configured OpenAI provider"
+                : "Checking provider"}
+          </span>
         </header>
         {!selected && !generation && (
           <div className="assistant-suggestions" aria-label="Suggested prompts">

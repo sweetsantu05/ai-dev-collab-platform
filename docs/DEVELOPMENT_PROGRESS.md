@@ -1,5 +1,9 @@
 # Development progress
 
+### Phase 2 AI studio status and browser fixture correction (current local checkpoint)
+
+The assistant provider badge uses the capabilities API, and controlled-tool forms display real pending/result states and preserve selected context. Frontend 13/13 and build pass. Three local Chromium knowledge/tool journeys pass, with mobile width and axe checks; captures were inspected. The prior review-to-draft exact SHA failed both hosted browser runs at initial workspace registration after 15 other synthetic registrations exhausted the unchanged five-minute rate budget. The two tool tests now share one account but keep separate workspaces and all assertions; fix `84a451d` is pushed and awaiting hosted integration. See [AI frontend experience](ai/AI_FRONTEND_EXPERIENCE.md).
+
 ### Phase 2 AI security review (current local checkpoint)
 
 Documented tenant/project scope, provider consent, source instructions, bounded tools, previews, citations, output rendering, retention and metrics trust boundaries in [AI security review](ai/AI_SECURITY_REVIEW.md). A new agent test confirms no external proposal call occurs without consent or after a detected secret, and injected retrieved text remains data outside the planner prompt. Focused agent tests pass 4/4; full backend 151/151, Ruff and mypy pass. Hosted checks remain. Heuristic secret detection and semantic groundedness still require separate evaluation.

@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Phase 2 AI studio status and browser fixture correction (current local checkpoint)
+
+The assistant header now reflects the actual configured provider, and controlled-tool forms show operation-specific progress/success while retaining selected context. Frontend 13/13 and production build pass; local Chromium knowledge and tool journeys pass 3/3 with mobile width/axe checks and inspected screenshots. See [AI frontend experience](ai/AI_FRONTEND_EXPERIENCE.md). The earlier review-to-draft SHA `35b7e2f` passed hosted backend/frontend but both integration runs failed before that workflow: the workspace registration was the sixteenth browser registration in a five-minute bucket capped at 15. The tool browser tests now share one registered account while retaining separate workspaces and assertions; correction `84a451d` is pushed, with hosted checks pending. Do not raise or bypass the security rate limit.
+
 ## Phase 2 AI security review (current local checkpoint)
 
 Added a [trust-boundary review](ai/AI_SECURITY_REVIEW.md) and a negative agent test showing that unconsented or detected-secret tasks stop before a mocked external provider, while an injected knowledge document remains search data rather than a tool instruction. Focused agent tests pass 4/4; full backend 151/151, Ruff and mypy pass. Existing preview expiry/revocation, scope, citation and rendering regressions are mapped in the review. Hosted checks remain. The secret filter and citation support checks retain documented limits.

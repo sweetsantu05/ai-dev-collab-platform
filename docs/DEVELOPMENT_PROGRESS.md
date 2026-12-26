@@ -1,5 +1,9 @@
 # Development progress
 
+### Phase 2 AI engineering handbook (current local checkpoint)
+
+Added [AI engineering handbook](learning/AI_ENGINEERING_HANDBOOK.md) with two diagrams based on current source, a code-linked concept table, four product walkthroughs and 40 interview Q&As. It covers models, tokens, RAG, vectors, citations, agents, safety, durability, evaluation and observability with concrete limits and trade-offs. Documentation paths and whitespace were checked. No runtime code changed.
+
 ### Phase 2 AI studio status and browser fixture correction (current local checkpoint)
 
 The assistant provider badge uses the capabilities API, and controlled-tool forms display real pending/result states and preserve selected context. Frontend 13/13 and build pass. Three local Chromium knowledge/tool journeys pass, with mobile width and axe checks; captures were inspected. The prior review-to-draft exact SHA failed both hosted browser runs at initial workspace registration after 15 other synthetic registrations exhausted the unchanged five-minute rate budget. The two tool tests now share one account but keep separate workspaces and all assertions; fix `84a451d` is pushed and awaiting hosted integration. See [AI frontend experience](ai/AI_FRONTEND_EXPERIENCE.md).

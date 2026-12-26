@@ -1,5 +1,9 @@
 # Continue DevCollab AI
 
+## Phase 2 AI engineering handbook (current local checkpoint)
+
+Added [AI engineering handbook](learning/AI_ENGINEERING_HANDBOOK.md) with implemented architecture and request-sequence diagrams, 25 code-linked concepts, four walkthroughs and 40 practical interview questions/answers. It distinguishes demo infrastructure verification from live provider quality and documents the current authorization, streaming, preview and evaluation boundaries. Documentation paths and diff whitespace were checked. Hosted code checks for preceding checkpoints remain in progress; the handbook is a separate documentation slice.
+
 ## Phase 2 AI studio status and browser fixture correction (current local checkpoint)
 
 The assistant header now reflects the actual configured provider, and controlled-tool forms show operation-specific progress/success while retaining selected context. Frontend 13/13 and production build pass; local Chromium knowledge and tool journeys pass 3/3 with mobile width/axe checks and inspected screenshots. See [AI frontend experience](ai/AI_FRONTEND_EXPERIENCE.md). The earlier review-to-draft SHA `35b7e2f` passed hosted backend/frontend but both integration runs failed before that workflow: the workspace registration was the sixteenth browser registration in a five-minute bucket capped at 15. The tool browser tests now share one registered account while retaining separate workspaces and assertions; correction `84a451d` is pushed, with hosted checks pending. Do not raise or bypass the security rate limit.

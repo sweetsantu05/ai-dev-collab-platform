@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { request, json } from "./api";
@@ -10,9 +10,27 @@ interface Preview {
   issue: { title: string; description: string };
   expires: number;
 }
-export function ToolsPanel({ path, token }: { path: string; token: string }) {
+interface AgentResult {
+  provider: string;
+  tool: string;
+  result: Partial<Preview> & {
+    sources?: { id: string; title: string }[];
+    name?: string;
+    title?: string;
+  };
+}
+export interface ReviewIssueDraft {
+  id: string;
+  title: string;
+  description: string;
+}
+export function ToolsPanel({ path, token, reviewDraft }: { path: string; token: string; reviewDraft?: ReviewIssueDraft | null }) {
   const root = path.replace(/\/intel$/, "");
+  const details = useRef<HTMLDetailsElement>(null);
+  const openedDraft = useRef<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [agentResult, setAgentResult] = useState<AgentResult | null>(null);
+  const [agentBusy, setAgentBusy] = useState(false);
   const [created, setCreated] = useState<{
     id: string;
     identifier: string;
@@ -31,6 +49,19 @@ export function ToolsPanel({ path, token }: { path: string; token: string }) {
         token,
       ),
   });
+  useEffect(() => {
+    if (!reviewDraft) {
+      openedDraft.current = null;
+      return;
+    }
+    if (!projects.data || !capability.data?.can_draft || openedDraft.current === reviewDraft.id) return;
+    openedDraft.current = reviewDraft.id;
+    details.current?.setAttribute("open", "");
+    details.current?.scrollIntoView({ block: "start" });
+    details.current?.querySelector<HTMLInputElement>('input[name="title"]')?.focus();
+    setPreview(null);
+    setCreated(null);
+  }, [reviewDraft, projects.data, capability.data?.can_draft]);
   const confirm = useMutation({
     mutationFn: () =>
       request<{ id: string; identifier: string; project_id: string }>(
@@ -41,7 +72,7 @@ export function ToolsPanel({ path, token }: { path: string; token: string }) {
     onSuccess: setCreated,
   });
   return (
-    <details className="panel">
+    <details className="panel" ref={details}>
       <summary>Controlled issue drafting tool</summary>
       <p>
         Drafting creates a preview. The application creates an issue only after
@@ -58,7 +89,10 @@ export function ToolsPanel({ path, token }: { path: string; token: string }) {
         </p>
       ) : (
         <Form
+          key={reviewDraft?.id ?? "manual"}
           submit="Preview issue"
+          reset={false}
+          successMessage="Private preview ready."
           onSave={async (data) => {
             const result = await request<Preview>(
               path + "/tools/invoke",
@@ -92,13 +126,80 @@ export function ToolsPanel({ path, token }: { path: string; token: string }) {
           </label>
           <label>
             Draft issue title
-            <input name="title" required maxLength={180} />
+            <input name="title" required maxLength={180} defaultValue={reviewDraft?.title ?? ""} />
           </label>
           <label>
             Draft issue description
-            <textarea name="description" maxLength={20000} />
+            <textarea name="description" maxLength={20000} defaultValue={reviewDraft?.description ?? ""} />
           </label>
         </Form>
+      )}
+      {projects.data && (
+        <section aria-label="One step agent assistance">
+          <h3>One step assistance</h3>
+          <p>Choose a project when needed. The provider proposes one tool; issue drafts still require your confirmation.</p>
+          <Form
+            submit={agentBusy ? "Preparing authorized tool result…" : "Run one controlled tool"}
+            reset={false}
+            successMessage="Tool result ready."
+            onSave={async (data) => {
+              setAgentResult(null);
+              setAgentBusy(true);
+              try {
+                const result = await request<AgentResult>(
+                  path + "/agents/invoke",
+                  json("POST", {
+                    task: field(data, "agent_task"),
+                    project_id: field(data, "agent_project") || null,
+                    allow_external: data.get("agent_external") === "on",
+                  }),
+                  token,
+                );
+                setAgentResult(result);
+                if (result.tool === "draft_issue" && result.result.preview_id) {
+                  confirm.reset();
+                  setPreview(result.result as Preview);
+                  setCreated(null);
+                } else {
+                  setPreview(null);
+                }
+              } finally {
+                setAgentBusy(false);
+              }
+            }}
+          >
+            <label>
+              Task
+              <input name="agent_task" required minLength={2} maxLength={300} placeholder="Search deployment guidance" />
+            </label>
+            <label>
+              Project context
+              <select name="agent_project" defaultValue="">
+                <option value="">Workspace search</option>
+                {projects.data.map((project) => (
+                  <option key={project.id} value={project.id}>{project.name}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <input type="checkbox" name="agent_external" />
+              Allow this task to be sent to the configured external provider
+            </label>
+          </Form>
+          {agentBusy && <p role="status">Preparing one authorized tool result…</p>}
+          {agentResult && (
+            <div role="status">
+              <p>{agentResult.provider} proposed {agentResult.tool.replaceAll("_", " ")}.</p>
+              {agentResult.result.sources && (
+                agentResult.result.sources.length
+                  ? <ul>{agentResult.result.sources.map((source) => <li key={source.id}>{source.title}</li>)}</ul>
+                  : <p>No matching sources in the selected context.</p>
+              )}
+              {agentResult.result.name && <p>{agentResult.result.name}</p>}
+              {agentResult.result.title && <p>{agentResult.result.title}</p>}
+            </div>
+          )}
+        </section>
       )}
       {preview && !created && (
         <section aria-label="Issue draft preview">

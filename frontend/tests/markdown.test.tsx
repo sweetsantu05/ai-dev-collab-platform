@@ -2,6 +2,12 @@ import {afterEach,expect,test,vi} from 'vitest';
 import {cleanup,render,screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {SafeMarkdown} from '../src/KnowledgeAssistant';
+
+test('assistant output treats model links as plain text',()=>{
+ const {container}=render(<SafeMarkdown body={'[1](https://untrusted.example/path)'} allowLinks={false}/>);
+ expect(container.querySelector('a')).toBeNull();
+ expect(container.textContent).toContain('1');
+});
 afterEach(cleanup);
 test('renders code and blocks executable HTML, unsafe URLs and remote images',()=>{
  const {container}=render(<SafeMarkdown body={'# Decision\n\n<script>alert(1)</script>\n\n[unsafe](javascript:alert%281%29)\n\n![tracking](https://example.org/pixel)\n\n`safe_code()`'}/>);

@@ -2,13 +2,16 @@
 
 import hashlib
 import re
+import time
 from collections import Counter
 from pathlib import PurePosixPath
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, false, func, or_, select
 from sqlalchemy.orm import Session
 
 from .intel_models import Knowledge, SourceChunk
+from .observability import ai_retrieval_seconds, retrieval_scope
+from .work_models import Issue, Sprint
 
 SECRET = re.compile(
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|sk-(?:proj-)?|AKIA)[A-Za-z0-9_-]{16,}|(?:password|api[_-]?key|token|secret)\s*[:=]\s*['\"][^'\"\s]{8,}",
@@ -43,6 +46,19 @@ EXT = {
     ".sql",
     ".rb",
 }
+LANGUAGE = {
+    ".py": "python",
+    ".ts": "typescript",
+    ".tsx": "typescript",
+    ".js": "javascript",
+    ".jsx": "javascript",
+    ".go": "go",
+    ".rs": "rust",
+    ".sql": "sql",
+    ".rb": "ruby",
+    ".md": "markdown",
+    ".rst": "restructuredtext",
+}
 STOP = {
     "what",
     "does",
@@ -64,6 +80,38 @@ STOP = {
     "please",
     "explain",
 }
+
+CODE_BOUNDARY = re.compile(
+    r"^\s*(?:async\s+def|def|class|export\s+(?:async\s+)?function|"
+    r"(?:async\s+)?function|interface|func|fn|impl|struct)\s+\w"
+)
+
+
+def chunk_lines(path: str, body: str):
+    """Keep source line locations while separating nearby functions/headings."""
+    markdown = PurePosixPath(path).suffix.lower() in {".md", ".rst"}
+    start = 1
+    lines: list[str] = []
+    length = 0
+    in_fence = False
+    for number, line in enumerate(body.splitlines(), 1):
+        heading = markdown and not in_fence and bool(re.match(r"^#{1,6}\s", line))
+        boundary = heading or (not markdown and bool(CODE_BOUNDARY.match(line)))
+        if lines and (boundary or len(lines) == 35 or length + len(line) + 1 > 6000):
+            if any(part.strip() for part in lines):
+                yield start, number - 1, "\n".join(lines)
+            lines = []
+            length = 0
+        if len(line) > 6000:
+            continue
+        if not lines:
+            start = number
+        lines.append(line)
+        length += len(line) + 1
+        if markdown and line.lstrip().startswith(("```", "~~~")):
+            in_fence = not in_fence
+    if lines and any(part.strip() for part in lines):
+        yield start, start + len(lines) - 1, "\n".join(lines)
 
 
 def remove_snapshot(db: Session, workspace_id: str, repository_id: str):
@@ -122,11 +170,7 @@ def index_snapshot(
             or len(body.encode()) > 64000
         ):
             continue
-        lines = body.splitlines()
-        for start in range(0, len(lines), 35):
-            chunk = "\n".join(lines[start : start + 35])
-            if not chunk.strip() or len(chunk) > 6000:
-                continue
+        for first_line, last_line, chunk in chunk_lines(path, body):
             db.add(
                 SourceChunk(
                     workspace_id=workspace_id,
@@ -134,8 +178,8 @@ def index_snapshot(
                     branch=branch,
                     commit_sha=commit_sha,
                     path=path,
-                    first_line=start + 1,
-                    last_line=min(start + 35, len(lines)),
+                    first_line=first_line,
+                    last_line=last_line,
                     content_hash=hashlib.sha256(chunk.encode()).hexdigest(),
                     body=chunk,
                 )
@@ -148,7 +192,58 @@ def tokens(text: str) -> list[str]:
     return re.findall(r"[\w]{2,64}", text.casefold())
 
 
-def retrieve(db: Session, workspace_id: str, query: str, k: int = 5) -> list[dict]:
+def project_repository_ids(workspace_id: str, project_id: str):
+    """Use current, tenant-owned project links for both retrieval strategies."""
+    from .github_routes import Connection
+    from .work_references import ProjectRepository
+
+    return (
+        select(ProjectRepository.repository_id)
+        .join(Connection, Connection.id == ProjectRepository.repository_id)
+        .where(
+            ProjectRepository.project_id == project_id,
+            Connection.workspace_id == workspace_id,
+        )
+    )
+
+
+def retrieve(
+    db: Session,
+    workspace_id: str,
+    query: str,
+    k: int = 5,
+    *,
+    project_id: str | None = None,
+    repository_id: str | None = None,
+    document_ids: list[str] | None = None,
+) -> list[dict]:
+    started = time.monotonic()
+    try:
+        return _retrieve(
+            db,
+            workspace_id,
+            query,
+            k,
+            project_id=project_id,
+            repository_id=repository_id,
+            document_ids=document_ids,
+        )
+    finally:
+        ai_retrieval_seconds.labels(
+            "keyword", retrieval_scope(project_id, repository_id, document_ids)
+        ).observe(time.monotonic() - started)
+
+
+def _retrieve(
+    db: Session,
+    workspace_id: str,
+    query: str,
+    k: int = 5,
+    *,
+    project_id: str | None = None,
+    repository_id: str | None = None,
+    document_ids: list[str] | None = None,
+) -> list[dict]:
     terms = list(dict.fromkeys(w for w in tokens(query) if w not in STOP))[:12]
     if not terms:
         return []
@@ -156,7 +251,7 @@ def retrieve(db: Session, workspace_id: str, query: str, k: int = 5) -> list[dic
     def matches(column):
         return or_(*(func.lower(column).contains(t, autoescape=True) for t in terms))
 
-    docs = db.scalars(
+    docs_query = (
         select(Knowledge)
         .where(
             Knowledge.workspace_id == workspace_id,
@@ -166,7 +261,13 @@ def retrieve(db: Session, workspace_id: str, query: str, k: int = 5) -> list[dic
         .order_by(Knowledge.updated_at.desc(), Knowledge.id)
         .limit(120)
     )
-    chunks = db.scalars(
+    if project_id is not None:
+        docs_query = docs_query.where(Knowledge.project_id == project_id)
+    if repository_id is not None:
+        docs_query = docs_query.where(false())
+    if document_ids:
+        docs_query = docs_query.where(Knowledge.id.in_(document_ids))
+    chunks_query = (
         select(SourceChunk)
         .where(
             SourceChunk.workspace_id == workspace_id,
@@ -175,7 +276,63 @@ def retrieve(db: Session, workspace_id: str, query: str, k: int = 5) -> list[dic
         .order_by(SourceChunk.path, SourceChunk.first_line, SourceChunk.id)
         .limit(120)
     )
+    if project_id is not None:
+        chunks_query = chunks_query.where(
+            SourceChunk.repository_id.in_(
+                project_repository_ids(workspace_id, project_id)
+            )
+        )
+    if repository_id is not None:
+        chunks_query = chunks_query.where(SourceChunk.repository_id == repository_id)
+    if document_ids:
+        chunks_query = chunks_query.where(false())
+    docs = db.scalars(docs_query)
+    chunks = db.scalars(chunks_query)
     candidates: list[dict] = []
+    if project_id is not None and repository_id is None and not document_ids:
+        issues = db.scalars(
+            select(Issue)
+            .where(
+                Issue.project_id == project_id,
+                ~Issue.archived,
+                or_(
+                    matches(Issue.title),
+                    matches(Issue.description),
+                    matches(Issue.identifier),
+                ),
+            )
+            .order_by(Issue.updated_at.desc(), Issue.id)
+            .limit(60)
+        )
+        sprints = db.scalars(
+            select(Sprint)
+            .where(
+                Sprint.project_id == project_id,
+                or_(matches(Sprint.name), matches(Sprint.goal)),
+            )
+            .order_by(Sprint.start_date.desc(), Sprint.id)
+            .limit(60)
+        )
+        for issue in issues:
+            candidates.append(
+                {
+                    "kind": "issue",
+                    "id": issue.id,
+                    "title": issue.identifier + " · " + issue.title,
+                    "text": issue.description[:6000] or issue.title,
+                    "version": issue.version,
+                }
+            )
+        for sprint in sprints:
+            candidates.append(
+                {
+                    "kind": "sprint",
+                    "id": sprint.id,
+                    "title": sprint.name,
+                    "text": sprint.goal[:6000] or sprint.name,
+                    "status": sprint.status,
+                }
+            )
     for doc in docs:
         candidates.append(
             {
@@ -194,6 +351,9 @@ def retrieve(db: Session, workspace_id: str, query: str, k: int = 5) -> list[dic
                 "title": chunk.path,
                 "text": chunk.body,
                 "repository_id": chunk.repository_id,
+                "language": LANGUAGE.get(
+                    PurePosixPath(chunk.path).suffix.lower(), "text"
+                ),
                 "branch": chunk.branch,
                 "commit": chunk.commit_sha,
                 "first_line": chunk.first_line,

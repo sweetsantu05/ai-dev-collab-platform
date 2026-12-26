@@ -1,5 +1,69 @@
 # Development progress
 
+### Phase 2 AI engineering handbook (current local checkpoint)
+
+Added [AI engineering handbook](learning/AI_ENGINEERING_HANDBOOK.md) with two diagrams based on current source, a code-linked concept table, four product walkthroughs and 40 interview Q&As. It covers models, tokens, RAG, vectors, citations, agents, safety, durability, evaluation and observability with concrete limits and trade-offs. Documentation paths and whitespace were checked. No runtime code changed.
+
+### Phase 2 AI studio status and browser fixture correction (current local checkpoint)
+
+The assistant provider badge uses the capabilities API, and controlled-tool forms display real pending/result states and preserve selected context. Frontend 13/13 and build pass. Three local Chromium knowledge/tool journeys pass, with mobile width and axe checks; captures were inspected. The prior review-to-draft exact SHA failed both hosted browser runs at initial workspace registration after 15 other synthetic registrations exhausted the unchanged five-minute rate budget. The two tool tests now share one account but keep separate workspaces and all assertions; fix `84a451d` is pushed and awaiting hosted integration. See [AI frontend experience](ai/AI_FRONTEND_EXPERIENCE.md).
+
+### Phase 2 AI security review (current local checkpoint)
+
+Documented tenant/project scope, provider consent, source instructions, bounded tools, previews, citations, output rendering, retention and metrics trust boundaries in [AI security review](ai/AI_SECURITY_REVIEW.md). A new agent test confirms no external proposal call occurs without consent or after a detected secret, and injected retrieved text remains data outside the planner prompt. Focused agent tests pass 4/4; full backend 151/151, Ruff and mypy pass. Hosted checks remain. Heuristic secret detection and semantic groundedness still require separate evaluation.
+
+### Phase 2 durable assistant active-request cap (current local checkpoint)
+
+Added a configurable 1–20 active generation limit, default 8, for queued/running assistant requests per user. Admission and retry count under a PostgreSQL user-row lock; duplicate submission keys can replay without consuming capacity. The synthetic two-slot test covers rejection, replay, cancellation and retry once capacity opens. The focused assistant suite passes 22/22, full backend 150/150, Ruff and mypy pass. Hosted checks remain. See [request reliability](ai/REQUEST_RELIABILITY.md).
+
+### Phase 2 AI metrics (current local checkpoint)
+
+The authenticated Prometheus export now measures durable assistant states, retrieval mode/scope latency, one-step planner time and outcomes, preview confirmation outcomes, OpenAI completion/stream duration and synchronous embedding duration. Labels use fixed values and omit user/source/project IDs and prompt contents. Synthetic API evaluation checks metric presence and query/ID exclusion; provider transport tests check timing samples. The first full run exposed a metric wrapper reading the simulated stream deadline clock; a separate performance clock fixed it without changing the deadline assertion. Final full backend 149/149, focused 42/42, Ruff and mypy pass; hosted checks remain. See [AI observability](ai/AI_OBSERVABILITY.md).
+
+### Phase 2 review finding to issue draft (current local checkpoint)
+
+The existing review card can populate the controlled issue form with its visible title, severity, evidence and remediation. Only roles allowed to draft see the shortcut; selecting a project, previewing and explicit confirmation still use the existing server permission boundary. The full workspace Chromium journey passes prefill, preview and discard as well as its earlier review, mobile and axe checks. Frontend 13/13 and build pass. See [developer workflows](ai/DEVELOPER_WORKFLOWS.md). This is one workflow within the broader productivity milestone.
+
+### Phase 2 synthetic AI evaluation (current local checkpoint)
+
+Added `backend/evaluation/corpus.json` and an isolated API evaluation test for synthetic repository files, knowledge documents, nine retrieval cases and three agent tasks. It measures recall@5, precision@5, MRR@5, tool selection and local API latency while asserting scope isolation, no answerable fallback for missing context, prompt-injection data boundaries, citation validity and no issue before confirmation. The focused run passed with recall 1.000, precision 0.958, MRR 1.000, tool selection 3/3 and p95 51.5 ms; see [evaluation notes](ai/AI_EVALUATION.md). Full backend 149/149, Ruff and mypy pass; hosted checks remain. Live model quality is an explicit separate gate.
+
+### Phase 2 controlled one-step agent (current local checkpoint)
+
+The agent endpoint requests one structured tool proposal, validates it against the current controlled-tool schemas and selected project, and executes one server-authorized call. Issue drafting remains preview plus explicit confirmation. The intelligence panel provides a one-step task form with per-request external consent. Synthetic tests cover one-call search and preview, project/role isolation, malformed proposals and idempotent confirmation; see [controlled agents](ai/CONTROLLED_AGENTS.md). Full backend 148/148, Ruff, mypy, frontend 13/13 and build pass. Two focused local Chromium tool journeys pass, including 390 px width and full-page axe; desktop and mobile captures were inspected. Hosted checks remain.
+
+### Phase 2 review evidence validation (current local checkpoint)
+
+External review findings now require exact source evidence, clear unsupported line claims and deduplicate repeated observations. The existing review page surfaces category, confidence, evidence and remediation. The durable queue, version fencing, retry, cancel and recovery paths remain unchanged. Focused review tests 29/29, full backend 144/144, Ruff, CI-style mypy, frontend 12/12 and build pass. Hosted checks remain. See [review evidence](ai/REVIEW_EVIDENCE.md).
+
+### Phase 2 verified citation references (current local checkpoint)
+
+Completed synchronous and durable answers now resolve numeric citations to the actual retrieved source IDs. Unsupported citations fail safely without a completed conversation message. Workspace sources are rechecked during durable streaming, so archival/deletion stops an in-flight answer. The UI marks verified cited sources and renders model supplied links as plain text. Synthetic tests cover valid/invalid references, rejected persistence, in-flight archival and non-clickable links; see [citation notes](ai/GROUNDED_CITATIONS.md) for the transient partial-output limitation. Full backend 143/143, Ruff, CI-style mypy, frontend 12/12 and build pass locally. Hybrid exact-SHA checks are pending before this citation slice is pushed.
+
+### Phase 2 bounded hybrid retrieval (current local checkpoint)
+
+Hybrid mode combines at most ten keyword and five vector results with reciprocal rank fusion and stable source-ID deduplication, returning at most five sources. The assistant carries mode, source context and external consent across durable retry/recovery; the UI offers hybrid only with vectors configured. Unit tests cover ranking/scope and a consent test covers hybrid recovery. The PostgreSQL script checks linked, unrelated and unlinked project retrieval without changing its existing vector lifecycle assertions. Focused backend 28/28, full backend 140/140, Ruff, CI-style mypy, frontend 11/11 and build pass. See [hybrid retrieval](ai/HYBRID_SEARCH.md). Await corrected previous-head CI before pushing.
+
+### Phase 2 context selector mobile correction (current local checkpoint)
+
+The `79a54e6` hosted backend/frontend jobs and durable integration checks passed, but both integration runs failed when the assistant page measured 593 px at a 390 px viewport. A long nonwrapping context hint and the old composer column sizing caused the overflow. The composer now uses bounded two-column controls on larger screens and one column on mobile, with wrapping hints and shrinking selects. The focused knowledge Chromium workflow passes locally with added project/document mode width checks, its existing full-page axe scan, and the original conversation assertions. The full-page mobile capture was inspected. Frontend 11/11 and build pass. Verify the corrected hosted run before accepting this checkpoint.
+
+### Phase 2 source-aware ingestion (current local checkpoint)
+
+The repository indexer now chunks eligible Markdown at headings and common code at declarations while retaining bounded chunk length and original line ranges. Format version 2 forces same-commit refresh of older chunks. Source results include a language hint, and project vector search with no associated repositories returns empty without invoking an external embedding provider. Existing durable indexing and vector storage paths are reused. Focused tests for boundaries, format upgrade, vector guard, fixture indexing and durable jobs passed 19/19; full backend 138/138, Ruff and CI-style mypy passed. Exact-SHA hosted checks remain for this checkpoint. See [source-aware ingestion](ai/SOURCE_AWARE_INGESTION.md).
+
+### Phase 2 project-scoped assistant (current local checkpoint)
+
+Added workspace, project, repository and selected-document contexts to synchronous and durable assistant requests. Both keyword and vector source retrieval honor current direct project/repository associations; project keyword search also includes its issues and sprints. Prompt history is limited to turns in the same context. The durable stream rechecks project/source access during each delta and before completion. The composer uses the real project, repository and document lists. Synthetic tests cover unrelated projects, repository association changes, a foreign project, selected sources, archived documents and context-separated history. The project-only commit `5c035be` passed backend CI; its frontend job failed on a test double that returned non-array projects. The selector now guards that response. Complete backend 135/135, Ruff, CI-style mypy, frontend 11/11 and build pass locally. Check exact-SHA CI after the next push. See [assistant context](ai/PROJECT_ASSISTANT_CONTEXT.md). Remaining Phase 2 work includes stronger RAG evidence, controlled agent orchestration and evaluation; no external calls were made.
+
+### Phase 2 bounded provider contract (current local checkpoint)
+
+Strengthened `ai_provider.OpenAI` without changing the durable assistant API. Configured model and output token bounds are checked before sending source data. Completion honors short numeric `Retry-After` hints and makes at most three attempts only on explicit 429/502/503/504 responses; long hints, malformed payloads and timeouts fail safely without replay. Streaming normalizes malformed frames/timeouts and closes upstream transport on generator cancellation. The defaults and consent rules remain unchanged. Mocked tests cover success, rate hints, invalid config/output, response size, timeout, malformed SSE and cancellation. The full backend suite passed 130/130 before the final test-only addition; the final provider-validation file passed 24/24 afterward. Ruff and mypy passed. Frontend 11/11 and build passed. No provider key or live request was used. See [provider configuration](ai/PROVIDER_CONFIGURATION.md).
+
+### Phase 2 AI architecture audit (current)
+
+Created `feature/advanced-ai-intelligence` from `2a36aa6`, the unmerged but green Phase 1 implementation head. Draft PR #2 remains open; `main` is unchanged. The [Phase 2 architecture audit](ai/AI_ARCHITECTURE_AUDIT.md) traces current backend/frontend AI paths, verification, trust boundaries and gaps. Existing durable streaming, bounded snapshot ingestion, consent, vector-space filtering, versioned review jobs and confirmed tool previews are reusable. Project-scoped retrieval, provider usage/error contracts, citation validation and model-selected bounded tools remain open. No live provider was called. The focused assistant/review/provider/embedding/tool regression passed 33/33 locally in 10.41 seconds.
+
 ### Premium frontend v2 board theme contrast (current)
 
 Hosted `947f499` PR run `51525591796` passed all jobs, including 15 Chromium workflows. Its push run `51525583765` failed only the workspace browser workflow at the dark-theme axe scan: the lane label was measured at 3.24:1 against an intermediate animated lane background. Removed that background-color transition so the surface and text switch together; border and shadow motion remain. The existing workspace journey passed twice locally after the correction, covering its board, issue editor, dependency, theme and mobile assertions. TypeScript/Vite build passed. This is a theme contrast fix; no backend or permission behavior changed.

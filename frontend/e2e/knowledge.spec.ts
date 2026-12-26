@@ -68,10 +68,17 @@ test('knowledge document grounds a persistent private demo conversation',async({
  await page.keyboard.press('Escape');
  await page.getByRole('button',{name:'Developer assistant',exact:true}).click();
  await page.setViewportSize({width:390,height:844});
+ await page.getByLabel('Search context').selectOption('project');
+ await page.getByRole('combobox',{name:'Project',exact:true}).selectOption(project.id);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+ await page.getByLabel('Search context').selectOption('documents');
+ await page.getByRole('listbox',{name:'Select up to 10 recent documents'}).selectOption({label:'Deployment guide'});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+ await page.getByLabel('Search context').selectOption('workspace');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
  expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
  await page.evaluate(()=>window.scrollTo(0,0));
- await page.screenshot({path:'/tmp/devcollab-assistant-mobile.png'});
+ await page.screenshot({path:'/tmp/devcollab-assistant-mobile.png',fullPage:true});
  await page.getByRole('button',{name:'Appearance settings',exact:true}).click();
  await page.getByRole('button',{name:'Dark',exact:true}).click();
  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');

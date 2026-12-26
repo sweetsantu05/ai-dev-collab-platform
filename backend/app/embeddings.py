@@ -5,6 +5,8 @@ import json
 import math
 import os
 import re
+import time
+from pathlib import PurePosixPath
 
 import httpx
 from fastapi import HTTPException
@@ -14,7 +16,12 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .db import Base
 from .intel_models import SourceChunk, uid
-from .retrieval import SECRET
+from .observability import (
+    ai_embedding_job_seconds,
+    ai_retrieval_seconds,
+    retrieval_scope,
+)
+from .retrieval import LANGUAGE, SECRET, project_repository_ids, retrieve
 
 DIMENSIONS = 64
 
@@ -124,6 +131,16 @@ def require_postgres(db: Session):
 def embed_repository(
     db: Session, workspace_id: str, repository_id: str, allow_external: bool
 ):
+    started = time.monotonic()
+    try:
+        return _embed_repository(db, workspace_id, repository_id, allow_external)
+    finally:
+        ai_embedding_job_seconds.observe(time.monotonic() - started)
+
+
+def _embed_repository(
+    db: Session, workspace_id: str, repository_id: str, allow_external: bool
+):
     require_postgres(db)
     chunks = list(
         db.scalars(
@@ -164,12 +181,50 @@ def embed_repository(
     }
 
 
-def vector_search(db: Session, workspace_id: str, query: str, allow_external: bool):
+def vector_search(
+    db: Session,
+    workspace_id: str,
+    query: str,
+    allow_external: bool,
+    *,
+    project_id: str | None = None,
+    repository_id: str | None = None,
+):
+    started = time.monotonic()
+    try:
+        return _vector_search(
+            db, workspace_id, query, allow_external,
+            project_id=project_id, repository_id=repository_id,
+        )
+    finally:
+        ai_retrieval_seconds.labels(
+            "vector", retrieval_scope(project_id, repository_id)
+        ).observe(time.monotonic() - started)
+
+
+def _vector_search(
+    db: Session,
+    workspace_id: str,
+    query: str,
+    allow_external: bool,
+    *,
+    project_id: str | None = None,
+    repository_id: str | None = None,
+):
     require_postgres(db)
     provider, model = configuration()
+    if project_id is not None and not db.scalar(
+        select(project_repository_ids(workspace_id, project_id).exists())
+    ):
+        return {
+            "mode": "deterministic_test_vectors" if provider == "demo" else "semantic",
+            "provider": provider,
+            "model": model,
+            "sources": [],
+        }
     vector = embed([query], allow_external)[0]
     distance = ChunkVector.embedding.cosine_distance(vector)
-    rows = db.execute(
+    search = (
         select(SourceChunk, distance)
         .join(ChunkVector, ChunkVector.chunk_id == SourceChunk.id)
         .where(
@@ -181,6 +236,15 @@ def vector_search(db: Session, workspace_id: str, query: str, allow_external: bo
         .order_by(distance, SourceChunk.id)
         .limit(5)
     )
+    if project_id is not None:
+        search = search.where(
+            SourceChunk.repository_id.in_(
+                project_repository_ids(workspace_id, project_id)
+            )
+        )
+    if repository_id is not None:
+        search = search.where(SourceChunk.repository_id == repository_id)
+    rows = db.execute(search)
     return {
         "mode": "deterministic_test_vectors" if provider == "demo" else "semantic",
         "provider": provider,
@@ -195,9 +259,82 @@ def vector_search(db: Session, workspace_id: str, query: str, allow_external: bo
                 "commit": chunk.commit_sha,
                 "branch": chunk.branch,
                 "repository_id": chunk.repository_id,
+                "kind": "source",
+                "language": LANGUAGE.get(
+                    PurePosixPath(chunk.path).suffix.lower(), "text"
+                ),
                 "similarity": 1 - float(score),
             }
             for chunk, score in rows
             if score is not None and 1 - float(score) >= 0.1
+        ],
+    }
+
+
+def hybrid_search(
+    db: Session,
+    workspace_id: str,
+    query: str,
+    allow_external: bool,
+    *,
+    project_id: str | None = None,
+    repository_id: str | None = None,
+):
+    started = time.monotonic()
+    try:
+        return _hybrid_search(
+            db, workspace_id, query, allow_external,
+            project_id=project_id, repository_id=repository_id,
+        )
+    finally:
+        ai_retrieval_seconds.labels(
+            "hybrid", retrieval_scope(project_id, repository_id)
+        ).observe(time.monotonic() - started)
+
+
+def _hybrid_search(
+    db: Session,
+    workspace_id: str,
+    query: str,
+    allow_external: bool,
+    *,
+    project_id: str | None = None,
+    repository_id: str | None = None,
+):
+    """Merge bounded, identically scoped keyword and vector ranks by source ID."""
+    keyword = retrieve(
+        db,
+        workspace_id,
+        query,
+        k=10,
+        project_id=project_id,
+        repository_id=repository_id,
+    )
+    semantic = vector_search(
+        db,
+        workspace_id,
+        query,
+        allow_external,
+        project_id=project_id,
+        repository_id=repository_id,
+    )
+    ranked: dict[tuple[str, str], tuple[float, dict]] = {}
+    for results in (keyword, semantic["sources"]):
+        for position, source in enumerate(results, 1):
+            identity = (source.get("kind", "source"), source["id"])
+            previous_score, previous_source = ranked.get(identity, (0.0, source))
+            ranked[identity] = (
+                previous_score + 1 / (60 + position),
+                {**previous_source, **source},
+            )
+    return {
+        "mode": "hybrid",
+        "provider": semantic["provider"],
+        "vector_mode": semantic["mode"],
+        "sources": [
+            source
+            for _, source in sorted(
+                ranked.values(), key=lambda item: (-item[0], item[1]["id"])
+            )[:5]
         ],
     }

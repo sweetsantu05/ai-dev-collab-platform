@@ -18,6 +18,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     case,
+    func,
     select,
     update,
 )
@@ -26,7 +27,8 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .ai_provider import ProviderError
 from .auth import User, authenticated, current_user, now, require_member, throttle
-from .db import Base, SessionLocal, get_db
+from .citations import verified_citations
+from .db import Base, SessionLocal, get_db, settings
 from .intel import Ask, checked_provider, thread_for
 from .intel_models import Conversation, uid
 from .retrieval import retrieve
@@ -74,7 +76,7 @@ class ProcessingAttempt(Attempt):
 
 def fresh_consent(row, allowed):
     external = os.getenv("AI_PROVIDER", "demo") != "demo" or (
-        row.payload.get("retrieval_mode") == "vector"
+        row.payload.get("retrieval_mode") in {"vector", "hybrid"}
         and os.getenv("EMBEDDING_PROVIDER", "disabled") not in {"disabled", "demo"}
     )
     if external and not row.payload.get("allow_external"):
@@ -99,6 +101,104 @@ def owned(db, workspace_id, user, request_id, write=False):
     return row
 
 
+def context_scope(
+    db,
+    workspace_id,
+    user,
+    project_id=None,
+    repository_id=None,
+    document_ids=(),
+    sources=(),
+):
+    if not project_id and not repository_id and not document_ids and not sources:
+        return
+    from .github_routes import Connection
+    from .intel_models import Knowledge, SourceChunk
+    from .retrieval import project_repository_ids
+    from .work import project_access
+    from .work_models import Issue, Sprint
+
+    if project_id:
+        project_access(db, workspace_id, project_id, user)
+    repositories = (
+        set(db.scalars(project_repository_ids(workspace_id, project_id)).all())
+        if project_id
+        else set()
+    )
+    if repository_id:
+        repository = db.get(Connection, repository_id)
+        if (
+            repository is None
+            or repository.workspace_id != workspace_id
+            or (project_id and repository_id not in repositories)
+        ):
+            raise HTTPException(404, "Repository unavailable in selected context")
+    selected = set(document_ids)
+    if selected:
+        documents = db.scalars(
+            select(Knowledge).where(
+                Knowledge.id.in_(selected),
+                Knowledge.workspace_id == workspace_id,
+                Knowledge.archived.is_(False),
+            )
+        ).all()
+        if len(documents) != len(selected) or any(
+            project_id and doc.project_id != project_id for doc in documents
+        ):
+            raise HTTPException(404, "Document unavailable in selected context")
+    for source in sources:
+        if source.get("repository_id"):
+            chunk = db.get(SourceChunk, source["id"])
+            if (
+                chunk is None
+                or chunk.workspace_id != workspace_id
+                or (project_id and chunk.repository_id not in repositories)
+                or (repository_id and chunk.repository_id != repository_id)
+                or selected
+            ):
+                raise HTTPException(
+                    409, "Selected sources changed; start a new request"
+                )
+        elif source.get("kind") == "knowledge":
+            document = db.get(Knowledge, source["id"])
+            if (
+                document is None
+                or document.workspace_id != workspace_id
+                or (project_id and document.project_id != project_id)
+                or document.archived
+                or (selected and document.id not in selected)
+                or repository_id
+            ):
+                raise HTTPException(
+                    409, "Selected sources changed; start a new request"
+                )
+        elif source.get("kind") in {"issue", "sprint"}:
+            model = Issue if source["kind"] == "issue" else Sprint
+            item = db.get(model, source["id"])
+            if (
+                item is None
+                or item.project_id != project_id
+                or (source["kind"] == "issue" and getattr(item, "archived", False))
+                or repository_id
+                or selected
+            ):
+                raise HTTPException(
+                    409, "Selected sources changed; start a new request"
+                )
+
+
+def request_scope(db, workspace_id, user, payload, sources=()):
+    context_scope(
+        db,
+        workspace_id,
+        user,
+        payload.get("project_id"),
+        payload.get("repository_id"),
+        payload.get("document_ids", []),
+        sources,
+    )
+
+
 def view(row):
     return {
         **{
@@ -115,7 +215,28 @@ def view(row):
         "content_removed": not bool(row.payload),
         "question": row.payload.get("question"),
         "retrieval_mode": row.payload.get("retrieval_mode"),
+        "project_id": row.payload.get("project_id"),
+        "repository_id": row.payload.get("repository_id"),
+        "document_ids": row.payload.get("document_ids", []),
     }
+
+
+def reserve_capacity(
+    db: Session, user_id: str, ignore_id: str | None = None, *, locked: bool = False
+):
+    """Serialize active-request admission for a user on PostgreSQL."""
+    if not locked:
+        db.scalar(select(User.id).where(User.id == user_id).with_for_update())
+    active = select(func.count()).select_from(AssistantRequest).where(
+        AssistantRequest.user_id == user_id,
+        AssistantRequest.status.in_(["queued", "running"]),
+    )
+    if ignore_id:
+        active = active.where(AssistantRequest.id != ignore_id)
+    if (db.scalar(active) or 0) >= settings().assistant_max_active_requests:
+        raise HTTPException(
+            429, "Too many active AI requests. Finish or cancel one before retrying."
+        )
 
 
 @router.post("", status_code=201)
@@ -123,6 +244,7 @@ def submit(workspace_id: str, body: Submit, request: Request, db: DB, user: Acto
     require_member(workspace_id, db, user, write=True)
     throttle(request, db, "assistant:" + user.id, 60)
     payload = body.model_dump(mode="json", exclude={"submission_key"})
+    request_scope(db, workspace_id, user, payload)
     fingerprint = hashlib.sha256(
         json.dumps(payload, sort_keys=True).encode()
     ).hexdigest()
@@ -133,6 +255,12 @@ def submit(workspace_id: str, body: Submit, request: Request, db: DB, user: Acto
     )
     row = db.scalar(query)
     if row is None:
+        # A user-row lock makes the count and insert one admission transaction.
+        # Re-read the key after waiting so an identical concurrent submission replays.
+        db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+        row = db.scalar(query)
+    if row is None:
+        reserve_capacity(db, user.id, locked=True)
         if body.conversation_id:
             thread_for(db, workspace_id, user, body.conversation_id)
         row = AssistantRequest(
@@ -269,7 +397,9 @@ def retry(
     row = owned(db, workspace_id, user, request_id, True)
     if not row.payload:
         raise HTTPException(410, "Request content was removed")
+    request_scope(db, workspace_id, user, row.payload)
     fresh_consent(row, body.allow_external)
+    reserve_capacity(db, user.id, row.id)
     eligible = AssistantRequest.status.in_(["failed", "interrupted", "cancelled"]) | (
         (AssistantRequest.status == "running") & (AssistantRequest.updated < now() - 90)
     )
@@ -317,6 +447,8 @@ def generate(request_id, attempt, token):
                 return
             payload = row.payload
             workspace_id = row.workspace_id
+            project_id = payload.get("project_id")
+            request_scope(db, workspace_id, user, payload)
             thread = (
                 thread_for(db, workspace_id, user, payload["conversation_id"])
                 if payload["conversation_id"]
@@ -325,21 +457,42 @@ def generate(request_id, attempt, token):
             messages = thread.messages if thread else []
             if len(messages) >= 40:
                 raise HTTPException(422, "Conversation is full")
-            if payload["retrieval_mode"] == "vector":
-                from .embeddings import vector_search
+            if payload["retrieval_mode"] in {"vector", "hybrid"}:
+                from .embeddings import hybrid_search, vector_search
 
-                result = vector_search(
-                    db, workspace_id, payload["question"], payload["allow_external"]
+                search = (
+                    hybrid_search
+                    if payload["retrieval_mode"] == "hybrid"
+                    else vector_search
+                )
+                result = search(
+                    db,
+                    workspace_id,
+                    payload["question"],
+                    payload["allow_external"],
+                    project_id=project_id,
+                    repository_id=payload.get("repository_id"),
                 )
                 sources = result["sources"]
                 mode = result["mode"]
             else:
-                sources = retrieve(db, workspace_id, payload["question"])
+                sources = retrieve(
+                    db,
+                    workspace_id,
+                    payload["question"],
+                    project_id=project_id,
+                    repository_id=payload.get("repository_id"),
+                    document_ids=payload.get("document_ids", []),
+                )
                 mode = "keyword"
+            request_scope(db, workspace_id, user, payload, sources)
             history = [
                 {"question": m["question"][:500], "answer": m["answer"][:500]}
-                for m in messages[-3:]
-            ]
+                for m in messages
+                if m.get("project_id") == project_id
+                and m.get("repository_id") == payload.get("repository_id")
+                and m.get("document_ids", []) == payload.get("document_ids", [])
+            ][-3:]
             service = checked_provider(
                 payload["allow_external"],
                 str(sources) + payload["question"] + str(history),
@@ -358,6 +511,7 @@ def generate(request_id, attempt, token):
                 if user is None:
                     raise HTTPException(401, "Session unavailable")
                 owned(db, workspace_id, user, request_id, True)
+                request_scope(db, workspace_id, user, payload, sources)
                 changed = db.execute(
                     update(AssistantRequest)
                     .where(
@@ -376,12 +530,14 @@ def generate(request_id, attempt, token):
             yield event("delta", text=delta)
         if not answer.strip():
             raise ValueError("Empty output")
+        citations = verified_citations(answer, sources)
         with SessionLocal() as db:
             session = authenticated(db, token)
             user = db.get(User, session.user_id)
             if user is None:
                 raise HTTPException(401, "Session unavailable")
             owned(db, workspace_id, user, request_id, True)
+            request_scope(db, workspace_id, user, payload, sources)
             # Claim finalization before appending. Cancellation/retries invalidate this fence.
             changed = db.execute(
                 update(AssistantRequest)
@@ -399,8 +555,12 @@ def generate(request_id, attempt, token):
                 return
             message = {
                 "question": payload["question"],
+                "project_id": project_id,
+                "repository_id": payload.get("repository_id"),
+                "document_ids": payload.get("document_ids", []),
                 "answer": answer,
                 "sources": sources,
+                "citations": citations,
                 "provider": service.name,
                 "retrieval_mode": mode,
             }
@@ -492,6 +652,7 @@ def stream(
     row = owned(db, workspace_id, user, request_id, True)
     if not row.payload:
         raise HTTPException(410, "Request content was removed")
+    request_scope(db, workspace_id, user, row.payload)
     fresh_consent(row, body.allow_external)
     changed = db.execute(
         update(AssistantRequest)

@@ -25,6 +25,445 @@ def create(client, alice, workspace_id, **extra):
     return path, payload, row.json()
 
 
+def test_active_request_limit_preserves_replay_and_fences_retry(
+    client, alice, workspace_id, monkeypatch
+):
+    monkeypatch.setattr(assistant.settings(), "assistant_max_active_requests", 2)
+    path, first_payload, first = create(client, alice, workspace_id)
+    _, _, second = create(client, alice, workspace_id)
+    third_payload = {
+        "question": "Explain the release",
+        "submission_key": str(uuid4()),
+    }
+    assert client.post(path, headers=alice["headers"], json=third_payload).status_code == 429
+    replay = client.post(path, headers=alice["headers"], json=first_payload)
+    assert replay.status_code == 201 and replay.json()["id"] == first["id"]
+    assert client.post(
+        path + "/" + first["id"] + "/cancel",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    ).status_code == 200
+    third = client.post(path, headers=alice["headers"], json=third_payload)
+    assert third.status_code == 201
+    assert client.post(
+        path + "/" + first["id"] + "/retry",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    ).status_code == 429
+    assert client.post(
+        path + "/" + second["id"] + "/cancel",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    ).status_code == 200
+    retry = client.post(
+        path + "/" + first["id"] + "/retry",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    )
+    assert retry.status_code == 200 and retry.json()["attempt"] == 2
+
+
+def test_project_context_restricts_documents_repositories_and_history(
+    client, alice, workspace_id, session_factory, monkeypatch
+):
+    from app.intel_models import Knowledge
+    from app.retrieval import index_snapshot
+    from app.work_references import ProjectRepository
+
+    root = f"/api/v1/workspaces/{workspace_id}"
+    project_ids = []
+    for key in ("ALPHA", "BETA"):
+        response = client.post(
+            root + "/projects",
+            headers=alice["headers"],
+            json={"name": key, "key": key},
+        )
+        assert response.status_code == 201
+        project_ids.append(response.json()["id"])
+    repo = client.post(
+        root + "/github",
+        headers=alice["headers"],
+        json={"slug": "example/compass", "mode": "fixture"},
+    )
+    assert repo.status_code == 201
+    repo_id = repo.json()["id"]
+    with session_factory.begin() as db:
+        for project_id, title in zip(project_ids, ("Alpha", "Beta"), strict=True):
+            db.add(
+                Knowledge(
+                    workspace_id=workspace_id,
+                    user_id=alice["user"]["id"],
+                    project_id=project_id,
+                    title=title,
+                    body=f"deployment guidance for {title}",
+                    tags=[],
+                )
+            )
+        index_snapshot(
+            db,
+            workspace_id,
+            repo_id,
+            "main",
+            "a" * 40,
+            {"deploy.md": "deployment repository guidance"},
+        )
+    project = project_ids[0]
+    path, _, row = create(client, alice, workspace_id, project_id=project)
+    response = client.post(
+        path + "/" + row["id"] + "/stream",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    )
+    frames = [json.loads(line) for line in response.text.splitlines()]
+    sources = frames[0]["sources"]
+    assert [source["title"] for source in sources] == ["Alpha"]
+    assert row["project_id"] == project
+    assert frames[-1]["type"] == "done"
+    conversation_id = frames[-1]["conversation_id"]
+    conversation = client.get(
+        root + "/intel/conversations/" + conversation_id,
+        headers=alice["headers"],
+    ).json()
+    assert conversation["messages"][0]["citations"] == [
+        {"number": 1, "source_id": sources[0]["id"], "kind": "knowledge"}
+    ]
+
+    with session_factory.begin() as db:
+        db.add(ProjectRepository(project_id=project, repository_id=repo_id))
+    _, _, linked = create(client, alice, workspace_id, project_id=project)
+    linked_response = client.post(
+        path + "/" + linked["id"] + "/stream",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    )
+    linked_sources = json.loads(linked_response.text.splitlines()[0])["sources"]
+    assert {source["title"] for source in linked_sources} == {"Alpha", "deploy.md"}
+
+    captured = []
+    original = Demo.stream_answer
+
+    def tracked(self, question, sources, history):
+        captured.append(history)
+        yield from original(self, question, sources, history)
+
+    monkeypatch.setattr(Demo, "stream_answer", tracked)
+    _, _, other = create(
+        client,
+        alice,
+        workspace_id,
+        project_id=project_ids[1],
+        conversation_id=conversation_id,
+    )
+    other_response = client.post(
+        path + "/" + other["id"] + "/stream",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    )
+    other_frames = [json.loads(line) for line in other_response.text.splitlines()]
+    assert [source["title"] for source in other_frames[0]["sources"]] == ["Beta"]
+    assert captured == [[]]
+
+
+def test_project_scope_rejects_foreign_project_and_unlinked_source_during_stream(
+    client, alice, workspace_id, session_factory
+):
+    from app.retrieval import index_snapshot
+    from app.work_references import ProjectRepository
+
+    root = f"/api/v1/workspaces/{workspace_id}"
+    project = client.post(
+        root + "/projects",
+        headers=alice["headers"],
+        json={"name": "Alpha", "key": "ALPHA"},
+    ).json()["id"]
+    other_workspace = client.post(
+        "/api/v1/workspaces", headers=alice["headers"], json={"name": "Other"}
+    ).json()["id"]
+    other_project = client.post(
+        f"/api/v1/workspaces/{other_workspace}/projects",
+        headers=alice["headers"],
+        json={"name": "Other", "key": "OTHER"},
+    ).json()["id"]
+    path = root + "/assistant/requests"
+    forbidden = client.post(
+        path,
+        headers=alice["headers"],
+        json={
+            "question": "deployment",
+            "submission_key": str(uuid4()),
+            "project_id": other_project,
+        },
+    )
+    assert forbidden.status_code == 404
+    repo_id = client.post(
+        root + "/github",
+        headers=alice["headers"],
+        json={"slug": "example/compass", "mode": "fixture"},
+    ).json()["id"]
+    with session_factory.begin() as db:
+        db.add(ProjectRepository(project_id=project, repository_id=repo_id))
+        index_snapshot(
+            db,
+            workspace_id,
+            repo_id,
+            "main",
+            "a" * 40,
+            {"deploy.md": "deployment procedure"},
+        )
+    _, _, row = create(client, alice, workspace_id, project_id=project)
+    with session_factory.begin() as db:
+        db.get(assistant.AssistantRequest, row["id"]).status = "running"
+    generator = assistant.generate(row["id"], 1, alice["access_token"])
+    first = json.loads(next(generator))
+    assert first["type"] == "start" and first["sources"][0]["title"] == "deploy.md"
+    with session_factory.begin() as db:
+        db.delete(db.get(ProjectRepository, (project, repo_id)))
+    assert json.loads(next(generator))["type"] == "error"
+    assert (
+        client.get(path + "/" + row["id"], headers=alice["headers"]).json()["status"]
+        == "failed"
+    )
+
+
+def test_repository_and_selected_document_contexts_are_bounded(
+    client, alice, workspace_id, session_factory
+):
+    from datetime import UTC, datetime
+
+    from app.github_routes import Connection
+    from app.intel_models import Knowledge
+    from app.retrieval import index_snapshot
+
+    with session_factory.begin() as db:
+        first = Connection(
+            workspace_id=workspace_id,
+            slug="sample/first",
+            mode="fixture",
+            snapshot={},
+            synced_at=datetime.now(UTC),
+        )
+        second = Connection(
+            workspace_id=workspace_id,
+            slug="sample/second",
+            mode="fixture",
+            snapshot={},
+            synced_at=datetime.now(UTC),
+        )
+        chosen = Knowledge(
+            workspace_id=workspace_id,
+            user_id=alice["user"]["id"],
+            title="Selected",
+            body="deployment selected guidance",
+            tags=[],
+        )
+        ignored = Knowledge(
+            workspace_id=workspace_id,
+            user_id=alice["user"]["id"],
+            title="Ignored",
+            body="deployment ignored guidance",
+            tags=[],
+        )
+        db.add_all([first, second, chosen, ignored])
+        db.flush()
+        ids = first.id, second.id, chosen.id, ignored.id
+        index_snapshot(
+            db,
+            workspace_id,
+            first.id,
+            "main",
+            "a" * 40,
+            {"first.md": "deployment first instructions"},
+        )
+        index_snapshot(
+            db,
+            workspace_id,
+            second.id,
+            "main",
+            "b" * 40,
+            {"second.md": "deployment second instructions"},
+        )
+    first_id, second_id, chosen_id, ignored_id = ids
+    path, payload, repository = create(
+        client,
+        alice,
+        workspace_id,
+        repository_id=first_id,
+    )
+    stream = client.post(
+        path + "/" + repository["id"] + "/stream",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    )
+    sources = json.loads(stream.text.splitlines()[0])["sources"]
+    assert [source["title"] for source in sources] == ["first.md"]
+    assert repository["repository_id"] == first_id
+    assert (
+        client.post(
+            path,
+            headers=alice["headers"],
+            json={**payload, "repository_id": second_id},
+        ).status_code
+        == 409
+    )
+
+    _, _, selected = create(
+        client,
+        alice,
+        workspace_id,
+        document_ids=[chosen_id],
+    )
+    stream = client.post(
+        path + "/" + selected["id"] + "/stream",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    )
+    sources = json.loads(stream.text.splitlines()[0])["sources"]
+    assert [source["title"] for source in sources] == ["Selected"]
+    assert selected["document_ids"] == [chosen_id]
+    assert (
+        client.post(
+            path,
+            headers=alice["headers"],
+            json={
+                "question": "deployment",
+                "submission_key": str(uuid4()),
+                "document_ids": [chosen_id, ignored_id],
+                "retrieval_mode": "vector",
+            },
+        ).status_code
+        == 422
+    )
+    with session_factory.begin() as db:
+        db.get(Knowledge, ignored_id).archived = True
+    assert (
+        client.post(
+            path,
+            headers=alice["headers"],
+            json={
+                "question": "deployment",
+                "submission_key": str(uuid4()),
+                "document_ids": [ignored_id],
+            },
+        ).status_code
+        == 404
+    )
+
+
+def test_project_context_includes_only_its_issues_and_sprints(
+    client, alice, workspace_id, session_factory
+):
+    from datetime import date
+
+    from app.work_models import Sprint
+
+    root = f"/api/v1/workspaces/{workspace_id}"
+    projects = [
+        client.post(
+            root + "/projects",
+            headers=alice["headers"],
+            json={"name": key, "key": key},
+        ).json()["id"]
+        for key in ("ALPHA", "BETA")
+    ]
+    for project in projects:
+        response = client.post(
+            root + "/projects/" + project + "/issues",
+            headers=alice["headers"],
+            json={"title": "deployment task", "description": "deployment release plan"},
+        )
+        assert response.status_code == 201
+    with session_factory.begin() as db:
+        for project, name in zip(projects, ("Alpha", "Beta"), strict=True):
+            db.add(
+                Sprint(
+                    project_id=project,
+                    name=name + " deployment sprint",
+                    goal="deployment goal",
+                    start_date=date(2026, 1, 1),
+                    end_date=date(2026, 1, 14),
+                    status="planned",
+                )
+            )
+    path, _, row = create(client, alice, workspace_id, project_id=projects[0])
+    response = client.post(
+        path + "/" + row["id"] + "/stream",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    )
+    sources = json.loads(response.text.splitlines()[0])["sources"]
+    assert {source["kind"] for source in sources} == {"issue", "sprint"}
+    assert any(source["title"].startswith("ALPHA-") for source in sources)
+    assert any(source["title"].startswith("Alpha") for source in sources)
+    assert all(
+        "BETA" not in source["title"] and "Beta" not in source["title"]
+        for source in sources
+    )
+
+
+def test_unsupported_model_citation_cannot_complete_or_persist(
+    client, alice, workspace_id, session_factory, monkeypatch
+):
+    from app.intel_models import Knowledge
+
+    with session_factory.begin() as db:
+        db.add(
+            Knowledge(
+                workspace_id=workspace_id,
+                user_id=alice["user"]["id"],
+                title="Deployment note",
+                body="deployment procedure",
+                tags=[],
+            )
+        )
+    monkeypatch.setattr(
+        Demo, "stream_answer", lambda *args: iter(["Invented citation [9]"])
+    )
+    path, _, row = create(client, alice, workspace_id)
+    response = client.post(
+        path + "/" + row["id"] + "/stream",
+        headers=alice["headers"],
+        json={"attempt": 1},
+    )
+    assert json.loads(response.text.splitlines()[-1])["type"] == "error"
+    saved = client.get(path + "/" + row["id"], headers=alice["headers"]).json()
+    assert saved["status"] == "failed" and saved["conversation_id"] is None
+    monkeypatch.setattr(Demo, "answer", lambda *args: "Invented citation [9]")
+    legacy = client.post(
+        f"/api/v1/workspaces/{workspace_id}/intel/ask",
+        headers=alice["headers"],
+        json={"question": "deployment"},
+    )
+    assert legacy.status_code == 503
+
+
+def test_workspace_document_archival_stops_inflight_citation(
+    client, alice, workspace_id, session_factory
+):
+    from app.intel_models import Knowledge
+
+    with session_factory.begin() as db:
+        document = Knowledge(
+            workspace_id=workspace_id,
+            user_id=alice["user"]["id"],
+            title="Deployment note",
+            body="deployment procedure",
+            tags=[],
+        )
+        db.add(document)
+        db.flush()
+        document_id = document.id
+    path, _, row = create(client, alice, workspace_id)
+    with session_factory.begin() as db:
+        db.get(assistant.AssistantRequest, row["id"]).status = "running"
+    generator = assistant.generate(row["id"], 1, alice["access_token"])
+    assert json.loads(next(generator))["type"] == "start"
+    with session_factory.begin() as db:
+        db.get(Knowledge, document_id).archived = True
+    assert json.loads(next(generator))["type"] == "error"
+    saved = client.get(path + "/" + row["id"], headers=alice["headers"]).json()
+    assert saved["status"] == "failed" and saved["conversation_id"] is None
+
+
 def test_duplicate_key_and_stream_claim_publish_once(
     client, alice, workspace_id, monkeypatch
 ):
@@ -422,7 +861,7 @@ def test_stale_process_recovery_rejects_old_producer_before_provider_call(
     assert json.loads(result.text.splitlines()[-1])["type"] == "done" and calls == [1]
 
 
-@pytest.mark.parametrize("external_kind", ["llm", "embedding"])
+@pytest.mark.parametrize("external_kind", ["llm", "embedding", "hybrid_embedding"])
 def test_external_recovery_requires_fresh_consent_without_changing_keyed_input(
     client, alice, workspace_id, monkeypatch, external_kind
 ):
@@ -430,7 +869,7 @@ def test_external_recovery_requires_fresh_consent_without_changing_keyed_input(
 
     monkeypatch.setenv("AI_PROVIDER", "openai" if external_kind == "llm" else "demo")
     monkeypatch.setenv(
-        "EMBEDDING_PROVIDER", "openai" if external_kind == "embedding" else "disabled"
+        "EMBEDDING_PROVIDER", "openai" if external_kind != "llm" else "disabled"
     )
     monkeypatch.setenv("OPENAI_API_KEY", "synthetic-fixture-credential")
     monkeypatch.setenv("OPENAI_MODEL", "fixture-model")
@@ -439,14 +878,24 @@ def test_external_recovery_requires_fresh_consent_without_changing_keyed_input(
     )
     monkeypatch.setattr(
         "app.embeddings.vector_search",
-        lambda *args: {"sources": [], "mode": "fixture_vectors"},
+        lambda *args, **kwargs: {
+            "sources": [],
+            "mode": "fixture_vectors",
+            "provider": "demo",
+        },
     )
     path, payload, row = create(
         client,
         alice,
         workspace_id,
         allow_external=True,
-        retrieval_mode="vector" if external_kind == "embedding" else "keyword",
+        retrieval_mode=(
+            "keyword"
+            if external_kind == "llm"
+            else "hybrid"
+            if external_kind == "hybrid_embedding"
+            else "vector"
+        ),
     )
     endpoint = path + "/" + row["id"]
     assert (
@@ -481,14 +930,13 @@ def test_external_recovery_requires_fresh_consent_without_changing_keyed_input(
         ).status_code
         == 422
     )
-    assert (
-        client.post(
-            endpoint + "/stream",
-            headers=alice["headers"],
-            json={"attempt": 2, "allow_external": True},
-        ).status_code
-        == 200
+    completed = client.post(
+        endpoint + "/stream",
+        headers=alice["headers"],
+        json={"attempt": 2, "allow_external": True},
     )
+    assert completed.status_code == 200
+    assert json.loads(completed.text.splitlines()[-1])["type"] == "done"
     assert (
         client.post(path, headers=alice["headers"], json=payload).json()["id"]
         == row["id"]

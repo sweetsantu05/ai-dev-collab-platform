@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     frontend_origin: str = "http://localhost:5173"
     mail_capture_dir: str | None = None
     assistant_request_retention_days: int = Field(default=0, ge=0, le=3650)
+    assistant_max_active_requests: int = Field(default=8, ge=1, le=20)
 
     @model_validator(mode="after")
     def validate_security(self):

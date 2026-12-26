@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ToolsPanel } from "./ToolsPanel";
+import { ToolsPanel, type ReviewIssueDraft } from "./ToolsPanel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -40,10 +40,14 @@ interface Source {
 }
 interface Message {
   retrieval_mode?: string;
+  project_id?: string | null;
+  repository_id?: string | null;
+  document_ids?: string[];
   question: string;
   answer: string;
   provider: string;
   sources: Source[];
+  citations?: { number: number; source_id: string; kind: string }[];
 }
 interface Thread {
   id: string;
@@ -51,7 +55,7 @@ interface Thread {
   messages: Message[];
 }
 
-export function SafeMarkdown({ body }: { body: string }) {
+export function SafeMarkdown({ body, allowLinks = true }: { body: string; allowLinks?: boolean }) {
   return (
     <div className="markdown">
       <Markdown
@@ -59,9 +63,9 @@ export function SafeMarkdown({ body }: { body: string }) {
         skipHtml
         disallowedElements={["img"]}
         components={{
-          a: (props) => (
-            <a {...props} target="_blank" rel="noreferrer noopener" />
-          ),
+          a: (props) => allowLinks
+            ? <a {...props} target="_blank" rel="noreferrer noopener" />
+            : <span>{props.children}</span>,
           pre: ({ children }) => <MarkdownCodeBlock>{children}</MarkdownCodeBlock>,
         }}
       >
@@ -124,7 +128,7 @@ function MarkdownCodeBlock({ children }: { children: ReactNode }) {
   );
 }
 
-export function KnowledgeAssistant({ path, token }: Props) {
+export function KnowledgeAssistant({ path, token, reviewDraft }: Props & {reviewDraft?: ReviewIssueDraft | null}) {
   const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState<"assistant" | "knowledge">(
     params.get("view") === "knowledge" ? "knowledge" : "assistant",
@@ -146,7 +150,7 @@ export function KnowledgeAssistant({ path, token }: Props) {
   return (
     <section>
       <h2>Developer knowledge</h2>
-      <ToolsPanel path={path} token={token} />
+      <ToolsPanel path={path} token={token} reviewDraft={reviewDraft} />
       {provider.error ? (
         <ErrorNotice error={provider.error} />
       ) : (
@@ -190,6 +194,7 @@ export function KnowledgeAssistant({ path, token }: Props) {
           key={path + token}
           {...{ path, token }}
           vectorAvailable={provider.data?.vector_supported}
+          providerName={provider.data?.provider}
         />
       ) : (
         <Knowledge key={path + token} {...{ path, token }} />
@@ -202,8 +207,13 @@ function Assistant({
   path,
   token,
   vectorAvailable = false,
-}: Props & { vectorAvailable?: boolean }) {
+  providerName,
+}: Props & { vectorAvailable?: boolean; providerName?: string }) {
   const [params, setParams] = useSearchParams();
+  const [contextMode, setContextMode] = useState<
+    "workspace" | "project" | "repository" | "documents"
+  >("workspace");
+  const [retrievalMode, setRetrievalMode] = useState<"keyword" | "vector" | "hybrid">("keyword");
   const cache = useQueryClient(),
     [selected, setSelected] = useState(params.get("conversation") ?? "");
   useEffect(() => {
@@ -218,6 +228,29 @@ function Assistant({
         {},
         token,
       ),
+  });
+  const projects = useQuery({
+    queryKey: [path, token, "assistant-projects"],
+    enabled: contextMode === "project",
+    queryFn: () =>
+      request<{ id: string; name: string }[]>(
+        path.replace(/\/intel$/, "/projects?limit=200"),
+        {},
+        token,
+      ),
+  });
+  const repositories = useQuery({
+    queryKey: [path, token, "assistant-repositories"],
+    enabled: contextMode === "repository",
+    queryFn: () =>
+      request<{ id: string; slug: string }[]>(
+        path.replace(/\/intel$/, "/github"), {}, token,
+      ),
+  });
+  const documents = useQuery({
+    queryKey: [path, token, "assistant-documents"],
+    enabled: contextMode === "documents",
+    queryFn: () => request<Document[]>(path + "/knowledge", {}, token),
   });
   const [historySearch, setHistorySearch] = useState("");
   const [draft, setDraft] = useState("");
@@ -237,6 +270,9 @@ function Assistant({
     partial: string;
     question?: string | null;
     retrieval_mode?: string | null;
+    project_id?: string | null;
+    repository_id?: string | null;
+    document_ids?: string[];
     conversation_id?: string | null;
   } | null>(null);
   const [partial, setPartial] = useState("");
@@ -347,6 +383,11 @@ function Assistant({
         question: field(data, "question"),
         conversation_id: selected || null,
         retrieval_mode: field(data, "retrieval_mode"),
+        project_id: contextMode === "project" ? field(data, "project_id") : null,
+        repository_id: contextMode === "repository" ? field(data, "repository_id") : null,
+        document_ids: contextMode === "documents"
+          ? data.getAll("document_ids").map(String)
+          : [],
         allow_external: data.get("external") === "on",
       };
       const signature = JSON.stringify(payload);
@@ -613,7 +654,13 @@ function Assistant({
                 : "Ask about debugging, refactoring or engineering knowledge."}
             </p>
           </div>
-          <span className="assistant-demo-pill">Demo AI behavior</span>
+          <span className="assistant-demo-pill">
+            {providerName === "demo"
+              ? "Demo AI behavior"
+              : providerName === "openai"
+                ? "Configured OpenAI provider"
+                : "Checking provider"}
+          </span>
         </header>
         {!selected && !generation && (
           <div className="assistant-suggestions" aria-label="Suggested prompts">
@@ -649,9 +696,17 @@ function Assistant({
                 <div className="assistant-answer">
                   <header>
                     <span>{message.provider} response</span>
-                    <span>{message.retrieval_mode ?? "keyword"} retrieval</span>
+                    <span>
+                      {message.document_ids?.length
+                        ? `${message.document_ids.length} selected documents`
+                        : message.repository_id
+                          ? (Array.isArray(repositories.data) ? repositories.data : []).find((repo) => repo.id === message.repository_id)?.slug ?? "Repository"
+                          : message.project_id
+                        ? (Array.isArray(projects.data) ? projects.data : []).find((project) => project.id === message.project_id)?.name ?? "Project"
+                        : "Workspace"} · {message.retrieval_mode ?? "keyword"} retrieval
+                    </span>
                   </header>
-                  <SafeMarkdown body={message.answer} />
+                  <SafeMarkdown body={message.answer} allowLinks={false} />
                   <h4>Sources</h4>
                   {message.sources.length === 0 ? (
                     <p>No supporting sources found.</p>
@@ -666,6 +721,9 @@ function Assistant({
                               "–" +
                               source.last_line
                             : ""}
+                          {message.citations?.some(
+                            (citation) => citation.number === i + 1 && citation.source_id === source.id,
+                          ) ? " · cited" : ""}
                         </summary>
                         {source.commit && <small>Commit {source.commit}</small>}
                         <pre>{source.text}</pre>
@@ -703,7 +761,15 @@ function Assistant({
             >
               {generation.question && <h3>{generation.question}</h3>}
               {generation.retrieval_mode && (
-                <small>{generation.retrieval_mode} retrieval</small>
+                <small>
+                  {generation.document_ids?.length
+                    ? `${generation.document_ids.length} selected documents`
+                    : generation.repository_id
+                      ? "Repository context"
+                      : generation.project_id
+                        ? "Project context"
+                        : "Workspace context"} · {generation.retrieval_mode} retrieval
+                </small>
               )}
               <p>
                 {generation.status} · attempt {generation.attempt}
@@ -777,7 +843,7 @@ function Assistant({
                 aria-label="Streaming answer"
                 tabIndex={0}
               >
-                <SafeMarkdown body={partial} />
+                <SafeMarkdown body={partial} allowLinks={false} />
               </div>
             </section>
           )}
@@ -842,13 +908,69 @@ function Assistant({
             <div className="assistant-composer-controls">
               <label>
                 Knowledge retrieval
-                <select name="retrieval_mode" defaultValue="keyword">
+                <select name="retrieval_mode" value={retrievalMode} onChange={(event) => setRetrievalMode(event.target.value as typeof retrievalMode)}>
                   <option value="keyword">Keyword search</option>
-                  <option value="vector" disabled={!vectorAvailable}>
+                  <option value="vector" disabled={!vectorAvailable || contextMode === "documents"}>
                     Configured vectors (demo provider uses test vectors)
+                  </option>
+                  <option value="hybrid" disabled={!vectorAvailable || contextMode === "documents"}>
+                    Keyword and vectors
                   </option>
                 </select>
               </label>
+              <label>
+                Search context
+                <select value={contextMode} onChange={(event) => {
+                  const next = event.target.value as typeof contextMode;
+                  setContextMode(next);
+                  if (next === "documents") setRetrievalMode("keyword");
+                }}>
+                  <option value="workspace">Entire workspace</option>
+                  <option value="project">Project</option>
+                  <option value="repository">Repository</option>
+                  <option value="documents">Selected documents</option>
+                </select>
+              </label>
+              {contextMode === "project" && (
+                <label>
+                  Project
+                  <select name="project_id" required defaultValue="">
+                    <option value="">Choose a project</option>
+                    {(Array.isArray(projects.data) ? projects.data : []).map((project) => (
+                      <option key={project.id} value={project.id}>{project.name}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {contextMode === "repository" && (
+                <label>
+                  Repository
+                  <select name="repository_id" required defaultValue="">
+                    <option value="">Choose a repository</option>
+                    {(Array.isArray(repositories.data) ? repositories.data : []).map((repo) => (
+                      <option key={repo.id} value={repo.id}>{repo.slug}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {contextMode === "documents" && (
+                <label>
+                  Select up to 10 recent documents
+                  <select name="document_ids" multiple required size={4}>
+                    {(Array.isArray(documents.data) ? documents.data : []).map((doc) => (
+                      <option key={doc.id} value={doc.id}>{doc.title}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <span className="assistant-key-hint">
+                Project context searches its documents and linked repositories. Repository and document contexts search only the selected sources.
+              </span>
+              {projects.error && (
+                <ErrorNotice error={projects.error} retry={projects.refetch} />
+              )}
+              {repositories.error && <ErrorNotice error={repositories.error} retry={repositories.refetch} />}
+              {documents.error && <ErrorNotice error={documents.error} retry={documents.refetch} />}
               <label className="assistant-consent">
                 <input name="external" type="checkbox" />
                 Allow this question, recent conversation and retrieved passages

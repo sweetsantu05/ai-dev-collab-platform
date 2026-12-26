@@ -14,6 +14,7 @@ from .auth import User, current_user, now, require_member, throttle
 from .collab import record_activity
 from .db import Base, get_db
 from .intel_models import uid
+from .observability import ai_tool_confirmations
 from .retrieval import retrieve
 
 router = APIRouter(
@@ -42,6 +43,7 @@ class Input(BaseModel):
 class SourceSearch(Input):
     name: Literal["search_sources"]
     query: str = Field(min_length=2, max_length=300)
+    project_id: UUID | None = None
 
 
 class ProjectLookup(Input):
@@ -93,7 +95,17 @@ def invoke(workspace_id: str, body: Call, request: Request, db: DB, user: Actor)
     )
     result: dict
     if isinstance(body, SourceSearch):
-        result = {"mode": "keyword", "sources": retrieve(db, workspace_id, body.query)}
+        if body.project_id:
+            work.project_access(db, workspace_id, str(body.project_id), user)
+        result = {
+            "mode": "keyword",
+            "sources": retrieve(
+                db,
+                workspace_id,
+                body.query,
+                project_id=str(body.project_id) if body.project_id else None,
+            ),
+        }
     elif isinstance(body, ProjectLookup):
         project = work.project_access(db, workspace_id, str(body.project_id), user)
         result = work_schemas.ProjectOut.model_validate(project).model_dump(mode="json")
@@ -152,11 +164,14 @@ def confirm(
         .with_for_update()
     )
     if preview is None:
+        ai_tool_confirmations.labels("unavailable").inc()
         raise HTTPException(404, "Preview unavailable")
     project = work.project_access(db, workspace_id, preview.project_id, user, True)
     if preview.issue_id:
+        ai_tool_confirmations.labels("replay").inc()
         return work.issue_for(db, project.id, preview.issue_id)
     if preview.expires <= now():
+        ai_tool_confirmations.labels("expired").inc()
         raise HTTPException(410, "Preview expired. Generate a fresh preview.")
     claim = db.execute(
         update(ToolPreview)
@@ -166,7 +181,9 @@ def confirm(
     if not cast(CursorResult, claim).rowcount:
         db.refresh(preview)
         if preview.issue_id:
+            ai_tool_confirmations.labels("replay").inc()
             return work.issue_for(db, project.id, preview.issue_id)
+        ai_tool_confirmations.labels("conflict").inc()
         raise HTTPException(409, "Preview changed; reload before confirming")
     issue = work.persist_issue(
         db, project, work_schemas.IssueInput.model_validate(preview.payload), user
@@ -180,4 +197,5 @@ def confirm(
         "Confirmed issue draft " + issue.identifier,
     )
     db.commit()
+    ai_tool_confirmations.labels("created").inc()
     return issue

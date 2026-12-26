@@ -35,7 +35,55 @@ recoveries = Gauge(
     "devcollab_review_recoveries",
     "Recorded recovery count across current review records",
 )
+assistant_jobs = Gauge(
+    "devcollab_assistant_requests",
+    "Current durable assistant requests by state",
+    ["status"],
+)
+ai_retrieval_seconds = Histogram(
+    "devcollab_ai_retrieval_seconds",
+    "AI retrieval latency without query or source labels",
+    ["mode", "scope"],
+)
+ai_agent_planner_seconds = Histogram(
+    "devcollab_ai_agent_planner_seconds",
+    "One-step agent proposal latency",
+    ["provider"],
+)
+ai_provider_seconds = Histogram(
+    "devcollab_ai_provider_seconds",
+    "Provider call or stream duration without model or content labels",
+    ["provider", "operation"],
+)
+ai_embedding_job_seconds = Histogram(
+    "devcollab_ai_embedding_job_seconds",
+    "Repository embedding job duration without source labels",
+)
+ai_agent_invocations = Counter(
+    "devcollab_ai_agent_invocations",
+    "One-step agent requests by bounded outcome",
+    ["provider", "outcome"],
+)
+ai_tool_confirmations = Counter(
+    "devcollab_ai_tool_confirmations",
+    "Controlled issue preview confirmation outcomes",
+    ["outcome"],
+)
 log = logging.getLogger("uvicorn.error")
+
+
+def retrieval_scope(
+    project_id: str | None = None,
+    repository_id: str | None = None,
+    document_ids: list[str] | None = None,
+) -> str:
+    if document_ids:
+        return "documents"
+    if repository_id:
+        return "repository"
+    if project_id:
+        return "project"
+    return "workspace"
 
 
 def install_observability(app: FastAPI) -> None:
@@ -86,6 +134,8 @@ def install_observability(app: FastAPI) -> None:
 
     @app.get("/metrics", include_in_schema=False)
     def metrics(request: Request):
+        from .assistant import AssistantRequest
+
         token = os.environ.get("METRICS_TOKEN", "")
         supplied = request.headers.get("authorization", "").encode()
         if not token or not hmac.compare_digest(supplied, f"Bearer {token}".encode()):
@@ -104,6 +154,23 @@ def install_observability(app: FastAPI) -> None:
                     db.scalar(select(func.coalesce(func.sum(Review.recovery_count), 0)))
                     or 0
                 )
+                assistant_counts = {
+                    status: count
+                    for status, count in db.execute(
+                        select(AssistantRequest.status, func.count()).group_by(
+                            AssistantRequest.status
+                        )
+                    )
+                }
+                for status in (
+                    "queued",
+                    "running",
+                    "completed",
+                    "failed",
+                    "interrupted",
+                    "cancelled",
+                ):
+                    assistant_jobs.labels(status).set(assistant_counts.get(status, 0))
         except SQLAlchemyError:
             raise HTTPException(503, "Metrics database unavailable") from None
         return Response(

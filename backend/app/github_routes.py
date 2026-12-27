@@ -16,9 +16,25 @@ from urllib.parse import quote
 from uuid import uuid4
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+)
 from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
-from sqlalchemy import JSON, DateTime, ForeignKey, String, UniqueConstraint, select
+from sqlalchemy import (
+    JSON,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    UniqueConstraint,
+    select,
+)
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 from starlette.concurrency import run_in_threadpool
@@ -65,6 +81,7 @@ class WebhookDelivery(Base):
     __table_args__ = (
         UniqueConstraint("connection_id", "delivery_id"),
         UniqueConstraint("connection_id", "payload_hash"),
+        Index("ix_github_webhook_dispatch", "status", "dispatch_after"),
     )
     id: Mapped[str] = mapped_column(
         String(36), primary_key=True, default=lambda: str(uuid4())
@@ -75,6 +92,12 @@ class WebhookDelivery(Base):
     delivery_id: Mapped[str] = mapped_column(String(36))
     payload_hash: Mapped[str] = mapped_column(String(64))
     event: Mapped[str] = mapped_column(String(32))
+    action: Mapped[str] = mapped_column(String(32), default="")
+    status: Mapped[str] = mapped_column(String(16), default="queued")
+    attempt: Mapped[int] = mapped_column(default=0)
+    dispatch_after: Mapped[int] = mapped_column(default=lambda: int(time.time()))
+    lease_until: Mapped[int | None]
+    error: Mapped[str | None] = mapped_column(String(160))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
@@ -948,6 +971,7 @@ async def webhook(
     workspace_id: str,
     cid: str,
     request: Request,
+    tasks: BackgroundTasks,
     db: Annotated[Session, Depends(get_db)],
 ):
     secret = os.getenv("GITHUB_WEBHOOK_SECRET", "")
@@ -958,9 +982,43 @@ async def webhook(
         body.extend(chunk)
         if len(body) > 1_000_000:
             raise HTTPException(413, "Webhook payload exceeds limit")
-    return await run_in_threadpool(
+    result = await run_in_threadpool(
         apply_webhook, workspace_id, cid, db, bytes(body), secret, dict(request.headers)
     )
+    if "delivery_job" in result:
+        from .webhook_jobs import schedule
+
+        tasks.add_task(schedule, result.pop("delivery_job"))
+    return result
+
+
+@router.get("/webhooks/deliveries")
+def webhook_deliveries(
+    workspace_id: str,
+    db: Annotated[Session, Depends(get_db)],
+    user: Annotated[User, Depends(current_user)],
+):
+    require_manager(workspace_id, db, user)
+    rows = db.execute(
+        select(WebhookDelivery, Connection.slug)
+        .join(Connection, Connection.id == WebhookDelivery.connection_id)
+        .where(Connection.workspace_id == workspace_id)
+        .order_by(WebhookDelivery.created_at.desc(), WebhookDelivery.id.desc())
+        .limit(50)
+    )
+    return [
+        {
+            "id": delivery.id,
+            "repository": slug,
+            "event": delivery.event,
+            "action": delivery.action,
+            "status": delivery.status,
+            "attempt": delivery.attempt,
+            "error": delivery.error,
+            "received_at": delivery.created_at,
+        }
+        for delivery, slug in rows
+    ]
 
 
 def apply_webhook(workspace_id, cid, db, body, secret, headers):
@@ -975,12 +1033,40 @@ def apply_webhook(workspace_id, cid, db, body, secret, headers):
         slug = payload["repository"]["full_name"].lower()
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise HTTPException(422, "Invalid webhook metadata") from exc
-    row = connection(db, workspace_id, cid, lock=True)
-    if row.mode == "fixture" or slug != row.slug:
-        raise HTTPException(403, "Webhook repository does not match connection")
     event = headers.get("x-github-event", "")
     if event not in {"push", "pull_request", "repository", "ping"}:
         return {"ignored": True}
+    action = payload.get("action", "")
+    if (
+        not isinstance(slug, str)
+        or not SLUG.fullmatch(slug)
+        or (event == "push" and (
+            not isinstance(payload.get("ref"), str)
+            or not payload["ref"].startswith("refs/heads/")
+            or len(payload["ref"]) <= len("refs/heads/")
+        ))
+        or (event == "pull_request" and (
+            action not in {"opened", "reopened", "synchronize", "closed"}
+            or not isinstance(payload.get("pull_request"), dict)
+            or not isinstance(payload["pull_request"].get("number"), int)
+        ))
+        or (event == "repository" and action not in {"renamed", "deleted"})
+    ):
+        raise HTTPException(422, "Unsupported webhook event metadata")
+    row = connection(db, workspace_id, cid, lock=True)
+    expected_slug = slug
+    if event == "repository" and action == "renamed":
+        changes = payload.get("changes")
+        if not isinstance(changes, dict):
+            raise HTTPException(422, "Invalid repository rename metadata")
+        repository_change = changes.get("repository")
+        name_change = repository_change.get("name") if isinstance(repository_change, dict) else None
+        old_name = name_change.get("from") if isinstance(name_change, dict) else None
+        if not isinstance(old_name, str):
+            raise HTTPException(422, "Invalid repository rename metadata")
+        expected_slug = slug.split("/", 1)[0] + "/" + old_name.lower()
+    if row.mode == "fixture" or expected_slug != row.slug:
+        raise HTTPException(403, "Webhook repository does not match connection")
     digest = hashlib.sha256(body).hexdigest()
     prior = db.scalar(
         select(WebhookDelivery).where(
@@ -995,12 +1081,10 @@ def apply_webhook(workspace_id, cid, db, body, secret, headers):
         return {"duplicate": True}
     db.add(
         WebhookDelivery(
-            connection_id=row.id, delivery_id=delivery, payload_hash=digest, event=event
+            connection_id=row.id, delivery_id=delivery, payload_hash=digest,
+            event=event, action=action, status="queued", dispatch_after=int(time.time()) + 60,
         )
     )
-    if event != "ping" and not row.snapshot.get("sync_required"):
-        row.snapshot = {**row.snapshot, "sync_required": True}
-        notify_repository_managers(db, row, None, "sync_required", delivery)
     try:
         db.commit()
     except IntegrityError:
@@ -1015,7 +1099,14 @@ def apply_webhook(workspace_id, cid, db, body, secret, headers):
         ):
             return {"duplicate": True}
         raise
-    return {"accepted": True, "sync_required": event != "ping"}
+    accepted = {"accepted": True, "sync_required": event != "ping"}
+    accepted["delivery_job"] = db.scalar(
+        select(WebhookDelivery.id).where(
+            WebhookDelivery.connection_id == row.id,
+            WebhookDelivery.delivery_id == delivery,
+        )
+    )
+    return accepted
 
 
 @router.get("/embedding-capabilities")

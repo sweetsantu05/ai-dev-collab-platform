@@ -228,6 +228,7 @@ test-results/
 playwright-report/
 *.sqlite
 *.db
+*.bak
 .env
 .env.*
 !.env.example

@@ -161,7 +161,10 @@ def run_checked(args: list[str], *, cwd: Path, env: dict[str, str], label: str, 
         raise StartError(f"{label} could not complete. Check the installed tools and local permissions.") from exc
     if result.returncode:
         # Tool stderr may contain credentials from a private URL. Do not echo it.
-        raise StartError(f"{label} failed (exit {result.returncode}). Inspect local output with secrets removed.")
+        detail = migration_problem(result.stdout + result.stderr) if label == "Alembic migration" else (
+            "Inspect local tool output after removing credentials."
+        )
+        raise StartError(f"{label} failed (exit {result.returncode}). {detail}")
 
 
 def ensure_dependencies(env: dict[str, str], install: bool) -> tuple[Path, str]:
@@ -193,6 +196,51 @@ def sqlite_database(env: dict[str, str]) -> Path:
         raise StartError("Native launcher requires a file-backed SQLite DATABASE_URL. Use Compose for PostgreSQL.")
     path = Path(url.removeprefix("sqlite:///"))
     return path if path.is_absolute() else BACKEND / path
+
+
+def database_state(path: Path) -> str:
+    """Inspect the SQLite revision and required table without creating a file."""
+    from doctor import migration_heads
+
+    if not path.exists():
+        return "fresh"
+    if not path.is_file():
+        raise StartError("SQLite target exists but is not a regular file.")
+    try:
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=3)) as database:
+            try:
+                revisions = {row[0] for row in database.execute("SELECT version_num FROM alembic_version")}
+            except sqlite3.OperationalError as exc:
+                if "no such table" in str(exc).lower():
+                    return "unversioned"
+                raise
+            if revisions != migration_heads():
+                return "pending"
+            try:
+                database.execute("SELECT id FROM users LIMIT 1")
+            except sqlite3.OperationalError as exc:
+                if "no such table" in str(exc).lower():
+                    return "missing-schema"
+                raise
+    except sqlite3.Error as exc:
+        raise StartError("SQLite database cannot be read. Check path, file access and database locks.") from exc
+    return "ready"
+
+
+def migration_problem(output: str) -> str:
+    """Return a fixed safe category; never forward database URLs or tool output."""
+    lower = output.lower()
+    if "database is locked" in lower:
+        return "SQLite is locked by another writer. Stop only the application process that owns it and retry."
+    if "readonly database" in lower or "permission denied" in lower:
+        return "Database write access was denied. Check file and parent directory permissions."
+    if "unable to open database file" in lower:
+        return "The database path cannot be opened. Check its parent directory and DATABASE_URL."
+    if "no space left" in lower or "disk full" in lower:
+        return "Disk space is insufficient. Preserve the database and free approved space before retrying."
+    if "can't locate revision" in lower:
+        return "The database revision is unknown to this checkout. Use the matching code or a reviewed migration path."
+    return "Inspect the migration output locally after removing credentials; the existing data was not reset."
 
 
 def backup_database(path: Path) -> Path | None:
@@ -310,13 +358,21 @@ def native_start(frontend_port: int, backend_port: int, install: bool) -> None:
     env["API_PROXY_TARGET"] = f"http://127.0.0.1:{backend_port}"
     LOGS.mkdir(parents=True, mode=0o700, exist_ok=True)
     with migration_lock():
-        backup = backup_database(database)
-        if backup:
-            print(f"Backed up existing SQLite database to {backup}.")
-        print("Applying Alembic migrations...")
-        run_checked([str(backend_python), "-m", "alembic", "upgrade", "head"], cwd=BACKEND, env=env,
-                    label="Alembic migration", timeout=120)
-        print("Alembic migration completed.")
+        state = database_state(database)
+        if state == "missing-schema":
+            raise StartError("SQLite reports the current Alembic head but required tables are missing. Preserve data and inspect the database manually.")
+        if state != "ready":
+            backup = backup_database(database)
+            if backup:
+                print(f"Backed up existing SQLite database to {backup}.")
+            print(f"Applying Alembic migrations ({state})...")
+            run_checked([str(backend_python), "-m", "alembic", "upgrade", "head"], cwd=BACKEND, env=env,
+                        label="Alembic migration", timeout=120)
+            if database_state(database) != "ready":
+                raise StartError("Migration returned success but schema readiness still fails. Preserve the database and inspect Alembic history.")
+            print("Alembic migration completed and schema verified.")
+        else:
+            print("SQLite schema already matches the checked-out Alembic head.")
     backend: subprocess.Popen[bytes] | None = None
     frontend: subprocess.Popen[bytes] | None = None
     server: socket.socket | None = None

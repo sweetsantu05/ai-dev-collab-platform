@@ -75,3 +75,28 @@ def test_unresponsive_live_state_is_preserved(tmp_path: Path, monkeypatch):
     with pytest.raises(launcher.StartError, match="control channel"):
         launcher.current_native()
     assert state.exists()
+
+
+def test_database_revision_and_schema_states(tmp_path: Path, monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
+    import doctor
+
+    monkeypatch.setattr(doctor, "migration_heads", lambda: {"synthetic_head"})
+    path = tmp_path / "native data.sqlite"
+    assert launcher.database_state(path) == "fresh"
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE alembic_version (version_num TEXT)")
+        db.execute("INSERT INTO alembic_version VALUES ('old_head')")
+    assert launcher.database_state(path) == "pending"
+    with sqlite3.connect(path) as db:
+        db.execute("UPDATE alembic_version SET version_num='synthetic_head'")
+    assert launcher.database_state(path) == "missing-schema"
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE users (id TEXT)")
+    assert launcher.database_state(path) == "ready"
+
+
+def test_migration_failure_categories_are_sanitized():
+    assert "locked" in launcher.migration_problem("sqlite3.OperationalError: database is locked")
+    assert "unknown" in launcher.migration_problem("Can't locate revision identified by 'old'")
+    assert "secret" not in launcher.migration_problem("postgres://user:secret@localhost unreachable")

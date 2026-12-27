@@ -1,5 +1,6 @@
 name: devcollab
 x-app-env: &app-env
+  APP_ENV: ${APP_ENV:-development}
   DATABASE_URL: postgresql+psycopg://devcollab:${POSTGRES_PASSWORD:?Run scripts/init_env.py}@postgres/devcollab
   JWT_SECRET: ${JWT_SECRET:?Run scripts/init_env.py}
   FRONTEND_ORIGIN: http://localhost:${WEB_PORT:-8080}

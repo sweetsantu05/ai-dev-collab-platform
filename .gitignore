@@ -231,5 +231,6 @@ playwright-report/
 .env
 .env.*
 !.env.example
+!.env.native.example
 
 container-diagnostics.log

@@ -597,3 +597,7 @@ Native startup inspects an existing SQLite file read-only for Alembic revision a
 ### Phase 4 lightweight native mode
 
 The [development capability matrix](deployment/DEVELOPMENT_CAPABILITIES.md) identifies working SQLite flows, local in-process jobs, optional provider integrations and features requiring the full PostgreSQL/pgvector/Redis/RabbitMQ/Celery stack. Native startup now rejects a Celery job configuration without a worker and checks explicit OpenAI and embedding settings before launching. A representative native backend suite passed 69 tests across identity, work, collaboration, knowledge, AI, repository jobs and analytics; Ruff and mypy passed. This does not enable a production fallback or equate deterministic demo embeddings with semantic embeddings.
+
+### Phase 4 service error recovery
+
+The shared frontend error notice now maps database, background worker, AI provider, repository, semantic search and generic 5xx failures to bounded user messages. Network loss has a connection hint; development builds may show the local doctor command, while production hides internal setup guidance. Existing validation errors remain specific. Three new unit cases cover redaction and classification; 13 frontend tests and the TypeScript/Vite production build passed.

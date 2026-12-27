@@ -234,3 +234,4 @@ playwright-report/
 !.env.native.example
 
 container-diagnostics.log
+.devcollab/

@@ -4,7 +4,7 @@ The application uses environment variables. The backend reads its **process envi
 
 ## Native development
 
-Run `python scripts/init_env.py --mode native` from the checkout root. It creates `.env.native` once with a random signing key and preserves any existing file. The upcoming development launcher will load this file into its child processes. Until then, set the variables in the same terminal that runs Alembic and Uvicorn. Shell variables take precedence over file values when the launcher loads them. The backend's defaults apply to variables absent from both.
+Run `python scripts/init_env.py --mode native` from the checkout root. It creates `.env.native` once with a random signing key and preserves any existing file. `python scripts/dev.py --mode native` creates it if missing and loads it into its child processes. For manual Alembic and Uvicorn commands, set the variables in the same terminal; the backend does not load this file itself. Shell variables take precedence over file values in the launcher. The backend's defaults apply to variables absent from both.
 
 The native example sets SQLite, a local frontend origin, deterministic demo AI, disabled embeddings, local background execution and no Redis or GitHub integration. `DATABASE_URL=sqlite:///./devcollab.db` resolves relative to the backend working directory. The SQLite database is never reset by the initializer. Local background tasks run in the API process and are not a durable substitute for the Celery worker. Keyword retrieval is available; pgvector semantic retrieval requires PostgreSQL and a configured embedding provider. A blank GitHub token disables server-managed GitHub reads.
 

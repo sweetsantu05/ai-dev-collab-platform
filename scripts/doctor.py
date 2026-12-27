@@ -163,6 +163,7 @@ def port_status(name: str, port: int) -> dict[str, str]:
         return finding(name, "FAIL", "Port must be between 1 and 65535.", "Choose a valid port.")
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             probe.bind(("127.0.0.1", port))
     except OSError:
         return finding(name, "WARNING", f"Local port {port} is occupied or unavailable.",

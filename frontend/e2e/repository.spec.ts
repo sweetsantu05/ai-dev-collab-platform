@@ -11,6 +11,7 @@ test('synthetic repository indexing produces cited sources and disconnect clears
  expect(created.status()).toBe(201);
  const workspace=await created.json();
  await page.goto('/repositories');
+ await expect(page.getByRole('region',{name:'GitHub identity'})).toBeVisible();
  const [connected]=await Promise.all([
   page.waitForResponse(response=>new URL(response.url()).pathname==='/api/v1/workspaces/'+workspace.id+'/github' && response.request().method()==='POST'),
   page.getByRole('button',{name:'Connect repository'}).click(),
@@ -22,6 +23,7 @@ test('synthetic repository indexing produces cited sources and disconnect clears
  await page.goto('/repositories?repository='+repositoryId);
  await expect(page.getByRole('button',{name:'Show all repositories'})).toBeVisible();
  await expect(page.getByRole('heading',{name:'example/compass'})).toBeVisible();
+ await expect(page.getByText('synthetic · Python')).toBeVisible();
  await page.getByRole('button',{name:'Show all repositories'}).click();
  await expect(page).toHaveURL(/\/repositories$/);
  await expect(page.locator('.repository-directory-heading')).toBeFocused();

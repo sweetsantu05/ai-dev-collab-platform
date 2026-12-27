@@ -66,7 +66,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          git log -p -- . ':!docs/screenshots' | docker run --rm -i zricethezav/gitleaks@sha256:e1b35e12a8c6fa8901f060459cfb6b2fc4c484d3afbe3b029733a3bbfab07055 stdin --redact --no-banner
+          git log -p -- . ':!docs/screenshots' | docker run --rm -i -v "$PWD/.gitleaks.toml:/config/.gitleaks.toml:ro" zricethezav/gitleaks@sha256:e1b35e12a8c6fa8901f060459cfb6b2fc4c484d3afbe3b029733a3bbfab07055 stdin --config /config/.gitleaks.toml --redact --no-banner
       - run: python scripts/init_env.py
       - name: Start fresh development services
         run: docker compose -f compose.yaml -f infrastructure/embedding-test.yaml -f infrastructure/test-mail.yaml --profile monitoring up -d --build --wait

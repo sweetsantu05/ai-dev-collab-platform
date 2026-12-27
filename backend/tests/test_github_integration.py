@@ -13,9 +13,12 @@ SECRET = "synthetic-webhook-test-secret-32-characters"
 
 
 def test_signed_webhook_verification_replays_and_scope(
-    client, alice, workspace_id, db, monkeypatch
+    client, alice, workspace_id, db, session_factory, monkeypatch
 ):
+    from app import webhook_jobs
+
     monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", SECRET)
+    monkeypatch.setattr(webhook_jobs, "SessionLocal", session_factory)
     monkeypatch.setattr(
         github_routes,
         "load_snapshot",
@@ -52,13 +55,13 @@ def test_signed_webhook_verification_replays_and_scope(
             },
         )
 
-    payload = {"repository": {"full_name": "example/repository"}}
+    payload = {"repository": {"full_name": "example/repository"}, "ref": "refs/heads/main"}
     assert send(payload, valid=False).status_code == 401
-    assert send({"repository": {"full_name": "other/repository"}}).status_code == 403
+    assert send({"repository": {"full_name": "other/repository"}, "ref": "refs/heads/main"}).status_code == 403
     assert send(payload).json() == {"accepted": True, "sync_required": True}
     assert send(payload).json() == {"duplicate": True}
     assert send(payload, str(uuid4())).json() == {"duplicate": True}
-    assert send({**payload, "ref": "different"}).status_code == 409
+    assert send({**payload, "ref": "refs/heads/different"}).status_code == 409
     assert (
         db.scalar(select(func.count()).select_from(github_routes.WebhookDelivery)) == 1
     )

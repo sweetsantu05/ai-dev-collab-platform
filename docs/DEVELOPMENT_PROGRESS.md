@@ -1,5 +1,19 @@
 # Development progress
 
+### Phase 3 encrypted repository credentials (current local checkpoint)
+
+Added `github_credentials` migration 210, Fernet encryption with externally supplied key IDs, manager-only create/replace/revoke/disconnect, public credential status, a dry-run-first rewrap script and synthetic negative tests. The fixed GitHub read routes and source indexing use only the selected repository credential after current expiry/revocation/key checks; failed refreshes keep prior snapshots. Existing configured/public/fixture modes and project associations remain. Focused GitHub/indexing tests 20/20, full backend 159/159 at 91% coverage, Ruff/mypy, Alembic SQLite upgrade and Compose config pass. No live token or GitHub request. See [credential lifecycle](integrations/GITHUB_CREDENTIALS.md). Await OAuth exact-SHA CI before pushing this independent milestone; authorized discovery and UI remain.
+
+### Phase 3 GitHub identity link (current local checkpoint)
+
+Added `backend/app/github_oauth.py`, migration 200, synthetic OAuth contract tests and `docs/integrations/GITHUB_AUTHORIZATION.md`. Initiation binds a one-time state to a callback-path HttpOnly cookie and current DevCollab session; S256 PKCE and a fixed callback protect the code exchange. The callback consumes state before a bounded GitHub request, fetches stable `/user.id` without trusting email, rejects nonempty scopes, and stores no access token. A unique provider ID prevents account-link conflicts; reconnect and local unlink are user-scoped. Existing configured repository access remains separate. Focused backend 30/30, full backend 156/156 with 91% coverage, Ruff, mypy, disposable SQLite migration and Compose config pass. Live identity access and repository grant acceptance remain open. Check exact-SHA CI after the preceding scan correction clears.
+
+### Phase 3 external integrations architecture audit
+
+Stacked `feature/external-integrations` on verified Phase 2 SHA `8c5165a`; Phase 1/2 PRs remain unmerged. `docs/integrations/INTEGRATION_ARCHITECTURE.md` traces the existing GitHub connection/token allowlist, signed webhook, fenced repository index job, workspace notices, account challenge and synthetic capture paths. It distinguishes implemented foundations from OAuth/App authorization, encrypted per-connection credentials, incremental manifests, durable webhook processing and SMTP outbox gaps. The focused GitHub, indexing, notification and identity baseline passed 28/28 tests; `git diff --check` passed. No external credential or live provider was used. Continue with official GitHub protocol review and a mocked identity-linking contract; record exact-SHA CI after this audit commit.
+
+Audit `cf41b21` passed backend/frontend hosted checks; integration stopped at the history scan because Gitleaks treated a checklist phrase about key metadata as a generic API key. The first exception `f6bcfad` used newer syntax than CI's v8.24.3. The second `5694bf6` used compatible syntax but the scanner container lacked the repository config. The workflow now mounts `.gitleaks.toml` read-only and passes `--config` explicitly. The pinned binary, complete patch-history input and default rules remain; the pinned local scan passes with that exact config. Publish and verify the workflow correction before the OAuth checkpoint.
+
 ### Phase 2 AI engineering handbook (current local checkpoint)
 
 Added [AI engineering handbook](learning/AI_ENGINEERING_HANDBOOK.md) with two diagrams based on current source, a code-linked concept table, four product walkthroughs and 40 interview Q&As. It covers models, tokens, RAG, vectors, citations, agents, safety, durability, evaluation and observability with concrete limits and trade-offs. Documentation paths and whitespace were checked. No runtime code changed.
@@ -539,3 +553,15 @@ Audited six public routes and seventeen authenticated views with a synthetic bac
 ### Premium frontend browser follow-up
 
 The expanded viewport sweep passed 414 checks across 23 views, two themes and nine widths. A loaded browser run checked the retried assistant conversation while it was still receiving data. The regression now checks the retry stream's HTTP response and waits for the terminal conversation UI within the existing test budget. The three focused streaming workflows passed, covering cancellation and retry, lost completion recovery, and erasure.
+
+### Phase 3 repository connection
+
+The Phase 3 audit and OAuth checkpoints passed exact-SHA hosted checks. Encrypted, expiring and revocable per-repository credentials are committed and pushed separately. The next checkpoint adds manager-scoped, bounded GitHub discovery with no token retention before connection, server-side selected-repository revalidation, credential status and management controls, identity status, metadata and responsive layouts. Existing public, configured and synthetic paths and project association remain available. See [access policy and limitations](integrations/REPOSITORY_CONNECTION.md). Live private-provider acceptance has not run.
+
+### Phase 3 incremental indexing
+
+Repository connection `81d5d80` passed both hosted runs, including the Docker integration job. The next change adds a bounded Git blob manifest to the connection snapshot, skips unchanged downloads, moves unchanged chunk IDs on renames, retains matching chunks inside changed files, removes deleted and replaced source rows transactionally, and generates only missing vectors for the active provider/model. Fenced durable job and direct index publication share the new path; older format and branch changes fall back to a bounded full rebuild. [Design and limits](integrations/INCREMENTAL_INDEXING.md). Synthetic delta tests verify vector identity and rollback without an external provider. The full backend suite passed 164 tests at 90% coverage before the final chunk-retention refinement; focused follow-up, Ruff and mypy passed. Exact-SHA hosted checks and live provider acceptance are pending.
+
+### Phase 3 durable webhooks
+
+Incremental indexing `d2453da` passed both hosted runs, including Docker integration. The signed receiver now commits bounded event metadata before background dispatch. A fenced worker and beat reconciler process push, pull request and repository change signals without using payload content as source data. Current connection authorization is rechecked; delayed events after a successful sync are ignored. Owners/admins can inspect sanitized delivery diagnostics. Migration 220 marks old delivery rows succeeded. The exact-body HMAC and duplicate constraints remain in force. Full local backend passed 167 tests at 91% coverage; focused signing/worker tests, Ruff, mypy and disposable SQLite migration round trip pass. [Processing contract](integrations/WEBHOOK_PROCESSING.md). Live GitHub delivery and the exact-SHA hosted webhook checks remain pending.

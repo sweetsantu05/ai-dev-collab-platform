@@ -7,9 +7,13 @@ import "./styles/repository-premium.css";
 interface Repo {
   id: string;
   slug: string;
-  mode: "fixture" | "public" | "configured";
+  mode: "fixture" | "public" | "configured" | "credential";
+  credential_status?: "active" | "expired" | "revoked" | "missing" | "key_unavailable";
+  credential_expires_at?: number | null;
   branch: string;
   description: string;
+  visibility?: string;
+  language?: string;
   embedded_provider?: string;
   embedded_model?: string;
   embedded_chunks?: number;
@@ -28,6 +32,20 @@ interface Detail {
   title: string;
   files: { path: string; patch: string }[];
   page_limit?: boolean;
+}
+interface DiscoveredRepo {
+  slug: string;
+  owner: string;
+  name: string;
+  description: string;
+  default_branch: string;
+  private: boolean;
+  language: string;
+}
+interface Discovery {
+  items: DiscoveredRepo[];
+  page: number;
+  has_more: boolean;
 }
 export function GitHubPanel({
   workspaceId,
@@ -57,7 +75,7 @@ export function GitHubPanel({
   const base = "/workspaces/" + workspaceId + "/github";
   const cache = useQueryClient();
   const key = ["github", workspaceId, accessToken];
-  const [mode, setMode] = useState<"fixture" | "public" | "configured">(
+  const [mode, setMode] = useState<"fixture" | "public" | "configured" | "credential">(
     "fixture",
   );
   const integration = useQuery({
@@ -66,11 +84,51 @@ export function GitHubPanel({
       request<{
         configured_available: boolean;
         can_connect_configured: boolean;
+        credential_available: boolean;
+        can_connect_credential: boolean;
         webhooks_configured: boolean;
         oauth_supported: boolean;
       }>(base + "/integration-status", {}, accessToken),
   });
   const [slug, setSlug] = useState("");
+  const [credentialInput, setCredentialInput] = useState("");
+  const [credentialExpiry, setCredentialExpiry] = useState(() =>
+    new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10),
+  );
+  const [discovery, setDiscovery] = useState<Discovery | null>(null);
+  const [discoveryPage, setDiscoveryPage] = useState(1);
+  const [discoveryQuery, setDiscoveryQuery] = useState("");
+  const [discoveryPending, setDiscoveryPending] = useState(false);
+  const [discoveryError, setDiscoveryError] = useState("");
+  const [identityError, setIdentityError] = useState("");
+  const identity = useQuery({
+    queryKey: ["github-identity", accessToken],
+    queryFn: () => request<{
+      configured: boolean;
+      linked: boolean;
+      login: string | null;
+      repository_access: boolean;
+    }>("/github/oauth/status", {}, accessToken),
+  });
+  const discover = async (page: number) => {
+    setDiscoveryPending(true);
+    setDiscoveryError("");
+    try {
+      const found = await request<Discovery>(base + "/discover", json("POST", {
+        access_token: credentialInput,
+        page,
+        query: discoveryQuery,
+      }), accessToken);
+      setDiscovery(found);
+      setDiscoveryPage(page);
+    } catch (error) {
+      setDiscovery(null);
+      setDiscoveryError(error instanceof Error ? error.message : "Repository discovery failed");
+    } finally {
+      setDiscoveryPending(false);
+    }
+  };
+  const expirySeconds = () => Math.floor(new Date(credentialExpiry + "T23:59:59Z").getTime() / 1000);
   const [branches, setBranches] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -107,6 +165,8 @@ export function GitHubPanel({
       request(base + path, options, accessToken),
     onSuccess: async () => {
       setSelected(null);
+      setCredentialInput("");
+      setDiscovery(null);
       await cache.invalidateQueries({ queryKey: key });
       await cache.invalidateQueries({
         queryKey: [workspaceId, accessToken, "source-search"],
@@ -177,6 +237,41 @@ export function GitHubPanel({
           {integration.data?.configured_available && integration.data.can_connect_configured ? "Configured access available" : "Public and synthetic sources"}
         </span>
       </header>
+      <section className="repository-identity-card" aria-label="GitHub identity">
+        <div>
+          <span className="eyebrow">ACCOUNT CONNECTION</span>
+          <h2>GitHub identity</h2>
+          <p>Link your GitHub identity separately from workspace repository access.</p>
+        </div>
+        {identity.isPending && <p role="status">Checking identity connection…</p>}
+        {identity.error && <p role="alert">Identity status unavailable. <button type="button" onClick={() => void identity.refetch()}>Retry</button></p>}
+        {identity.data?.linked ? (
+          <div className="repository-identity-actions">
+            <p>Linked as <strong>{identity.data.login}</strong> · Repository access is managed separately.</p>
+            <button type="button" onClick={async () => {
+              if (!window.confirm("Unlink this GitHub identity? Connected repositories remain separate.")) return;
+              try {
+                await request("/github/oauth/status", json("DELETE"), accessToken);
+                await cache.invalidateQueries({ queryKey: ["github-identity", accessToken] });
+                setIdentityError("");
+              } catch (error) {
+                setIdentityError(error instanceof Error ? error.message : "Could not unlink identity");
+              }
+            }}>Unlink identity</button>
+          </div>
+        ) : identity.data?.configured ? (
+          <button type="button" onClick={async () => {
+            try {
+              const result = await request<{ authorization_url: string }>("/github/oauth/start", json("POST"), accessToken);
+              window.location.assign(result.authorization_url);
+            } catch (error) {
+              setIdentityError(error instanceof Error ? error.message : "Could not start GitHub linking");
+            }
+          }}>Link GitHub identity</button>
+        ) : identity.data && <p>Identity linking is not configured for this environment.</p>}
+        {identityError && <p role="alert">{identityError}</p>}
+        {params.get("github") === "connected" && <p role="status">GitHub identity connected. Refresh this view if the status has not updated.</p>}
+      </section>
       <section className="repository-connect-card" aria-label="Connect repository">
       <form className="repository-connect-form"
         onSubmit={(e) => {
@@ -186,6 +281,10 @@ export function GitHubPanel({
             options: json("POST", {
               mode,
               slug: mode === "fixture" ? "example/compass" : slug,
+              ...(mode === "credential" ? {
+                access_token: credentialInput,
+                expires_at: expirySeconds(),
+              } : {}),
             }),
           });
         }}
@@ -194,7 +293,12 @@ export function GitHubPanel({
           Repository source{" "}
           <select
             value={mode}
-            onChange={(e) => setMode(e.target.value as typeof mode)}
+            onChange={(e) => {
+              setMode(e.target.value as typeof mode);
+              setCredentialInput("");
+              setDiscovery(null);
+              setDiscoveryError("");
+            }}
           >
             <option value="fixture">Synthetic example</option>
             <option value="public">Public GitHub repository</option>
@@ -206,6 +310,12 @@ export function GitHubPanel({
               }
             >
               Configured GitHub access (administrator)
+            </option>
+            <option
+              value="credential"
+              disabled={!integration.data?.credential_available || !integration.data?.can_connect_credential}
+            >
+              Repository-specific read credential (administrator)
             </option>
           </select>
         </label>
@@ -220,8 +330,41 @@ export function GitHubPanel({
             />
           </label>
         )}
+        {mode === "credential" && (
+          <div className="repository-credential-fields">
+            <p>Use a fine-grained GitHub token limited to this repository with read-only access. The token is encrypted server-side and never displayed again.</p>
+            <label>Repository read token
+              <input type="password" autoComplete="new-password" required maxLength={512}
+                value={credentialInput} onChange={(e) => { setCredentialInput(e.target.value); setDiscovery(null); }} />
+            </label>
+            <label>Token expires on
+              <input type="date" required min={new Date(Date.now() + 86400_000).toISOString().slice(0, 10)}
+                value={credentialExpiry} onChange={(e) => setCredentialExpiry(e.target.value)} />
+            </label>
+            <label>Filter the current discovery page
+              <input maxLength={100} value={discoveryQuery} onChange={(e) => setDiscoveryQuery(e.target.value)} />
+            </label>
+            <button type="button" disabled={!credentialInput || discoveryPending}
+              onClick={() => void discover(1)}>{discoveryPending ? "Finding repositories…" : "Discover accessible repositories"}</button>
+          </div>
+        )}
         <button disabled={change.isPending}>Connect repository</button>
       </form>
+      {mode === "credential" && discoveryError && <p role="alert">{discoveryError}</p>}
+      {mode === "credential" && discovery && (
+        <div className="repository-discovery" aria-label="Accessible repositories">
+          <h3>Accessible repositories · page {discovery.page}</h3>
+          {discovery.items.length === 0 && <p>No matching repositories on this page.</p>}
+          <ul>{discovery.items.map((item) => <li key={item.slug}>
+            <div><strong>{item.slug}</strong><span>{item.private ? "Private" : "Public"} · {item.language || "Language unknown"} · {item.default_branch}</span><p>{item.description}</p></div>
+            <button type="button" onClick={() => setSlug(item.slug)}>Select repository</button>
+          </li>)}</ul>
+          <div className="repository-discovery-pages">
+            <button type="button" disabled={discoveryPending || discoveryPage <= 1} onClick={() => void discover(discoveryPage - 1)}>Previous</button>
+            <button type="button" disabled={discoveryPending || !discovery.has_more} onClick={() => void discover(discoveryPage + 1)}>Next</button>
+          </div>
+        </div>
+      )}
       {change.isPending && (
         <p role="status">Repository operation in progress…</p>
       )}
@@ -256,14 +399,25 @@ export function GitHubPanel({
               ? "Synthetic example"
               : repo.mode === "configured"
                 ? "Configured GitHub access"
+                : repo.mode === "credential"
+                  ? "Repository-specific credential"
                 : "Public GitHub"}{" "}
             · {repo.branch}
           </p>
           <p>{repo.description}</p>
+          <p>{repo.visibility ?? "Visibility unavailable"} · {repo.language || "Language unknown"}</p>
           <p>
             Last synced <time dateTime={repo.synced_at}>{new Date(repo.synced_at).toLocaleString()}</time>
             {repo.sync_required && " · Updates available"}
           </p>
+          {repo.mode === "credential" && <p role="status">
+            Credential {repo.credential_status?.replace("_", " ") ?? "unavailable"}
+            {repo.credential_expires_at ? <> · Expires <time dateTime={new Date(repo.credential_expires_at * 1000).toISOString()}>{new Date(repo.credential_expires_at * 1000).toLocaleDateString()}</time></> : null}
+          </p>}
+          {repo.mode === "credential" && integration.data?.can_connect_credential && (
+            <CredentialLifecycle base={base} repo={repo} accessToken={accessToken}
+              onChanged={() => void cache.invalidateQueries({ queryKey: key })} />
+          )}
           {!!repo.snapshot_limits?.length && (
             <p>Preview limit reached for {repo.snapshot_limits.join(", ")}.</p>
           )}
@@ -286,7 +440,7 @@ export function GitHubPanel({
             accessToken={accessToken}
             repo={repo}
             branch={branches[repo.id] ?? repo.branch}
-            unavailable={change.isPending || repo.branches.length === 0}
+            unavailable={change.isPending || repo.branches.length === 0 || (repo.mode === "credential" && repo.credential_status !== "active")}
           />
           {repo.indexed_commit && (
             <p>
@@ -295,7 +449,7 @@ export function GitHubPanel({
             </p>
           )}
           <button
-            disabled={change.isPending}
+            disabled={change.isPending || (repo.mode === "credential" && repo.credential_status !== "active")}
             onClick={() =>
               change.mutate({
                 path: "/" + repo.id + "/sync",
@@ -305,7 +459,7 @@ export function GitHubPanel({
           >
             {repo.sync_required ? "Sync required" : "Sync"}
           </button>{" "}
-          <button
+          {(repo.mode !== "credential" || integration.data?.can_connect_credential) && <button
             disabled={change.isPending}
             onClick={() => {
               if (window.confirm("Disconnect " + repo.slug + "?"))
@@ -316,7 +470,7 @@ export function GitHubPanel({
             }}
           >
             Disconnect
-          </button>
+          </button>}
           <button
             aria-describedby={embeddingReason(repo) ? "embedding-reason-" + repo.id : undefined}
             disabled={
@@ -474,6 +628,70 @@ export function GitHubPanel({
       </div>
     </section>
   );
+}
+
+
+function CredentialLifecycle({ base, repo, accessToken, onChanged }: {
+  base: string;
+  repo: Repo;
+  accessToken: string;
+  onChanged: () => void;
+}) {
+  const [token, setToken] = useState("");
+  const [expires, setExpires] = useState(() => new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10));
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const replace = async () => {
+    setPending(true);
+    setError("");
+    try {
+      await request(base + "/" + repo.id + "/credential", json("PUT", {
+        access_token: token,
+        expires_at: Math.floor(new Date(expires + "T23:59:59Z").getTime() / 1000),
+      }), accessToken);
+      setToken("");
+      setMessage("Repository credential replaced.");
+      onChanged();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not replace credential");
+    } finally {
+      setPending(false);
+    }
+  };
+  return <details className="repository-credential-management">
+    <summary>Manage repository credential</summary>
+    <p>Replace an expired or revoked read token. Revoke it here and at GitHub when no longer needed.</p>
+    <form onSubmit={(event) => { event.preventDefault(); void replace(); }}>
+      <label>New read token
+        <input type="password" autoComplete="new-password" required maxLength={512}
+          value={token} onChange={(event) => setToken(event.target.value)} />
+      </label>
+      <label>New expiry date
+        <input type="date" required min={new Date(Date.now() + 86400_000).toISOString().slice(0, 10)}
+          value={expires} onChange={(event) => setExpires(event.target.value)} />
+      </label>
+      <button disabled={pending}>Replace credential</button>
+    </form>
+    <button type="button" disabled={pending || repo.credential_status === "revoked"}
+      onClick={async () => {
+        if (!window.confirm("Revoke the local credential for " + repo.slug + "? This will stop synchronization.")) return;
+        setPending(true);
+        setError("");
+        try {
+          await request(base + "/" + repo.id + "/credential/revoke", json("POST"), accessToken);
+          setToken("");
+          setMessage("Local credential revoked. Revoke it at GitHub too.");
+          onChanged();
+        } catch (caught) {
+          setError(caught instanceof Error ? caught.message : "Could not revoke credential");
+        } finally {
+          setPending(false);
+        }
+      }}>Revoke local credential</button>
+    {message && <p role="status">{message}</p>}
+    {error && <p role="alert">{error}</p>}
+  </details>;
 }
 
 

@@ -11,7 +11,7 @@ from pathlib import PurePosixPath
 import httpx
 from fastapi import HTTPException
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import ForeignKey, Index, String, UniqueConstraint, delete, select
+from sqlalchemy import ForeignKey, Index, String, UniqueConstraint, delete, or_, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .db import Base
@@ -156,13 +156,18 @@ def _embed_repository(
     if not chunks or len(chunks) > 100:
         raise HTTPException(422, "Index between 1 and 100 chunks before embedding")
     provider, model = configuration()
-    vectors = embed([chunk.body for chunk in chunks], allow_external)
-    db.execute(
-        delete(ChunkVector).where(
-            ChunkVector.workspace_id == workspace_id,
-            ChunkVector.chunk_id.in_([chunk.id for chunk in chunks]),
+    current_ids = set(
+        db.scalars(
+            select(ChunkVector.chunk_id).where(
+                ChunkVector.workspace_id == workspace_id,
+                ChunkVector.chunk_id.in_([chunk.id for chunk in chunks]),
+                ChunkVector.provider == provider,
+                ChunkVector.model == model,
+            )
         )
     )
+    missing = [chunk for chunk in chunks if chunk.id not in current_ids]
+    vectors = embed([chunk.body for chunk in missing], allow_external) if missing else []
     db.add_all(
         ChunkVector(
             workspace_id=workspace_id,
@@ -171,7 +176,14 @@ def _embed_repository(
             model=model,
             embedding=vector,
         )
-        for chunk, vector in zip(chunks, vectors, strict=True)
+        for chunk, vector in zip(missing, vectors, strict=True)
+    )
+    db.execute(
+        delete(ChunkVector).where(
+            ChunkVector.workspace_id == workspace_id,
+            ChunkVector.chunk_id.in_([chunk.id for chunk in chunks]),
+            or_(ChunkVector.provider != provider, ChunkVector.model != model),
+        )
     )
     return {
         "chunks": len(chunks),

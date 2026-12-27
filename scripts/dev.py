@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import secrets
 import shutil
 import signal
 import socket
@@ -21,10 +23,107 @@ ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
 FRONTEND = ROOT / "frontend"
 LOGS = ROOT / ".devcollab" / "logs"
+STATE = ROOT / ".devcollab" / "state.json"
 
 
 class StartError(Exception):
     """A safe, actionable launcher failure."""
+
+
+def read_state() -> dict | None:
+    try:
+        record = json.loads(STATE.read_text(encoding="utf-8"))
+        return record if isinstance(record, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def process_exists(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if os.name == "nt":
+        import ctypes
+
+        handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
+        if handle:
+            ctypes.windll.kernel32.CloseHandle(handle)
+            return True
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def contact(record: dict, action: str) -> dict | None:
+    try:
+        with socket.create_connection(("127.0.0.1", int(record["control_port"])), timeout=2) as client:
+            client.sendall(json.dumps({"token": record["token"], "action": action}).encode() + b"\n")
+            client.settimeout(2)
+            response = client.recv(1024)
+            result = json.loads(response)
+            return result if isinstance(result, dict) and result.get("ok") else None
+    except (OSError, KeyError, TypeError, ValueError):
+        return None
+
+
+def current_native() -> dict | None:
+    record = read_state()
+    if not record:
+        return None
+    if contact(record, "status"):
+        return record
+    try:
+        pid = int(record.get("pid", 0))
+    except (TypeError, ValueError):
+        pid = 0
+    if not process_exists(pid):
+        STATE.unlink(missing_ok=True)
+        print("Removed stale launcher state; no process was terminated.")
+        return None
+    raise StartError("Launcher state exists but its control channel is unavailable. Inspect the recorded process before retrying.")
+
+
+def native_control(action: str) -> None:
+    record = current_native()
+    if not record:
+        print("Native launcher is stopped.")
+        return
+    response = contact(record, action)
+    if not response:
+        raise StartError("The native launcher did not acknowledge the request.")
+    if action == "status":
+        print(f"Native launcher running: PID {record['pid']}; frontend port {record['frontend_port']}; backend port {record['backend_port']}.")
+    else:
+        print("Stop requested from the verified launcher; its child processes are shutting down.")
+
+
+def control_loop(server: socket.socket, token: str, backend: subprocess.Popen[bytes],
+                 frontend: subprocess.Popen[bytes]) -> None:
+    server.settimeout(1)
+    while backend.poll() is None and frontend.poll() is None:
+        try:
+            client, _ = server.accept()
+        except TimeoutError:
+            continue
+        with client:
+            client.settimeout(2)
+            try:
+                request = json.loads(client.recv(512))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(request, dict) or request.get("token") != token:
+                client.sendall(b'{"ok": false}\n')
+                continue
+            action = request.get("action")
+            client.sendall(json.dumps({"ok": action in {"status", "stop"}}).encode() + b"\n")
+            if action == "stop":
+                print("Stop requested through launcher control channel.")
+                return
+    raise StartError("A service exited. Inspect the application-owned logs.")
 
 
 def profile_environment(path: Path, parent: dict[str, str] | None = None) -> dict[str, str]:
@@ -161,6 +260,18 @@ def rotate_log(path: Path) -> None:
         path.replace(path.with_name(path.name + ".1"))
 
 
+def write_state(record: dict) -> None:
+    STATE.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    temporary = STATE.with_name(STATE.name + "." + secrets.token_hex(6) + ".tmp")
+    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            json.dump(record, stream)
+        os.replace(temporary, STATE)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 @contextmanager
 def migration_lock():
     path = ROOT / ".devcollab" / "migration.lock"
@@ -179,6 +290,8 @@ def migration_lock():
 def native_start(frontend_port: int, backend_port: int, install: bool) -> None:
     from init_env import initialize
 
+    if current_native():
+        raise StartError("Native launcher is already running. Use status or stop before starting again.")
     initialize(ROOT, "native")
     env = profile_environment(ROOT / ".env.native")
     if env.get("APP_ENV", "development") not in {"development", "test"}:
@@ -206,6 +319,8 @@ def native_start(frontend_port: int, backend_port: int, install: bool) -> None:
         print("Alembic migration completed.")
     backend: subprocess.Popen[bytes] | None = None
     frontend: subprocess.Popen[bytes] | None = None
+    server: socket.socket | None = None
+    token: str | None = None
     rotate_log(LOGS / "backend.log")
     rotate_log(LOGS / "frontend.log")
     with (LOGS / "backend.log").open("ab") as backend_log, (LOGS / "frontend.log").open("ab") as frontend_log:
@@ -220,13 +335,21 @@ def native_start(frontend_port: int, backend_port: int, install: bool) -> None:
                                         stdout=frontend_log, stderr=subprocess.STDOUT,
                                         **process_group_options())
             wait_http(f"http://127.0.0.1:{frontend_port}/", frontend, "Frontend")
+            server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            server.bind(("127.0.0.1", 0))
+            server.listen(2)
+            token = secrets.token_urlsafe(32)
+            write_state({"pid": os.getpid(), "control_port": server.getsockname()[1], "token": token,
+                         "frontend_port": frontend_port, "backend_port": backend_port})
             print(f"Native development ready: http://127.0.0.1:{frontend_port}/")
             print(f"Backend readiness: http://127.0.0.1:{backend_port}/health/ready")
             print(f"Logs: {LOGS}. Press Ctrl+C to stop launcher-owned processes.")
-            while backend.poll() is None and frontend.poll() is None:
-                time.sleep(1)
-            raise StartError("A service exited. Inspect the application-owned logs.")
+            control_loop(server, token, backend, frontend)
         finally:
+            if server:
+                server.close()
+            if token and read_state() and read_state().get("token") == token:
+                STATE.unlink(missing_ok=True)
             if frontend:
                 stop_process(frontend)
             if backend:
@@ -269,9 +392,39 @@ def docker_start(web_port: int, override: Path | None = None) -> None:
     print("Use docker compose stop to stop only this project's services; named volumes are preserved.")
 
 
+def docker_control(action: str) -> None:
+    docker = shutil.which("docker")
+    if not docker:
+        raise StartError("Docker CLI is unavailable; cannot inspect this project's Compose services.")
+    if action == "stop":
+        run_checked([docker, "compose", "stop"], cwd=ROOT, env=dict(os.environ),
+                    label="Compose stop", timeout=90)
+        print("Stopped this project's Compose services; named volumes were preserved.")
+        return
+    try:
+        result = subprocess.run([docker, "compose", "ps", "--format", "json"], cwd=ROOT,
+                                capture_output=True, text=True, timeout=15, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise StartError("Compose status is unavailable.") from exc
+    if result.returncode:
+        raise StartError("Compose status failed; check Docker Engine and private .env settings.")
+    try:
+        rows = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
+        if len(rows) == 1 and isinstance(rows[0], list):
+            rows = rows[0]
+    except ValueError as exc:
+        raise StartError("Compose status output could not be parsed.") from exc
+    if not rows:
+        print("This project's Compose services are stopped.")
+    else:
+        for row in rows:
+            print(f"{row.get('Service', 'service')}: {row.get('State', 'unknown')} {row.get('Health', '')}".strip())
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Start the existing DevCollab development stack.")
     parser.add_argument("--mode", choices=("native", "docker"), default="native")
+    parser.add_argument("--action", choices=("start", "stop", "status", "restart"), default="start")
     parser.add_argument("--frontend-port", type=int)
     parser.add_argument("--backend-port", type=int, default=8000)
     parser.add_argument("--install", action="store_true", help="Install locked project dependencies explicitly")
@@ -279,9 +432,28 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.mode == "docker":
-            docker_start(args.frontend_port or 8080, args.compose_override)
+            if args.action == "status":
+                docker_control("status")
+            elif args.action == "stop":
+                docker_control("stop")
+            else:
+                if args.action == "restart":
+                    docker_control("stop")
+                docker_start(args.frontend_port or 8080, args.compose_override)
         else:
-            native_start(args.frontend_port or 5173, args.backend_port, args.install)
+            if args.action == "status":
+                native_control("status")
+            elif args.action == "stop":
+                native_control("stop")
+            else:
+                if args.action == "restart":
+                    native_control("stop")
+                    deadline = time.monotonic() + 12
+                    while read_state() and time.monotonic() < deadline:
+                        time.sleep(0.2)
+                    if read_state():
+                        raise StartError("Previous launcher did not stop within 12 seconds.")
+                native_start(args.frontend_port or 5173, args.backend_port, args.install)
     except KeyboardInterrupt:
         print("Stopping launcher-owned services.")
         return 0

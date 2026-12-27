@@ -54,3 +54,24 @@ def test_mode_specific_default_ports(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["dev.py", "--mode", "docker"])
     assert launcher.main() == 0
     assert calls == [("native", (5173, 8000, False)), ("docker", (8080, None))]
+
+
+def test_stale_launcher_state_is_removed_without_signalling_pid(tmp_path: Path, monkeypatch):
+    state = tmp_path / "state.json"
+    state.write_text('{"pid": 99999999, "control_port": 1, "token": "synthetic"}')
+    monkeypatch.setattr(launcher, "STATE", state)
+    monkeypatch.setattr(launcher, "contact", lambda record, action: None)
+    monkeypatch.setattr(launcher, "process_exists", lambda pid: False)
+    assert launcher.current_native() is None
+    assert not state.exists()
+
+
+def test_unresponsive_live_state_is_preserved(tmp_path: Path, monkeypatch):
+    state = tmp_path / "state.json"
+    state.write_text('{"pid": 12345, "control_port": 1, "token": "synthetic"}')
+    monkeypatch.setattr(launcher, "STATE", state)
+    monkeypatch.setattr(launcher, "contact", lambda record, action: None)
+    monkeypatch.setattr(launcher, "process_exists", lambda pid: True)
+    with pytest.raises(launcher.StartError, match="control channel"):
+        launcher.current_native()
+    assert state.exists()

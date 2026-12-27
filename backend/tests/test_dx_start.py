@@ -2,6 +2,7 @@
 
 import importlib.util
 import sqlite3
+import sys
 from pathlib import Path
 
 import pytest
@@ -42,3 +43,14 @@ def test_sqlite_backup_preserves_wal_snapshot(tmp_path: Path):
 def test_invalid_port_fails():
     with pytest.raises(launcher.StartError, match="Ports must"):
         launcher.check_port(0)
+
+
+def test_mode_specific_default_ports(monkeypatch):
+    calls = []
+    monkeypatch.setattr(launcher, "native_start", lambda *args: calls.append(("native", args)))
+    monkeypatch.setattr(launcher, "docker_start", lambda *args: calls.append(("docker", args)))
+    monkeypatch.setattr(sys, "argv", ["dev.py"])
+    assert launcher.main() == 0
+    monkeypatch.setattr(sys, "argv", ["dev.py", "--mode", "docker"])
+    assert launcher.main() == 0
+    assert calls == [("native", (5173, 8000, False)), ("docker", (8080, None))]

@@ -1,12 +1,13 @@
 param(
     [ValidateSet('Native', 'Docker')][string]$Mode = 'Native',
-    [int]$FrontendPort = 5173,
+    [int]$FrontendPort = 0,
     [int]$BackendPort = 8000,
     [switch]$Install
 )
 
 $scriptPath = Join-Path $PSScriptRoot 'dev.py'
-$arguments = @($scriptPath, '--mode', $Mode.ToLowerInvariant(), '--frontend-port', "$FrontendPort", '--backend-port', "$BackendPort")
+$arguments = @($scriptPath, '--mode', $Mode.ToLowerInvariant(), '--backend-port', "$BackendPort")
+if ($FrontendPort -gt 0) { $arguments += @('--frontend-port', "$FrontendPort") }
 if ($Install) { $arguments += '--install' }
 
 if (Get-Command py.exe -ErrorAction SilentlyContinue) {

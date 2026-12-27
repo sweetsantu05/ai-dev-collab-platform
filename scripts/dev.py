@@ -193,7 +193,7 @@ def native_start(frontend_port: int, backend_port: int, install: bool) -> None:
     check_port(backend_port)
     check_port(frontend_port)
     backend_python, npm = ensure_dependencies(env, install)
-    env["FRONTEND_ORIGIN"] = f"http://localhost:{frontend_port}"
+    env["FRONTEND_ORIGIN"] = f"http://127.0.0.1:{frontend_port}"
     env["API_PROXY_TARGET"] = f"http://127.0.0.1:{backend_port}"
     LOGS.mkdir(parents=True, mode=0o700, exist_ok=True)
     with migration_lock():
@@ -233,17 +233,55 @@ def native_start(frontend_port: int, backend_port: int, install: bool) -> None:
                 stop_process(backend)
 
 
+def docker_start(web_port: int, override: Path | None = None) -> None:
+    from init_env import initialize
+
+    docker = shutil.which("docker")
+    if not docker:
+        raise StartError("Docker CLI is unavailable. Install an approved Docker Engine or use native mode.")
+    if override and not override.is_file():
+        raise StartError("The Compose override file does not exist.")
+    compose = [docker, "compose", "-f", str(ROOT / "compose.yaml")]
+    if override:
+        compose.extend(["-f", str(override.resolve())])
+    check_port(web_port)
+    initialize(ROOT, "docker")
+    env = dict(os.environ, WEB_PORT=str(web_port))
+    run_checked([docker, "info", "--format", "{{.ServerVersion}}"], cwd=ROOT, env=env,
+                label="Docker engine check", timeout=15)
+    run_checked([docker, "compose", "version"], cwd=ROOT, env=env,
+                label="Docker Compose check", timeout=15)
+    run_checked([*compose, "config", "--quiet"], cwd=ROOT, env=env,
+                label="Compose configuration", timeout=15)
+    print("Starting application-owned Compose services and waiting for health checks...")
+    run_checked([*compose, "up", "--detach", "--build", "--wait", "--wait-timeout", "180"],
+                cwd=ROOT, env=env, label="Compose startup", timeout=900)
+    run_checked([*compose, "exec", "-T", "backend", "python", "-c",
+                 "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"],
+                cwd=ROOT, env=env, label="Backend readiness", timeout=12)
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{web_port}/", timeout=5) as response:
+            if response.status != 200:
+                raise StartError("Compose frontend is running but did not return HTTP 200.")
+    except (OSError, urllib.error.URLError) as exc:
+        raise StartError("Compose frontend is unavailable. Inspect docker compose ps and logs.") from exc
+    print(f"Full infrastructure ready: http://127.0.0.1:{web_port}/")
+    print("Use docker compose stop to stop only this project's services; named volumes are preserved.")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Start the existing DevCollab development stack.")
     parser.add_argument("--mode", choices=("native", "docker"), default="native")
-    parser.add_argument("--frontend-port", type=int, default=5173)
+    parser.add_argument("--frontend-port", type=int)
     parser.add_argument("--backend-port", type=int, default=8000)
     parser.add_argument("--install", action="store_true", help="Install locked project dependencies explicitly")
+    parser.add_argument("--compose-override", type=Path, help="Optional local Compose overlay for build trust or ports")
     args = parser.parse_args()
     try:
         if args.mode == "docker":
-            raise StartError("Docker orchestration is not yet implemented here; use docker compose up --build.")
-        native_start(args.frontend_port, args.backend_port, args.install)
+            docker_start(args.frontend_port or 8080, args.compose_override)
+        else:
+            native_start(args.frontend_port or 5173, args.backend_port, args.install)
     except KeyboardInterrupt:
         print("Stopping launcher-owned services.")
         return 0

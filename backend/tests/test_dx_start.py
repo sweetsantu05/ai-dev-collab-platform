@@ -100,3 +100,15 @@ def test_migration_failure_categories_are_sanitized():
     assert "locked" in launcher.migration_problem("sqlite3.OperationalError: database is locked")
     assert "unknown" in launcher.migration_problem("Can't locate revision identified by 'old'")
     assert "secret" not in launcher.migration_problem("postgres://user:secret@localhost unreachable")
+
+
+def test_native_profile_rejects_unavailable_background_and_unconfigured_provider():
+    valid = {"APP_ENV": "development", "JWT_SECRET": "x" * 32,
+             "AI_PROVIDER": "demo", "EMBEDDING_PROVIDER": "disabled", "INTEL_JOB_MODE": "local"}
+    launcher.validate_native_config(valid)
+    with pytest.raises(launcher.StartError, match="Celery"):
+        launcher.validate_native_config({**valid, "INTEL_JOB_MODE": "celery"})
+    with pytest.raises(launcher.StartError, match="OPENAI_API_KEY"):
+        launcher.validate_native_config({**valid, "AI_PROVIDER": "openai"})
+    with pytest.raises(launcher.StartError, match="EMBEDDING_API_KEY"):
+        launcher.validate_native_config({**valid, "EMBEDDING_PROVIDER": "openai"})

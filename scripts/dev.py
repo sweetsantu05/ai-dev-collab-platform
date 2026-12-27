@@ -198,6 +198,25 @@ def sqlite_database(env: dict[str, str]) -> Path:
     return path if path.is_absolute() else BACKEND / path
 
 
+def validate_native_config(env: dict[str, str]) -> None:
+    if env.get("APP_ENV", "development") not in {"development", "test"}:
+        raise StartError("Native launcher requires APP_ENV=development or test.")
+    if len(env.get("JWT_SECRET", "")) < 32:
+        raise StartError("JWT_SECRET must contain at least 32 characters in the native profile or shell.")
+    if env.get("INTEL_JOB_MODE", "local") != "local":
+        raise StartError("Native launcher requires INTEL_JOB_MODE=local. Use full infrastructure for Celery jobs.")
+    provider = env.get("AI_PROVIDER", "demo")
+    if provider not in {"demo", "openai"}:
+        raise StartError("AI_PROVIDER must be demo or openai.")
+    if provider == "openai" and (not env.get("OPENAI_API_KEY") or not env.get("OPENAI_MODEL")):
+        raise StartError("OpenAI mode requires OPENAI_API_KEY and OPENAI_MODEL in private configuration.")
+    embedding = env.get("EMBEDDING_PROVIDER", "disabled")
+    if embedding not in {"disabled", "demo", "openai"}:
+        raise StartError("EMBEDDING_PROVIDER must be disabled, demo or openai.")
+    if embedding == "openai" and not env.get("EMBEDDING_API_KEY"):
+        raise StartError("External embeddings require EMBEDDING_API_KEY in private configuration.")
+
+
 def database_state(path: Path) -> str:
     """Inspect the SQLite revision and required table without creating a file."""
     from doctor import migration_heads
@@ -342,10 +361,7 @@ def native_start(frontend_port: int, backend_port: int, install: bool) -> None:
         raise StartError("Native launcher is already running. Use status or stop before starting again.")
     initialize(ROOT, "native")
     env = profile_environment(ROOT / ".env.native")
-    if env.get("APP_ENV", "development") not in {"development", "test"}:
-        raise StartError("Native launcher requires APP_ENV=development or test.")
-    if len(env.get("JWT_SECRET", "")) < 32:
-        raise StartError("JWT_SECRET must contain at least 32 characters in the native profile or shell.")
+    validate_native_config(env)
     database = sqlite_database(env)
     if database.parent.resolve() != BACKEND.resolve() and not database.parent.is_dir():
         raise StartError("The configured SQLite parent directory does not exist.")

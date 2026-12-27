@@ -1,5 +1,7 @@
 # Milestone acceptance
 
+Phase 4 native versus full-infrastructure development availability is recorded in [development capabilities](deployment/DEVELOPMENT_CAPABILITIES.md). It distinguishes keyword citations, deterministic demo AI, optional vectors and durable worker processing.
+
 Current release evidence is scoped by commit in [release acceptance](testing/RELEASE_ACCEPTANCE.md) and [resume work](RESUME_WORK.md). The theme change at `f3defe5` passed 15 local and hosted Chromium workflows and all three Actions jobs. The later review notification checkpoint passed 93 backend tests, 11 frontend tests, a production build and focused native browser checks. Historical evidence below is retained for the specific features it covers. A partial status records that some requirements remain open or need more verification.
 
 | Milestone | Scope | Status | Evidence and remaining acceptance |

@@ -569,3 +569,7 @@ Incremental indexing `d2453da` passed both hosted runs, including Docker integra
 ### Phase 4 developer experience audit
 
 Branch `feature/developer-experience` starts at verified Phase 3 webhook head `f99e0f6`; push and PR runs 52138716513/52138720859 passed. Phase 3 PR #4 remains draft and unmerged, with later integration and live acceptance work open. Source audit found no non-mutating preflight or launcher-owned process lifecycle, a native relative SQLite URL and ephemeral default JWT key, manual migrations, stale Docker-first Windows branch instructions and no Windows runner evidence. The [DX audit](deployment/DEVELOPER_EXPERIENCE_AUDIT.md) lists the mode contracts and ordered work. No runtime behavior changed in this documentation checkpoint.
+
+### Phase 4 environment doctor
+
+Added a standard-library native/Compose preflight with human and JSON reports and a thin PowerShell 5.1 wrapper. It checks executable and runtime availability, lockfiles and installed dependencies, disk, native JWT presence, SQLite/PostgreSQL migration state, ports, Docker engine/Compose/WSL and optional AI capabilities. Read-only SQLite and sanitized subprocess probes do not emit credentials. Four isolated tests cover revision checks without database writes, occupied/invalid ports, secret redaction and source-head parsing. Both modes were executed on Linux Cloud; no Windows execution claim. The audit checkpoint is pushed as `c38aaa4` and its exact-SHA hosted CI remains to be checked.

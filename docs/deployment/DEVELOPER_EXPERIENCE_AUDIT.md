@@ -36,3 +36,7 @@ Full infrastructure: verify Docker engine and `docker compose version` independe
 ## Evidence and limits
 
 In this Linux Cloud checkout: Python 3.12.14, uv 0.13.9, Node.js 24.22.3, npm 11.19.1, Git 2.56.1 and Docker Compose v2.40.3 are available; `/workspace` had about 40 GB free. `docker compose config --quiet` and the Phase 3 exact-SHA backend/frontend/integration runs passed. These facts verify neither the Docker engine's current availability nor the user's Windows laptop. The last Phase 3 local backend run passed 167 tests at 91% coverage. Native Windows startup, application-control behavior, npm lock recovery, resource use on 16 GB RAM and live external providers require separate evidence.
+
+## Read-only preflight added after the audit
+
+Run `python scripts/doctor.py --mode native` or `python scripts/doctor.py --mode docker` from the checkout root; add `--json` for a structured report. On PowerShell 5.1, `./scripts/doctor.ps1 -Mode Native` calls the same standard-library utility when script execution is allowed. A `FAIL` gives exit code 2; warnings and optional capabilities do not block the command. The doctor does not install dependencies, initialize `.env`, create databases, migrate schemas, start services or alter security settings. It reads only the relevant port from a Compose `.env` and never emits credential values. Windows script execution and the user's actual laptop are not yet tested.

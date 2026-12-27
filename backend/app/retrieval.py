@@ -188,6 +188,113 @@ def index_snapshot(
     return count
 
 
+def index_incremental(
+    db: Session,
+    workspace_id: str,
+    repository_id: str,
+    branch: str,
+    commit_sha: str,
+    prior: dict[str, str],
+    manifest: dict[str, str],
+    renames: dict[str, str],
+    files: dict[str, str],
+) -> int:
+    """Publish a bounded tree delta while retaining unchanged chunk and vector IDs."""
+    if (
+        len(manifest) > 25
+        or len(files) > 25
+        or sum(len(body.encode()) for body in files.values()) > 1024 * 1024
+        or len(branch) > 200
+        or len(commit_sha) > 64
+        or any(not eligible_path(path) for path in manifest)
+        or any(
+            not isinstance(blob_sha, str)
+            or not re.fullmatch(r"[a-f0-9]{40,64}", blob_sha)
+            for blob_sha in manifest.values()
+        )
+        or any(path not in manifest for path in files)
+        or bool(set(files) & set(renames))
+        or any(
+            old not in prior
+            or new not in manifest
+            or old in manifest
+            or prior[old] != manifest[new]
+            for new, old in renames.items()
+        )
+    ):
+        raise ValueError("Invalid incremental source manifest")
+    retained = {
+        path: path
+        for path, sha in manifest.items()
+        if prior.get(path) == sha and path not in files
+    }
+    retained.update(renames)
+    if set(manifest) != set(retained) | set(files):
+        raise ValueError("Incomplete incremental source manifest")
+    old_to_new = {old: new for new, old in retained.items()}
+    if len(old_to_new) != len(retained):
+        raise ValueError("Conflicting source renames")
+    chunks = list(
+        db.scalars(
+            select(SourceChunk).where(
+                SourceChunk.workspace_id == workspace_id,
+                SourceChunk.repository_id == repository_id,
+            )
+        )
+    )
+    count = 0
+    changed_old: dict[str, list[SourceChunk]] = {path: [] for path in files}
+    for chunk in chunks:
+        new_path = old_to_new.get(chunk.path)
+        if new_path is None:
+            if chunk.path in changed_old:
+                changed_old[chunk.path].append(chunk)
+            else:
+                db.delete(chunk)
+            continue
+        chunk.path = new_path
+        chunk.branch = branch
+        chunk.commit_sha = commit_sha
+        count += 1
+    for path, body in sorted(files.items()):
+        previous = changed_old[path]
+        if "\x00" not in body and not SECRET.search(body) and len(body.encode()) <= 64000:
+            for first_line, last_line, content in chunk_lines(path, body):
+                content_hash = hashlib.sha256(content.encode()).hexdigest()
+                matching = next(
+                    (
+                        row
+                        for row in previous
+                        if row.content_hash == content_hash and row.body == content
+                    ),
+                    None,
+                )
+                if matching is not None:
+                    previous.remove(matching)
+                    matching.branch = branch
+                    matching.commit_sha = commit_sha
+                    matching.first_line = first_line
+                    matching.last_line = last_line
+                else:
+                    db.add(
+                        SourceChunk(
+                            workspace_id=workspace_id,
+                            repository_id=repository_id,
+                            branch=branch,
+                            commit_sha=commit_sha,
+                            path=path,
+                            first_line=first_line,
+                            last_line=last_line,
+                            content_hash=content_hash,
+                            body=content,
+                        )
+                    )
+                count += 1
+        for stale in previous:
+            db.delete(stale)
+    return count
+
+
 def tokens(text: str) -> list[str]:
     return re.findall(r"[\w]{2,64}", text.casefold())
 

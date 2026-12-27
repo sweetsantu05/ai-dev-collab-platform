@@ -27,7 +27,7 @@ from .auth import Membership, User, current_user, require_manager, require_membe
 from .db import Base, get_db
 from .embeddings import configuration, embed_repository, vector_search
 from .github_credentials import GitHubCredential, decrypt_token, encrypt_token, keyring
-from .retrieval import eligible_path, index_snapshot, remove_snapshot
+from .retrieval import eligible_path, index_incremental, index_snapshot, remove_snapshot
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/github", tags=["GitHub"])
 SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")
@@ -668,6 +668,22 @@ class IndexInput(BaseModel):
     )
 
 
+class SourceFiles(dict[str, str]):
+    """Downloaded changes plus a bounded tree manifest for atomic publication."""
+
+    def __init__(
+        self,
+        files: dict[str, str],
+        manifest: dict[str, str],
+        renames: dict[str, str],
+        rebuild: bool = False,
+    ):
+        super().__init__(files)
+        self.manifest = manifest
+        self.renames = renames
+        self.rebuild = rebuild
+
+
 def source_snapshot(
     row: Connection,
     branch: str,
@@ -722,7 +738,38 @@ def source_snapshot(
             raise HTTPException(
                 422, "Indexing supports at most 25 eligible files per snapshot"
             )
-        files = {}
+        for entry in entries:
+            if not re.fullmatch(r"[a-f0-9]{40,64}", entry["sha"]):
+                raise ValueError("Invalid blob metadata")
+        previous_snapshot = row.snapshot or {}
+        prior = previous_snapshot.get("indexed_manifest")
+        rebuild = (
+            previous_snapshot.get("indexed_format") != 3
+            or previous_snapshot.get("indexed_branch") != branch
+            or not isinstance(prior, dict)
+            or len(prior) > 25
+            or any(
+                not isinstance(path, str)
+                or not eligible_path(path)
+                or not isinstance(blob_sha, str)
+                or not re.fullmatch(r"[a-f0-9]{40,64}", blob_sha)
+                for path, blob_sha in prior.items()
+            )
+        )
+        prior_manifest: dict[str, str] = (
+            prior if not rebuild and isinstance(prior, dict) else {}
+        )
+        current = {entry["path"]: entry["sha"] for entry in entries}
+        if len(current) != len(entries):
+            raise ValueError("Duplicate repository paths")
+        removed = {
+            path: blob_sha
+            for path, blob_sha in prior_manifest.items()
+            if path not in current
+        }
+        renames: dict[str, str] = {}
+        files: dict[str, str] = {}
+        manifest: dict[str, str] = {}
         if progress:
             progress(0, len(entries))
         for index, entry in enumerate(entries, 1):
@@ -730,11 +777,25 @@ def source_snapshot(
                 raise HTTPException(
                     503, "Indexing time budget exceeded; previous snapshot preserved"
                 )
-            if not re.fullmatch(r"[a-f0-9]{40,64}", entry["sha"]):
-                raise ValueError("Invalid blob metadata")
+            path, blob_sha = entry["path"], entry["sha"]
+            if prior_manifest.get(path) == blob_sha:
+                manifest[path] = blob_sha
+                if progress:
+                    progress(index, len(entries))
+                continue
+            candidates = [
+                old for old, old_sha in removed.items() if old_sha == blob_sha
+            ]
+            if len(candidates) == 1:
+                renames[path] = candidates[0]
+                del removed[candidates[0]]
+                manifest[path] = blob_sha
+                if progress:
+                    progress(index, len(entries))
+                continue
             blob = github(
                 row.slug,
-                "/git/blobs/" + entry["sha"],
+                "/git/blobs/" + blob_sha,
                 use_configured_token=configured,
                 auth_token=token,
                 deadline=deadline,
@@ -752,10 +813,11 @@ def source_snapshot(
                     blob["content"].replace("\n", ""), validate=True
                 )
                 if len(data) <= 64000:
-                    files[entry["path"]] = data.decode("utf-8")
+                    files[path] = data.decode("utf-8")
+                    manifest[path] = blob_sha
             except (UnicodeDecodeError, binascii.Error):
                 continue
-        return sha, files
+        return sha, SourceFiles(files, manifest, renames, rebuild)
     except (KeyError, TypeError, ValueError) as exc:
         raise HTTPException(502, "Unexpected repository source metadata") from exc
 
@@ -772,23 +834,53 @@ def publish_index(
     db: Session, row: Connection, branch: str, commit: str, files: dict[str, str]
 ) -> None:
     if (
-        row.snapshot.get("indexed_format") == 2
+        row.snapshot.get("indexed_format") in {2, 3}
         and row.snapshot.get("indexed_commit") == commit
         and row.snapshot.get("indexed_branch") == branch
     ):
         return
-    count = index_snapshot(db, row.workspace_id, row.id, branch, commit, files)
+    source_files = files if isinstance(files, SourceFiles) else None
+    prior = row.snapshot.get("indexed_manifest")
+    reuse_prior = (
+        source_files is not None
+        and not source_files.rebuild
+        and row.snapshot.get("indexed_format") == 3
+        and row.snapshot.get("indexed_branch") == branch
+        and isinstance(prior, dict)
+    )
+    if reuse_prior and source_files is not None and isinstance(prior, dict):
+        count = index_incremental(
+            db,
+            row.workspace_id,
+            row.id,
+            branch,
+            commit,
+            prior,
+            source_files.manifest,
+            source_files.renames,
+            source_files,
+        )
+    else:
+        count = index_snapshot(db, row.workspace_id, row.id, branch, commit, files)
+    content_changed = not reuse_prior or bool(files) or (
+        isinstance(prior, dict)
+        and source_files is not None
+        and bool(
+            set(prior) - set(source_files.manifest) - set(source_files.renames.values())
+        )
+    )
     row.snapshot = {
         **{
             key: value
             for key, value in row.snapshot.items()
-            if not key.startswith("embedded_")
+            if not content_changed or not key.startswith("embedded_")
         },
         "indexed_commit": commit,
         "indexed_branch": branch,
         "indexed_chunks": count,
         "indexed_mode": "keyword",
-        "indexed_format": 2,
+        "indexed_format": 3 if source_files is not None else 2,
+        **({"indexed_manifest": source_files.manifest} if source_files is not None else {}),
     }
 
 

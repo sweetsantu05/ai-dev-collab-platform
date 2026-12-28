@@ -629,3 +629,7 @@ The frontend now waits for backend health and has its own in-container HTTP heal
 ### Phase 4 automated startup failures
 
 Added focused cases for unsupported Python, low disk, missing tools/locked dependencies, migration failure redaction, backend timeout and frontend early exit. The [startup failure matrix](testing/STARTUP_FAILURE_MATRIX.md) maps these to prior SQLite, port, lifecycle, space-path and secret tests. Twenty-five focused DX tests, Ruff and mypy pass on Linux Cloud. Real Windows execution remains pending the new hosted runner job.
+
+### Phase 4 Windows CI smoke definition
+
+Added a focused hosted Windows native job with PowerShell 5.1, Python 3.12, Node 24, locked dependency installs, the DX test suite, production frontend build, doctor, temporary SQLite migration and backend/frontend HTTP checks, plus status, stop and post-stop schema preservation. The [CI contract](testing/WINDOWS_NATIVE_CI.md) separates runner verification from the user's physical laptop. YAML parsing passed locally; the hosted job has not executed yet.

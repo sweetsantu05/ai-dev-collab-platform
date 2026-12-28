@@ -48,6 +48,73 @@ jobs:
         working-directory: frontend
       - run: npm audit --omit=dev
         working-directory: frontend
+  windows-native:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@49933ea5288ca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+      - run: python -m pip install uv==0.13.9
+      - run: uv sync --frozen
+        working-directory: backend
+      - run: uv run pytest -q tests/test_dx_config.py tests/test_dx_doctor.py tests/test_dx_start.py tests/test_dx_report.py tests/test_dx_footprint.py
+        working-directory: backend
+      - run: npm.cmd ci
+        working-directory: frontend
+      - run: npm.cmd run build
+        working-directory: frontend
+      - name: Verify native tooling and launcher on Windows PowerShell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python scripts/init_env.py --mode native
+          .\scripts\doctor.ps1 -Mode Native -BackendPort 18791 -FrontendPort 18792 -Json
+          if ($LASTEXITCODE -ne 0) { throw 'Native doctor failed on Windows.' }
+          $fixtureDir = Join-Path $env:RUNNER_TEMP 'DevCollab DX fixture'
+          New-Item -ItemType Directory -Path $fixtureDir -Force | Out-Null
+          $database = Join-Path $fixtureDir 'native smoke.sqlite'
+          $env:DATABASE_URL = 'sqlite:///' + ($database -replace '\\', '/')
+          $repo = (Get-Location).Path
+          $job = Start-Job -ArgumentList $repo, $env:DATABASE_URL -ScriptBlock {
+            param($checkout, $databaseUrl)
+            Set-Location $checkout
+            $env:DATABASE_URL = $databaseUrl
+            & (Join-Path $checkout 'scripts\start.ps1') -Mode Native -BackendPort 18791 -FrontendPort 18792
+          }
+          try {
+            $ready = $false
+            for ($attempt = 0; $attempt -lt 120; $attempt++) {
+              if ($job.State -eq 'Failed') { break }
+              try {
+                $api = Invoke-WebRequest 'http://127.0.0.1:18791/health/ready' -UseBasicParsing -TimeoutSec 2
+                $web = Invoke-WebRequest 'http://127.0.0.1:18792/' -UseBasicParsing -TimeoutSec 2
+                if ($api.StatusCode -eq 200 -and $web.StatusCode -eq 200) { $ready = $true; break }
+              } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $ready) { throw 'Native backend/frontend did not become ready on Windows.' }
+            .\scripts\status.ps1 -Mode Native
+            if ($LASTEXITCODE -ne 0) { throw 'Native status failed on Windows.' }
+            if (-not (Test-Path $database)) { throw 'SQLite migration did not create the fixture database.' }
+            .\scripts\stop.ps1 -Mode Native
+            if ($LASTEXITCODE -ne 0) { throw 'Native stop failed on Windows.' }
+            $completed = Wait-Job $job -Timeout 20
+            if (-not $completed) { throw 'Launcher did not stop within 20 seconds.' }
+            if (-not (Test-Path $database)) { throw 'SQLite data disappeared after shutdown.' }
+            python -c "import sqlite3,sys; db=sqlite3.connect(sys.argv[1]); db.execute('SELECT id FROM users LIMIT 1'); assert db.execute('SELECT version_num FROM alembic_version').fetchone()" $database
+            if ($LASTEXITCODE -ne 0) { throw 'SQLite schema was not retained after shutdown.' }
+            python scripts/report.py --mode native
+          } finally {
+            .\scripts\stop.ps1 -Mode Native
+            Receive-Job $job -ErrorAction Continue
+            Remove-Job $job -Force
+          }
   integration:
     needs: [backend, frontend]
     runs-on: ubuntu-latest

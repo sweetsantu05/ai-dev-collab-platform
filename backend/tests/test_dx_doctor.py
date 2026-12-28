@@ -75,3 +75,12 @@ def test_json_does_not_disclose_environment_secrets(tmp_path, monkeypatch, capsy
 def test_migration_head_reader_matches_checked_out_source():
     doctor = load_doctor()
     assert "220_webhook_processing" in doctor.migration_heads()
+
+
+def test_runtime_and_disk_boundaries_are_actionable():
+    doctor = load_doctor()
+    assert doctor.python_status((3, 11), "3.11")["status"] == "FAIL"
+    assert doctor.python_status((3, 12), "3.12")["status"] == "PASS"
+    assert doctor.disk_status(500 * 1024**2)["status"] == "FAIL"
+    assert doctor.disk_status(2 * 1024**3)["status"] == "WARNING"
+    assert doctor.disk_status(4 * 1024**3)["status"] == "PASS"

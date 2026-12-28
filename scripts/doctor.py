@@ -184,10 +184,21 @@ def compose_web_port() -> int:
     return int(configured) if configured and configured.isdecimal() else 8080
 
 
+def disk_status(free_bytes: int) -> dict[str, str]:
+    free = free_bytes / GIB
+    return finding("Disk", "FAIL" if free < 1 else "WARNING" if free < 3 else "PASS",
+                   f"{free:.1f} GiB free on the checkout filesystem.",
+                   "Free space using approved cleanup; preserve databases and other projects." if free < 3 else "")
+
+
+def python_status(version: tuple[int, int], version_text: str) -> dict[str, str]:
+    return finding("Python", "PASS" if (3, 12) <= version < (3, 15) else "FAIL",
+                   version_text, "Use Python 3.12–3.14 for the backend.")
+
+
 def inspect(mode: str, backend_port: int, frontend_port: int) -> list[dict[str, str]]:
     results = [finding("Platform", "PASS", f"{platform.system()} {platform.machine()}"),
-               finding("Python", "PASS" if (3, 12) <= sys.version_info[:2] < (3, 15) else "FAIL",
-                       platform.python_version(), "Use Python 3.12–3.14 for the backend."),
+               python_status(sys.version_info[:2], platform.python_version()),
                tool("Git", ("git",)),
                tool("uv", ("uv",), required=mode == "native"),
                tool("Node.js", ("node",), required=mode == "native"),
@@ -199,10 +210,7 @@ def inspect(mode: str, backend_port: int, frontend_port: int) -> list[dict[str, 
         if major != 24:
             node.update(status="WARNING", detail=f"Node major {major or 'unknown'} differs from tested Node 24.",
                         fix="Use Node.js 24 for the reproducible frontend workflow.")
-    free = shutil.disk_usage(ROOT).free / GIB
-    results.append(finding("Disk", "FAIL" if free < 1 else "WARNING" if free < 3 else "PASS",
-                           f"{free:.1f} GiB free on the checkout filesystem.",
-                           "Free space using approved cleanup; preserve databases and other projects." if free < 3 else ""))
+    results.append(disk_status(shutil.disk_usage(ROOT).free))
     venv_python = BACKEND / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     if mode == "native":
         backend_lock = (BACKEND / "uv.lock").is_file()

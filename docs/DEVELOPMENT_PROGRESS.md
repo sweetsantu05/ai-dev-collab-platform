@@ -625,3 +625,7 @@ Hosted `d135334` backend/frontend jobs passed, but both integration jobs failed 
 ### Phase 4 Compose readiness
 
 The frontend now waits for backend health and has its own in-container HTTP health check, bypassing the Cloud proxy for loopback. The shared Docker launcher also requires a Celery worker ping before reporting success. Compose config parsed, and a full Linux Cloud launcher startup on port 18789 passed with a temporary BuildKit CA secret overlay. Frontend health was `healthy`, worker ping returned `pong`, and launcher stop preserved volumes. The full local browser sweep passed 15/16; the one account registration was rate-limited after prior focused runs on the same stack. The focused workspace workflow passed separately; security limits and assertions are unchanged.
+
+### Phase 4 automated startup failures
+
+Added focused cases for unsupported Python, low disk, missing tools/locked dependencies, migration failure redaction, backend timeout and frontend early exit. The [startup failure matrix](testing/STARTUP_FAILURE_MATRIX.md) maps these to prior SQLite, port, lifecycle, space-path and secret tests. Twenty-five focused DX tests, Ruff and mypy pass on Linux Cloud. Real Windows execution remains pending the new hosted runner job.

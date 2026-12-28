@@ -657,3 +657,7 @@ Push run `52209121857` passed `windows-native` on exact SHA `5754e2623e355c78f31
 ### Phase 4 release documentation correction
 
 The release checklist now points to current draft PR #5 and describes Phase 3's mocked GitHub OAuth identity-link flow accurately. The feature matrix's regression row records the executed 192/13/16 local counts while retaining broader acceptance as open. No application logic changed.
+
+### Phase 5 release reconciliation
+
+Created `feature/v1-release-readiness` from verified Phase 4 SHA `0e70e8fb89ea06ddeb36e8ba7f1108ec84a986b4`. PRs #2–#5 remain open and stacked; main remains at `0bf099e`. Source review found private development capture for reset/verification, but no transactional SMTP sender or durable outbox. GitHub PR listing and bounded changed-file reads exist; AI PR summary/test suggestion workflow does not. The release plan separates implemented, partially verified, missing and external acceptance. Documentation-only checkpoint; link and diff checks precede push.

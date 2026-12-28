@@ -366,3 +366,7 @@ At `dd4f3f1`, hosted Windows annotation reported `Native doctor: Python: 3.15.3`
 Hosted `windows-native` passed on exact SHA `5754e2623e355c78f314a4d143b73aab14c49d23` in push run `52209121857`, including the PowerShell launcher and SQLite path-with-spaces smoke. Local Linux Cloud Playwright passed 16/16. The final documentation-only checkpoint will trigger fresh hosted backend/frontend/integration CI; record its exact result before release review. The user's physical Windows laptop remains untested.
 
 Release documentation correction: the current review surface is draft PR #5, Phase 3 includes mocked OAuth identity linking, and the Phase 4 local regression is 192 backend tests (91% coverage), 13 frontend tests and 16/16 Docker browser workflows. Check the final documentation SHA's hosted CI separately.
+
+### Phase 5 release-readiness branch
+
+Branch `feature/v1-release-readiness` starts at Phase 4 SHA `0e70e8fb89ea06ddeb36e8ba7f1108ec84a986b4` because PRs #2–#5 remain unmerged and stacked. Phase 4 exact-SHA push 52209522591 and PR 52209528497 both passed. [V1 release plan](release/V1_RELEASE_PLAN.md) prioritizes missing SMTP/outbox, PR intelligence, security/reliability acceptance, performance and production documentation. Development token capture is not real email delivery; live providers and off-host operations remain externally blocked. Main is untouched. Next implement the missing transactional email contract with synthetic/mocked delivery tests, preserving existing token security.

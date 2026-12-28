@@ -185,6 +185,8 @@ def dependency_problem(label: str, output: str) -> str:
         return "The frontend package tree is incomplete. Stop this checkout's watchers and retry with --install."
     if label == "Backend dependency check":
         return "The backend environment is incomplete. Retry with --install using the tracked uv.lock."
+    if label == "Demo seed":
+        return "Synthetic seeding stopped. Check captured mail, demo AI and the local API; existing user data was not reset."
     return "Inspect local tool output after removing credentials."
 
 
@@ -229,6 +231,35 @@ def ensure_dependencies(env: dict[str, str], install: bool) -> tuple[Path, str]:
     run_checked([npm, "ls", "--depth=0"], cwd=FRONTEND, env=env,
                 label="Frontend dependency check", timeout=30)
     return backend_python, npm
+
+
+def prepare_demo(env: dict[str, str]) -> None:
+    if env.get("APP_ENV") != "development" or env.get("AI_PROVIDER", "demo") != "demo":
+        raise StartError("Synthetic seeding requires APP_ENV=development and AI_PROVIDER=demo.")
+    capture = ROOT / ".devcollab" / "demo-mail"
+    capture.mkdir(parents=True, mode=0o700, exist_ok=True)
+    env["MAIL_CAPTURE_DIR"] = str(capture)
+    password = env.get("DEVCOLLAB_DEMO_PASSWORD", "")
+    if not password:
+        credentials = ROOT / ".devcollab" / "demo-credentials.json"
+        if credentials.exists():
+            try:
+                password = json.loads(credentials.read_text(encoding="utf-8"))["password"]
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                raise StartError("Private demo credentials are unreadable; inspect the file before retrying.") from exc
+        else:
+            password = secrets.token_urlsafe(24)
+            try:
+                fd = os.open(credentials, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            except FileExistsError as exc:
+                raise StartError("Private demo credentials were created concurrently; retry startup.") from exc
+            with os.fdopen(fd, "w") as stream:
+                json.dump({"lead": "demo-portfolio-lead@example.org", "teammate": "demo-portfolio-dev@example.org",
+                           "password": password}, stream)
+        print(f"Synthetic demo credentials are stored privately at {credentials}.")
+    if len(password) < 12:
+        raise StartError("DEVCOLLAB_DEMO_PASSWORD must be at least 12 characters for synthetic seeding.")
+    env["DEVCOLLAB_DEMO_PASSWORD"] = password
 
 
 def sqlite_database(env: dict[str, str]) -> Path:
@@ -395,7 +426,7 @@ def migration_lock():
         path.unlink(missing_ok=True)
 
 
-def native_start(frontend_port: int, backend_port: int, install: bool) -> None:
+def native_start(frontend_port: int, backend_port: int, install: bool, seed_demo: bool = False) -> None:
     from init_env import initialize
 
     if current_native():
@@ -403,6 +434,8 @@ def native_start(frontend_port: int, backend_port: int, install: bool) -> None:
     initialize(ROOT, "native")
     env = profile_environment(ROOT / ".env.native")
     validate_native_config(env)
+    if seed_demo:
+        prepare_demo(env)
     database = sqlite_database(env)
     if database.parent.resolve() != BACKEND.resolve() and not database.parent.is_dir():
         raise StartError("The configured SQLite parent directory does not exist.")
@@ -448,6 +481,12 @@ def native_start(frontend_port: int, backend_port: int, install: bool) -> None:
                                         stdout=frontend_log, stderr=subprocess.STDOUT,
                                         **process_group_options())
             wait_http(f"http://127.0.0.1:{frontend_port}/", frontend, "Frontend")
+            if seed_demo:
+                env["DEVCOLLAB_DEMO_API"] = f"http://127.0.0.1:{backend_port}/api/v1"
+                run_checked([str(backend_python), str(ROOT / "scripts" / "seed_demo.py"),
+                             "--api-url", env["DEVCOLLAB_DEMO_API"]], cwd=BACKEND, env=env,
+                            label="Demo seed", timeout=120)
+                print("Synthetic demo data is ready. No live provider or external repository was contacted.")
             server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             server.bind(("127.0.0.1", 0))
             server.listen(2)
@@ -541,10 +580,13 @@ def main() -> int:
     parser.add_argument("--frontend-port", type=int)
     parser.add_argument("--backend-port", type=int, default=8000)
     parser.add_argument("--install", action="store_true", help="Install locked project dependencies explicitly")
+    parser.add_argument("--seed-demo", action="store_true", help="Seed synthetic data in native development mode")
     parser.add_argument("--compose-override", type=Path, help="Optional local Compose overlay for build trust or ports")
     args = parser.parse_args()
     try:
         if args.mode == "docker":
+            if args.seed_demo:
+                raise StartError("--seed-demo currently requires native development mode.")
             if args.action == "status":
                 docker_control("status")
             elif args.action == "stop":
@@ -566,7 +608,7 @@ def main() -> int:
                         time.sleep(0.2)
                     if read_state():
                         raise StartError("Previous launcher did not stop within 12 seconds.")
-                native_start(args.frontend_port or 5173, args.backend_port, args.install)
+                native_start(args.frontend_port or 5173, args.backend_port, args.install, args.seed_demo)
     except KeyboardInterrupt:
         print("Stopping launcher-owned services.")
         return 0

@@ -4,6 +4,21 @@ Use an isolated local development/test stack, not production data. Register a fr
 
 ## Seed the synthetic workspace
 
+For native development, run `python scripts/dev.py --mode native --seed-demo` or `.\scripts\start.ps1 -Mode Native -SeedDemo` in PowerShell. The flag is explicit and requires development mode and deterministic demo AI. It creates an ignored local mail capture and an ignored private `.devcollab/demo-credentials.json` with a random password only if no demo password is already supplied. Read that file privately to sign in as the two labeled synthetic accounts; do not share or commit it. Repeating the command with the same native database and credentials resumes the same fixture. The native seed contacts only the loopback API and fixture repository.
+
+### Five-minute interview walkthrough
+
+| Time | Demonstration |
+|---|---|
+| 0:00–0:45 | Sign in as the synthetic lead and open Compass Engineering. Explain the real persisted dashboard and the SQLite native profile. |
+| 0:45–1:45 | Open CMP. Filter its four issues, move one board card, and show the active sprint. |
+| 1:45–2:45 | Open the synthetic repository and its indexed fixture. Follow a source citation, then show the rollout knowledge document. |
+| 2:45–3:45 | Show deterministic demo AI review and one finding. Explain that keyword retrieval is available without pgvector in native mode. |
+| 3:45–4:30 | Switch to the synthetic teammate account, inspect the release channel mention and notification. |
+| 4:30–5:00 | Show Analytics, `python scripts/dev.py --action status`, and the latest verified CI result. State which external integrations remain opt-in. |
+
+The existing Compose demonstration below remains useful when PostgreSQL, pgvector and the worker are part of the presentation.
+
 Run on an isolated Compose development project with the test-mail overlay and `AI_PROVIDER=demo`. Choose a development-only password of at least 12 characters and load it into `DEVCOLLAB_DEMO_PASSWORD` in your shell. Then run from the checkout root:
 
 ```bash

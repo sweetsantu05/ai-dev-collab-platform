@@ -605,3 +605,7 @@ The shared frontend error notice now maps database, background worker, AI provid
 ### Phase 4 dependency installation reliability
 
 The native launcher validates a Node release compatible with the frontend lockfile, verifies backend imports and the complete npm package tree, and never installs unless `--install`/`-Install` is given. Fixed error categories cover Windows file locks, disk exhaustion, TLS trust and engine mismatches without printing raw package tool output. [Recovery guidance](deployment/DEPENDENCY_RECOVERY.md) retains security controls and uses module-based Python entry points. Sixteen focused DX tests, Ruff and mypy pass on Linux Cloud. Windows remains unexecuted.
+
+### Phase 4 synthetic demo initialization
+
+Native `--seed-demo`/`-SeedDemo` explicitly prepares an ignored local mail capture and private random credentials, then invokes the existing API seed after readiness. It rejects production or live AI and uses no real external repository or paid provider. Two Linux Cloud runs against one disposable SQLite database both completed and preserved one synthetic workspace, project and review, four issues and two sprints. The [five-minute walkthrough](DEMO_WALKTHROUGH.md) uses the real seeded UI. Seventeen focused DX tests and Ruff pass.

@@ -54,7 +54,7 @@ def test_mode_specific_default_ports(monkeypatch):
     assert launcher.main() == 0
     monkeypatch.setattr(sys, "argv", ["dev.py", "--mode", "docker"])
     assert launcher.main() == 0
-    assert calls == [("native", (5173, 8000, False)), ("docker", (8080, None))]
+    assert calls == [("native", (5173, 8000, False, False)), ("docker", (8080, None))]
 
 
 def test_stale_launcher_state_is_removed_without_signalling_pid(tmp_path: Path, monkeypatch):
@@ -129,3 +129,20 @@ def test_node_compatibility_and_install_error_redaction(monkeypatch):
     assert "locked" in issue
     assert "secret" not in issue
     assert "TLS trust" in launcher.dependency_problem("uv sync", "certificate verify failed")
+
+
+def test_demo_credentials_are_private_and_reused(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(launcher, "ROOT", tmp_path)
+    first = {"APP_ENV": "development", "AI_PROVIDER": "demo"}
+    launcher.prepare_demo(first)
+    credentials = tmp_path / ".devcollab" / "demo-credentials.json"
+    assert credentials.is_file()
+    assert len(first["DEVCOLLAB_DEMO_PASSWORD"]) >= 12
+    second = {"APP_ENV": "development", "AI_PROVIDER": "demo"}
+    launcher.prepare_demo(second)
+    assert second["DEVCOLLAB_DEMO_PASSWORD"] == first["DEVCOLLAB_DEMO_PASSWORD"]
+    assert second["MAIL_CAPTURE_DIR"] == first["MAIL_CAPTURE_DIR"]
+    if sys.platform != "win32":
+        assert credentials.stat().st_mode & 0o077 == 0
+    with pytest.raises(launcher.StartError, match="development"):
+        launcher.prepare_demo({"APP_ENV": "production", "AI_PROVIDER": "demo"})

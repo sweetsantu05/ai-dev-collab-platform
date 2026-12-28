@@ -633,3 +633,7 @@ Added focused cases for unsupported Python, low disk, missing tools/locked depen
 ### Phase 4 Windows CI smoke definition
 
 Added a focused hosted Windows native job with PowerShell 5.1, Python 3.12, Node 24, locked dependency installs, the DX test suite, production frontend build, doctor, temporary SQLite migration and backend/frontend HTTP checks, plus status, stop and post-stop schema preservation. The [CI contract](testing/WINDOWS_NATIVE_CI.md) separates runner verification from the user's physical laptop. YAML parsing passed locally; the hosted job has not executed yet.
+
+### Phase 4 hosted Windows setup correction
+
+At `19b8200`, the hosted Windows job failed before running commands because its pinned `actions/setup-node` SHA was unresolvable. Corrected it to the SHA already used by the passing frontend job. Linux backend and frontend regression remains in progress; no Windows runtime claim yet.

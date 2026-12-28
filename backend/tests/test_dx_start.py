@@ -155,3 +155,17 @@ def test_startup_log_is_rotated(tmp_path: Path, monkeypatch):
     launcher.log_event("Synthetic readiness reached")
     assert (tmp_path / "startup.log.1").is_file()
     assert "Synthetic readiness reached" in log.read_text()
+
+
+def test_worker_readiness_retries_with_a_bound(monkeypatch):
+    attempts = []
+
+    def check(*args, **kwargs):
+        attempts.append(args)
+        if len(attempts) < 3:
+            raise launcher.StartError("synthetic worker delay")
+
+    monkeypatch.setattr(launcher, "run_checked", check)
+    monkeypatch.setattr(launcher.time, "sleep", lambda seconds: None)
+    launcher.wait_worker(["docker", "compose"], {})
+    assert len(attempts) == 3

@@ -554,6 +554,7 @@ def docker_start(web_port: int, override: Path | None = None) -> None:
     run_checked([*compose, "exec", "-T", "backend", "python", "-c",
                  "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"],
                 cwd=ROOT, env=env, label="Backend readiness", timeout=12)
+    wait_worker(compose, env)
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{web_port}/", timeout=5) as response:
             if response.status != 200:
@@ -563,6 +564,19 @@ def docker_start(web_port: int, override: Path | None = None) -> None:
     print(f"Full infrastructure ready: http://127.0.0.1:{web_port}/")
     log_event(f"Full infrastructure backend and frontend ready; web port {web_port}.")
     print("Use docker compose stop to stop only this project's services; named volumes are preserved.")
+
+
+def wait_worker(compose: list[str], env: dict[str, str]) -> None:
+    for attempt in range(3):
+        try:
+            run_checked([*compose, "exec", "-T", "worker", "celery", "-A", "app.intel:celery_app",
+                         "inspect", "ping", "--timeout=3"], cwd=ROOT, env=env,
+                        label="Worker readiness", timeout=20)
+            return
+        except StartError:
+            if attempt == 2:
+                raise StartError("Celery worker did not answer after three bounded checks. Inspect this project's worker and broker status.") from None
+            time.sleep(2)
 
 
 def docker_control(action: str) -> None:

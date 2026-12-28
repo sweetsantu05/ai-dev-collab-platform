@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -161,10 +162,46 @@ def run_checked(args: list[str], *, cwd: Path, env: dict[str, str], label: str, 
         raise StartError(f"{label} could not complete. Check the installed tools and local permissions.") from exc
     if result.returncode:
         # Tool stderr may contain credentials from a private URL. Do not echo it.
-        detail = migration_problem(result.stdout + result.stderr) if label == "Alembic migration" else (
-            "Inspect local tool output after removing credentials."
-        )
+        detail = (migration_problem(result.stdout + result.stderr) if label == "Alembic migration" else
+                  dependency_problem(label, result.stdout + result.stderr))
         raise StartError(f"{label} failed (exit {result.returncode}). {detail}")
+
+
+def dependency_problem(label: str, output: str) -> str:
+    lower = output.lower()
+    if "enospc" in lower or "no space left" in lower:
+        return "Insufficient disk space. Free approved caches or old build output, preserving databases and user files."
+    if "eperm" in lower or "eacces" in lower or "permission denied" in lower:
+        return "A dependency file may be locked or blocked. Stop only watchers from this checkout and retry; keep security controls enabled."
+    if "certificate verify failed" in lower or "self-signed certificate" in lower:
+        return "TLS trust failed. Configure your approved CA trust for the package tool; do not disable verification."
+    if "unsupported engine" in lower or "ebadengine" in lower:
+        return "The Node.js runtime is incompatible with the lockfile. Use Node.js 24."
+    if label == "npm ci":
+        return "npm ci did not finish. Inspect sanitized npm output, then retry after stopping this checkout's watchers."
+    if label == "uv sync":
+        return "uv sync did not finish. Check Python compatibility and retry with the tracked uv.lock."
+    if label == "Frontend dependency check":
+        return "The frontend package tree is incomplete. Stop this checkout's watchers and retry with --install."
+    if label == "Backend dependency check":
+        return "The backend environment is incomplete. Retry with --install using the tracked uv.lock."
+    return "Inspect local tool output after removing credentials."
+
+
+def node_version(executable: str, env: dict[str, str]) -> tuple[int, int, int]:
+    try:
+        result = subprocess.run([executable, "--version"], env=env, capture_output=True,
+                                text=True, timeout=5, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise StartError("Node.js was found but could not launch. Check application control and PATH.") from exc
+    match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", result.stdout.strip()) if result.returncode == 0 else None
+    if not match:
+        raise StartError("Node.js did not report a usable version.")
+    version = tuple(int(part) for part in match.groups())
+    if not ((version[0] == 22 and version >= (22, 12, 0)) or
+            version[0] == 24 or (version[0] >= 26 and version[0] % 2 == 0)):
+        raise StartError("This lockfile requires Node.js 22.12+ or 24+ on a supported even release. Node.js 24 is tested.")
+    return version
 
 
 def ensure_dependencies(env: dict[str, str], install: bool) -> tuple[Path, str]:
@@ -172,8 +209,10 @@ def ensure_dependencies(env: dict[str, str], install: bool) -> tuple[Path, str]:
         raise StartError("Use Python 3.12–3.14 for the backend.")
     uv = shutil.which("uv")
     npm = shutil.which("npm.cmd") or shutil.which("npm")
-    if not uv or not npm or not shutil.which("node"):
+    node = shutil.which("node")
+    if not uv or not npm or not node:
         raise StartError("Native mode needs uv, Node.js and npm on PATH. Run scripts/doctor.py for details.")
+    node_version(node, env)
     backend_python = BACKEND / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     vite = FRONTEND / "node_modules" / ".bin" / ("vite.cmd" if os.name == "nt" else "vite")
     if not (BACKEND / "uv.lock").is_file() or not (FRONTEND / "package-lock.json").is_file():
@@ -187,6 +226,8 @@ def ensure_dependencies(env: dict[str, str], install: bool) -> tuple[Path, str]:
         raise StartError("Project dependencies are incomplete. Retry with --install (PowerShell: -Install).")
     run_checked([str(backend_python), "-c", "import alembic, fastapi, uvicorn"], cwd=BACKEND, env=env,
                 label="Backend dependency check", timeout=15)
+    run_checked([npm, "ls", "--depth=0"], cwd=FRONTEND, env=env,
+                label="Frontend dependency check", timeout=30)
     return backend_python, npm
 
 

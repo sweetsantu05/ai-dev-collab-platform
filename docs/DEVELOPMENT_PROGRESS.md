@@ -601,3 +601,7 @@ The [development capability matrix](deployment/DEVELOPMENT_CAPABILITIES.md) iden
 ### Phase 4 service error recovery
 
 The shared frontend error notice now maps database, background worker, AI provider, repository, semantic search and generic 5xx failures to bounded user messages. Network loss has a connection hint; development builds may show the local doctor command, while production hides internal setup guidance. Existing validation errors remain specific. Three new unit cases cover redaction and classification; 13 frontend tests and the TypeScript/Vite production build passed.
+
+### Phase 4 dependency installation reliability
+
+The native launcher validates a Node release compatible with the frontend lockfile, verifies backend imports and the complete npm package tree, and never installs unless `--install`/`-Install` is given. Fixed error categories cover Windows file locks, disk exhaustion, TLS trust and engine mismatches without printing raw package tool output. [Recovery guidance](deployment/DEPENDENCY_RECOVERY.md) retains security controls and uses module-based Python entry points. Sixteen focused DX tests, Ruff and mypy pass on Linux Cloud. Windows remains unexecuted.

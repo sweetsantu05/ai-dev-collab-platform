@@ -2,6 +2,7 @@
 
 import importlib.util
 import sqlite3
+import subprocess
 import sys
 from pathlib import Path
 
@@ -112,3 +113,19 @@ def test_native_profile_rejects_unavailable_background_and_unconfigured_provider
         launcher.validate_native_config({**valid, "AI_PROVIDER": "openai"})
     with pytest.raises(launcher.StartError, match="EMBEDDING_API_KEY"):
         launcher.validate_native_config({**valid, "EMBEDDING_PROVIDER": "openai"})
+
+
+def test_node_compatibility_and_install_error_redaction(monkeypatch):
+    def version(value: str):
+        monkeypatch.setattr(launcher.subprocess, "run", lambda *args, **kwargs:
+                            subprocess.CompletedProcess(args[0], 0, value, ""))
+        return launcher.node_version("node", {})
+
+    assert version("v24.22.3") == (24, 22, 3)
+    assert version("v22.12.0") == (22, 12, 0)
+    with pytest.raises(launcher.StartError, match="Node.js 22.12"):
+        version("v20.19.0")
+    issue = launcher.dependency_problem("npm ci", "EPERM while deleting token=secret")
+    assert "locked" in issue
+    assert "secret" not in issue
+    assert "TLS trust" in launcher.dependency_problem("uv sync", "certificate verify failed")

@@ -37,3 +37,7 @@ Detailed requirement-group dispositions and explicit gaps: [SPEC_AUDIT.md](SPEC_
 The assigned-work portion of milestones 5 and 6 now has a dedicated My Work route. Its server-scoped listing and pagination pass backend tests, and its navigation, refresh, status states and sampled light/dark accessibility pass Chromium against the native test stack. These milestones remain partially verified. The remaining status classifications are tracked in SPEC_AUDIT.md and RESUME_WORK.md.
 
 Milestone 12 now includes review completion/failure deep links, deduplication, and revoked/deleted destination handling through the current inbox authorization and review lookup. The broader invitation, issue, sprint and repository event matrix remains partially implemented.
+
+## Developer modes (Phase 4)
+
+The [development capability matrix](deployment/DEVELOPMENT_CAPABILITIES.md) distinguishes native SQLite and full PostgreSQL/worker operation. Native covers accounts, workspace/project/issue/sprint management, authorized collaboration, knowledge, analytics, repository fixtures and deterministic demo AI. It has no pgvector search or crash-durable Celery worker. Full mode provides the infrastructure, but real providers still require explicit configuration and acceptance. `scripts/doctor.py` reports local prerequisites; `scripts/dev.py` manages owned startup and stop. Neither mode establishes a production release or live provider acceptance.

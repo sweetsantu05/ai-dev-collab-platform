@@ -26,3 +26,7 @@ Theme changes now apply matched foreground and background colors to shared butto
 | Production operations | Supply staging DNS/TLS, alert destinations, off-host backup storage and representative traffic. Rehearse restore and rollback before production rollout. |
 
 The portfolio and production release decisions use different evidence. Keep the PR in draft while the agreed merge gates are open. See the [feature matrix](FEATURE_MATRIX.md) and [latest checkpoint](RESUME_WORK.md).
+
+## Phase 4 developer experience gate
+
+The development branch is `feature/developer-experience`, stacked on unmerged Phase 3 `feature/external-integrations` in [draft PR #5](https://github.com/sweetsantu05/ai-dev-collab-platform/pull/5). Do not merge it into main before its base is resolved and acceptance is reviewed. Linux Cloud checks: 192 backend tests passed with 91% coverage; Ruff and mypy passed; 13 frontend tests and build passed. Native start/migration/backup and full Docker health/worker smokes passed on synthetic data. An earlier isolated browser sweep passed 15/16; the last registration hit the existing per-IP 429 after prior focused runs, and that workflow passed separately. A fresh full browser sweep and the current exact-SHA hosted runs remain to be checked. The first Windows CI attempt at `19b8200` failed before execution on a setup-node pin typo; the correction is pushed. No result on the user's physical Windows laptop is claimed. Live external provider, off-host restore and production load/security acceptance remain open.

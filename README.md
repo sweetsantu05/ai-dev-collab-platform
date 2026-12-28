@@ -16,7 +16,7 @@ The interface uses floating navigation, solid reading surfaces, responsive contr
 
 - Accounts, Argon2 passwords, rotating refresh cookies, revocable sessions, profile/password controls and development recovery capture.
 - Tenant-scoped workspaces, roles, invitations and ownership. Projects include versioned issues, comments, dependencies, sprints, filtered pagination and persistent board ordering with optimistic rollback. My Work lists the current user's assignments across projects in the active workspace.
-- Authorized WebSockets, persisted messages, presence, unread state and notifications. Explicit grants protect private channels. Existing grantees can transfer or recover channel management when eligible.
+- Authorized WebSockets, persisted messages, presence, unread state and notifications. The workspace notice socket refreshes the bell on new/read events; REST polling covers disconnects. Explicit grants protect private channels. Existing grantees can transfer or recover channel management when eligible.
 - Durable streaming assistant requests with idempotent keys, cancellation/recovery, explicit request-data cleanup and source references.
 - Durable demo AI review with findings, cancellation/retry and bounded Celery reconciliation; knowledge CRUD/project links/revision history and private conversations with source citations.
 - Synthetic and approved GitHub snapshots, project repository associations, issue references to commits and pull requests, keyword search, configurable pgvector retrieval, and configured-token/webhook integration.
@@ -65,7 +65,7 @@ Captured from the running application with synthetic data:
 
 ## Deployment, security and learning
 
-The [engineering analytics guide](docs/ENGINEERING_ANALYTICS.md) explains the metrics, workspace scope, and report limits. The [synthetic demo](docs/DEMO_WALKTHROUGH.md) shows how to seed and present the working application. The [release checklist](docs/RELEASE_CHECKLIST.md) records what has been verified and what is still needed before a merge.
+The [engineering analytics guide](docs/ENGINEERING_ANALYTICS.md) explains the metrics, workspace scope, and report limits. The [synthetic demo](docs/DEMO_WALKTHROUGH.md) shows how to seed and present the working application. The [v1 release report](docs/release/V1_RELEASE_REPORT.md) and [release checklist](docs/RELEASE_CHECKLIST.md) separate verified work from remaining acceptance before any merge.
 
 No production deployment is claimed. Read [production preparation](docs/deployment/PRODUCTION_DEPLOYMENT.md), [backup/recovery](docs/deployment/BACKUP_AND_RECOVERY.md), [threat model](docs/security/THREAT_MODEL.md), [permission matrix](docs/security/PERMISSION_MATRIX.md) and [security review](docs/security/SECURITY_REVIEW.md). Report vulnerabilities privately to the repository owner through GitHub private reporting if available; do not post credentials or exploit details publicly.
 

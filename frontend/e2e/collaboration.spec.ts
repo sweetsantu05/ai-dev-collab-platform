@@ -148,6 +148,10 @@ test('two authorized browsers exchange persistent messages and notification stat
   await second.screenshot({path:'/tmp/devcollab-private-channel-unavailable-dark.png'});
   expect((await recipient.request.get(root+'/search?q=Private%20browser',{headers:bh})).ok()).toBeTruthy();
   expect((await (await recipient.request.get(root+'/search?q=Private%20browser',{headers:bh})).json()).messages).toEqual([]);
+  // Check a non-channel notice while the recipient is away from discussion.
+  expect((await recipient.request.post(root+'/notifications/read',{headers:bh})).status()).toBe(200);
+  await second.goto('/overview');
+  await expect(second.locator('.notification-dot')).toHaveCount(0);
   const projectResponse=await owner.request.post(root+'/projects',{headers:ah,data:{name:'Notification project',key:'NOTICE'}});
   expect(projectResponse.status()).toBe(201);
   const project=await projectResponse.json();
@@ -155,7 +159,7 @@ test('two authorized browsers exchange persistent messages and notification stat
    headers:ah,data:{title:'Review the deployment',assignee_id:b.user.id},
   });
   expect(issueResponse.status()).toBe(201);
-  await second.goto('/overview');
+  await expect(second.locator('.notification-dot')).toBeVisible({timeout:10_000});
   await second.getByRole('button',{name:'Notifications',exact:true}).click();
   await expect(notificationCenter.getByText('issue assigned',{exact:true})).toBeVisible();
   await notificationCenter.getByRole('link',{name:'Open issue',exact:true}).click();

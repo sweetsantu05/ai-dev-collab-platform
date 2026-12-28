@@ -1,10 +1,12 @@
 # Release checklist
 
+The proposed Phase 5 branch is `feature/v1-release-readiness`, reviewed in draft PR #6 on top of `feature/developer-experience`. Its PR-analysis SHA `75f7a7f4c748a9e16eee9380dd23c301821107d8` passed both exact-SHA hosted workflows (push `52261450435`, PR `52261458761`) including backend, frontend, Windows native runner and Docker integration. Local Linux Cloud passed 202 backend tests at 91% coverage, 13 frontend tests/build and 16/16 isolated Chromium workflows on that SHA. The follow-up notice socket, SMTP worker rehearsal, restore and timing evidence are recorded in the [v1 release report](release/V1_RELEASE_REPORT.md); its new commit requires its own exact-SHA CI. The stack remains draft and unmerged.
+
 PR #1 was merged into `main` at `0bf099eea3d1d19109822e7adf9580ee2f7b140f`; its push Actions run `51338858648` passed. The new frontend v2 branch is a separate review surface. Record each proposed SHA and its Actions run; an earlier run is historical evidence. [Merged PR #1](https://github.com/sweetsantu05/ai-dev-collab-platform/pull/1) and the [Phase 1 audit](testing/PREMIUM_FRONTEND_V2_AUDIT.md) provide the baseline.
 
 | Gate | Current evidence and remaining work |
 |---|---|
-| Backend, frontend and integration CI | The baseline `fc2fbc9` passed push run 50257101169 and PR run 50257109783. Use the [current draft PR checks](https://github.com/sweetsantu05/ai-dev-collab-platform/pull/5/checks) for the proposed Phase 4 SHA. |
+| Backend, frontend and integration CI | The Phase 5 `75f7a7f` push and PR runs passed; use the [current draft PR checks](https://github.com/sweetsantu05/ai-dev-collab-platform/pull/6/checks) for any newer proposed SHA. Historical `fc2fbc9` and Phase 4 results remain scoped to their own revisions. |
 | Browser and accessibility | Collaboration transfer and revocation, project repository lifecycle, and the 390 px repository panel passed Chromium. [Release acceptance](testing/RELEASE_ACCEPTANCE.md) contains the broader historical width and theme sweep. Assistive technology and additional interaction-state coverage remain open. |
 | Functional requirements | Manager recovery and direct project repository associations are implemented. Continue project-scoped assistant retrieval, broader role coverage, incremental indexing and notification push according to the [specification audit](SPEC_AUDIT.md). |
 | Data integrity and isolation | PostgreSQL verified concurrent manager recovery, revoked writers, stale and failed migrations, pool exhaustion and temporary connection refusal. Hosted integration also checks workers, vectors and isolated restore on the proposed revision. |

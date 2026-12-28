@@ -2,6 +2,8 @@
 
 Checkpoint: Phase 4 `0e70e8fb89ea06ddeb36e8ba7f1108ec84a986b4`. Release work is on `feature/v1-release-readiness`, stacked on unmerged draft PR #5 (`feature/developer-experience`). PRs #2–#4 are themselves stacked; `main` still points to the original merged platform. Do not merge or tag a release before review.
 
+The current Phase 5 evidence and consolidation order are in [the v1 release report](V1_RELEASE_REPORT.md). PR-analysis SHA `75f7a7f` passed exact-SHA hosted checks, including Windows native and Docker integration. The subsequent notice-socket and operational evidence must clear a separate exact-SHA run. Live SMTP, private GitHub/model quality, off-host restore and production HTTPS/monitoring remain outside this local gate.
+
 This is a source and evidence reconciliation, not a production certification. The normative baseline is `SPEC.md`; [the detailed specification audit](../SPEC_AUDIT.md) has older historical counts and some stale statuses. The [feature matrix](../FEATURE_MATRIX.md), [release checklist](../RELEASE_CHECKLIST.md), [progress log](../DEVELOPMENT_PROGRESS.md) and exact-SHA CI distinguish executed checks from source that merely exists. At the Phase 4 head, push run 52209522591 and PR run 52209528497 passed. Local Linux Cloud passed 192 backend tests at 91% application coverage, 13 frontend tests/build and 16/16 isolated Docker Chromium workflows with synthetic mail and deterministic vectors. Hosted Windows native smoke passed; the owner's laptop was not tested.
 
 | Capability | Release disposition | Source/evidence and remaining acceptance |

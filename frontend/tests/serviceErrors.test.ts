@@ -25,4 +25,11 @@ describe("service error recovery", () => {
     expect(serviceErrorMessage(new ApiError(422, "Choose a project"), false)).toBe("Choose a project");
     expect(serviceErrorMessage(new TypeError("Failed to fetch"), false)).toContain("Cannot reach");
   });
+
+  it("retains short public 503 details while rejecting internal paths", () => {
+    expect(serviceErrorMessage(new ApiError(503, "Synthetic save failure"), false))
+      .toBe("Synthetic save failure");
+    expect(serviceErrorMessage(new ApiError(503, "Traceback at /private/file"), false))
+      .not.toContain("/private/file");
+  });
 });

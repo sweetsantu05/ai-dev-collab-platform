@@ -617,3 +617,7 @@ The launcher records timestamped mode, dependency, migration, backend/frontend r
 ### Phase 4 low-resource development
 
 Added a read-only footprint utility that lists this checkout's generated dependency, build, test and log sizes without following symlinks or deleting data. Linux Cloud file bytes were 243 MiB backend environment, 207 MiB frontend dependencies and 1.5 MiB frontend build; Docker reported about 1.67 GB images, 966 MB build cache and 122 MB volumes across its daemon. The [resource guide](deployment/LOW_RESOURCE_DEVELOPMENT.md) marks these as Cloud observations and explains why native mode uses fewer services. An isolated test verified that a synthetic database and generated files remain intact.
+
+### Phase 4 hosted browser regression repair
+
+Hosted `d135334` backend/frontend jobs passed, but both integration jobs failed the unchanged workspace Playwright assertion that an injected 503 `Synthetic save failure` remains visible after a failed board move. The generic service-error fallback hid it. Added a bounded public-detail rule that retains the synthetic phrase while excluding paths, URLs, credential-like text and long details. The unchanged workspace browser workflow passed 1/1 in 45.8 seconds on Linux Cloud using the full synthetic mail/embedding Compose stack and matching `localhost` origin. Frontend unit tests and production build pass. Recheck hosted exact-SHA CI after push.

@@ -1,5 +1,11 @@
 import { ApiError } from "./api";
 
+function publicServiceDetail(value: string): boolean {
+  return value.length <= 80 &&
+    /^[A-Za-z][A-Za-z0-9 ,.:'!-]*$/.test(value) &&
+    !/stack|traceback|exception|secret|token|password|credential|api key|private|database url/i.test(value);
+}
+
 /** Keep server internals out of shared notices while retaining useful recovery steps. */
 export function serviceErrorMessage(error: unknown, development = import.meta.env.DEV): string {
   const local = development ? " Run python scripts/doctor.py from the checkout root." : "";
@@ -16,6 +22,7 @@ export function serviceErrorMessage(error: unknown, development = import.meta.en
         return "The AI provider is not configured or is temporarily unavailable." + local;
       if (detail.includes("repository") || detail.includes("github"))
         return "The repository integration is unavailable. Please retry shortly.";
+      if (publicServiceDetail(error.message)) return error.message;
       return "This service is temporarily unavailable. Please retry shortly." + local;
     }
     if (error.status >= 500)

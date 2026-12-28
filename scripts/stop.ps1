@@ -1,11 +1,11 @@
 param([ValidateSet('Native', 'Docker')][string]$Mode = 'Native')
 $scriptPath = Join-Path $PSScriptRoot 'dev.py'
-if (Get-Command py.exe -ErrorAction SilentlyContinue) {
-    & py.exe -3 $scriptPath --mode $Mode.ToLowerInvariant() --action stop
-} elseif (Get-Command python.exe -ErrorAction SilentlyContinue) {
-    & python.exe $scriptPath --mode $Mode.ToLowerInvariant() --action stop
-} else {
-    Write-Error 'Python 3.12–3.14 is required.'
+. (Join-Path $PSScriptRoot 'python_runtime.ps1')
+$runtime = Get-DevCollabPython
+if (-not $runtime) {
+    Write-Error 'Python 3.12–3.14 is required to run DevCollab.'
     exit 2
 }
+$pythonArguments = @($runtime.Prefix) + @($scriptPath, '--mode', $Mode.ToLowerInvariant(), '--action', 'stop')
+& $runtime.Executable @pythonArguments
 exit $LASTEXITCODE

@@ -10,12 +10,12 @@ $arguments = @($scriptPath, '--mode', $Mode.ToLowerInvariant(), '--action', 'res
 if ($FrontendPort -gt 0) { $arguments += @('--frontend-port', "$FrontendPort") }
 if ($Install) { $arguments += '--install' }
 if ($SeedDemo) { $arguments += '--seed-demo' }
-if (Get-Command py.exe -ErrorAction SilentlyContinue) {
-    & py.exe -3 @arguments
-} elseif (Get-Command python.exe -ErrorAction SilentlyContinue) {
-    & python.exe @arguments
-} else {
-    Write-Error 'Python 3.12–3.14 is required.'
+. (Join-Path $PSScriptRoot 'python_runtime.ps1')
+$runtime = Get-DevCollabPython
+if (-not $runtime) {
+    Write-Error 'Python 3.12–3.14 is required to run DevCollab.'
     exit 2
 }
+$pythonArguments = @($runtime.Prefix) + $arguments
+& $runtime.Executable @pythonArguments
 exit $LASTEXITCODE

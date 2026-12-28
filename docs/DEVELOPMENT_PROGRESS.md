@@ -645,3 +645,7 @@ On Linux Cloud, `uv sync --frozen` and `uv run pytest -q --cov=app` passed 192 t
 ### Windows doctor diagnostic follow-up
 
 At `aabe155`, the hosted Windows job reached its PowerShell smoke step after successful dependency installation, focused tests and build. At `649148d`, stage annotations identified the doctor as the failure. Added annotations for the doctor's sanitized FAIL finding names/details so the next run can distinguish a runtime, dependency, configuration, database or port issue without printing private values.
+
+### Phase 4 browser and Windows interpreter follow-up
+
+A fresh isolated Linux Cloud Compose stack with synthetic mail and deterministic vectors passed all 16 Chromium Playwright workflows in 3.0 minutes. This includes the workspace test that earlier encountered a shared-stack registration rate limit. No rate limit or assertion changed. Hosted Windows `dd4f3f1` failed only its PowerShell smoke after setup, locked installs, focused tests and build passed; the sanitized doctor finding was Python 3.15.3. Shared PowerShell interpreter selection now prefers a supported PATH Python and falls back to explicit supported launcher versions. Await an exact-SHA hosted run before claiming Windows runtime compatibility.

@@ -613,3 +613,7 @@ Native `--seed-demo`/`-SeedDemo` explicitly prepares an ignored local mail captu
 ### Phase 4 startup logging and diagnostics
 
 The launcher records timestamped mode, dependency, migration, backend/frontend readiness, PID and safe failure events in an ignored startup log with 2 MiB rotation. The existing API/Vite logs rotate too. `scripts/report.py` writes a reviewable JSON report using read-only doctor findings and the checkout SHA, without configuration values or raw logs. A Linux Cloud startup produced the expected event sequence; a report with a sentinel secret produced 21 findings and omitted the secret. Nineteen focused DX tests, Ruff and mypy pass. The [diagnostics guide](deployment/LOCAL_DIAGNOSTICS.md) explains privacy limits.
+
+### Phase 4 low-resource development
+
+Added a read-only footprint utility that lists this checkout's generated dependency, build, test and log sizes without following symlinks or deleting data. Linux Cloud file bytes were 243 MiB backend environment, 207 MiB frontend dependencies and 1.5 MiB frontend build; Docker reported about 1.67 GB images, 966 MB build cache and 122 MB volumes across its daemon. The [resource guide](deployment/LOW_RESOURCE_DEVELOPMENT.md) marks these as Cloud observations and explains why native mode uses fewer services. An isolated test verified that a synthetic database and generated files remain intact.

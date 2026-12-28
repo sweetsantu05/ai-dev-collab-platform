@@ -641,3 +641,7 @@ At `19b8200`, the hosted Windows job failed before running commands because its 
 ### Phase 4 comprehensive local regression
 
 On Linux Cloud, `uv sync --frozen` and `uv run pytest -q --cov=app` passed 192 tests at 91% application coverage. `uv run ruff check app tests migrations` and `uv run mypy app --ignore-missing-imports` passed. `npm ci` passed using a writable Cloud cache after the default `/home/agent/.npm` path was unavailable; `npm test -- --run` passed 13 tests and `npm run build` passed. The default-cache failure is environment specific. Browser and hosted exact-SHA outcomes are tracked separately.
+
+### Windows doctor diagnostic follow-up
+
+At `aabe155`, the hosted Windows job reached its PowerShell smoke step after successful dependency installation, focused tests and build. At `649148d`, stage annotations identified the doctor as the failure. Added annotations for the doctor's sanitized FAIL finding names/details so the next run can distinguish a runtime, dependency, configuration, database or port issue without printing private values.

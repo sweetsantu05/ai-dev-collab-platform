@@ -80,7 +80,13 @@ jobs:
             exit 1
           }
           python scripts/init_env.py --mode native
-          .\scripts\doctor.ps1 -Mode Native -BackendPort 18791 -FrontendPort 18792 -Json
+          $doctorOutput = .\scripts\doctor.ps1 -Mode Native -BackendPort 18791 -FrontendPort 18792 -Json
+          $doctorReport = $doctorOutput | ConvertFrom-Json
+          foreach ($finding in $doctorReport.findings) {
+            if ($finding.status -eq 'FAIL') {
+              Write-Output "::error file=.github/workflows/checks.yml,line=75::Native doctor: $($finding.name): $($finding.detail)"
+            }
+          }
           if ($LASTEXITCODE -ne 0) { throw 'Native doctor failed on Windows.' }
           $fixtureDir = Join-Path $env:RUNNER_TEMP 'DevCollab DX fixture'
           New-Item -ItemType Directory -Path $fixtureDir -Force | Out-Null

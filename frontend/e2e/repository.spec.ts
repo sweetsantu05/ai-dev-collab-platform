@@ -24,6 +24,12 @@ test('synthetic repository indexing produces cited sources and disconnect clears
  await expect(page.getByRole('button',{name:'Show all repositories'})).toBeVisible();
  await expect(page.getByRole('heading',{name:'example/compass'})).toBeVisible();
  await expect(page.getByText('synthetic · Python')).toBeVisible();
+ await page.getByRole('button',{name:/#1 Add normalized routes/}).click();
+ const prAnalysis=page.getByRole('region',{name:'Pull request analysis'});
+ await expect(prAnalysis).toBeVisible();
+ await prAnalysis.getByRole('button',{name:'Draft PR analysis'}).click();
+ await expect(prAnalysis.getByText('Deterministic demo analysis')).toBeVisible();
+ await expect(prAnalysis.getByText(/\[1\] routes\.py/)).toBeVisible();
  await page.getByRole('button',{name:'Show all repositories'}).click();
  await expect(page).toHaveURL(/\/repositories$/);
  await expect(page.locator('.repository-directory-heading')).toBeFocused();

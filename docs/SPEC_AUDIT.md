@@ -67,7 +67,7 @@ Evidence: backend pytest (91 after channel read-cursor acceptance), ten Vitest c
 |13 / 19|Signed webhook signature/replay identity and sync-required marker|VERIFIED|GitHub integration signed fixtures; no raw payload persistence|
 |13 / 19|OAuth/PKCE, encrypted user tokens and expiry lifecycle|PARTIALLY_VERIFIED|Mocked identity link uses state/PKCE and discards the token. An optional per-repository read credential is encrypted, scoped, expiring and locally revocable. GitHub App installation flow and live expiry/revocation acceptance remain open.|
 |13 / 19|Live private/revoked/renamed/rate-limit behavior|BLOCKED|No authorized real integration credentials used; safe fixture coverage available|
-|13 / 19|Issue↔commit/PR links and API pagination/backoff/sync summaries|PARTIALLY_VERIFIED|Issue links use connected snapshots. Provider browsing covers up to three pages per list, one transient retry, throttle hints and sync status. Larger repositories and authorized live integrations remain open.|
+|13 / 19|Issue↔commit/PR links and API pagination/backoff/sync summaries|PARTIALLY_VERIFIED|Issue links use connected snapshots. Provider browsing covers up to three pages per list, one transient retry, throttle hints and sync status. Bounded PR draft analysis has scoped citations, consent and synthetic API/browser coverage. Larger repositories and authorized live integrations remain open.|
 |14 / 23|Immutable approved branch/commit acquisition, exclusions/size/secret checks/chunks|VERIFIED|github_routes/retrieval tests and indexed fixture browser flow|
 |14 / 23|Atomic replacement/disconnect stale source/vector cleanup|VERIFIED|API/browser/actual vector cleanup tests|
 |14 / 23,34|Durable indexing progress/cancel/retry and large incremental reindexing|PARTIALLY_VERIFIED|Durable background jobs, progress, cancel/retry and PostgreSQL/RabbitMQ worker crash recovery verified on fixtures. Unchanged snapshots preserve the current index. Changed snapshots still use bounded atomic whole replacement.|
@@ -92,7 +92,7 @@ Evidence: backend pytest (91 after channel read-cursor acceptance), ten Vitest c
 | Milestone / SPEC | Requirement group | Status | Evidence / gap |
 |---|---|---|---|
 |19 / 24|Allowlisted one-call scoped read/draft tools, private expiring preview/explicit atomic confirm|VERIFIED|Tool API/browser and actual concurrent confirm smoke|
-|19 / 24|PR summary/doc draft tools, autonomous provider-selected bounded tool orchestration|NOT_IMPLEMENTED|Current manual controlled registry supports a subset only|
+|19 / 24|PR summary/doc draft tools, autonomous provider-selected bounded tool orchestration|PARTIALLY_VERIFIED|A separate read-only PR analysis endpoint gives cited summary, test ideas and draft findings on bounded authorized diffs. The controlled tool registry still lacks autonomous orchestration and document drafts.|
 |20 / 34,39|Bounded reconciliation/version fences/broker outage/partial assistant recovery|VERIFIED|Intel/assistant tests and real scheduled abandoned-state recovery|
 |20 / 34,39|OS-killed worker, DB pool exhaustion, migrations under failure, queue dead-letter rehearsal|IMPLEMENTED_UNVERIFIED|Some recovery mechanisms exist; dedicated worker SIGKILL now passes; pool/migration/dead-letter acceptances remain unexecuted|
 |21 / 38|Safe structured logs/request IDs, protected HTTP/job metrics/config/alerts/dashboard|VERIFIED|HTTP tests, config/provisioning and remote integration monitoring check|

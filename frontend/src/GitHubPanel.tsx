@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { request, json } from "./api";
 import { useSearchParams } from "react-router-dom";
 import "./styles/repository-premium.css";
+import { PrAnalysis } from "./PrAnalysis";
 
 interface Repo {
   id: string;
@@ -147,6 +148,7 @@ export function GitHubPanel({
     id: string;
     number: number;
   } | null>(null);
+  const [pullState, setPullState] = useState<"all" | "open" | "closed">("all");
   useEffect(() => {
     setSelected(null);
   }, [workspaceId]);
@@ -516,8 +518,12 @@ export function GitHubPanel({
             </ul>
           </details>
           <h3>Pull requests</h3>
+          <label>Pull request status <select value={pullState} onChange={event => { setPullState(event.target.value as "all" | "open" | "closed"); setSelected(null); }}>
+            <option value="all">All</option><option value="open">Open</option><option value="closed">Closed</option>
+          </select></label>
           {!repo.pulls.length && <p>No recent pull requests.</p>}
-          {repo.pulls.map((p) => (
+          {repo.pulls.length > 0 && pullState !== "all" && !repo.pulls.some(p => p.state === pullState) && <p>No {pullState} pull requests in this bounded snapshot.</p>}
+          {repo.pulls.filter(p => pullState === "all" || p.state === pullState).map((p) => (
             <button
               key={p.number}
               onClick={() => setSelected({ id: repo.id, number: p.number })}
@@ -538,6 +544,11 @@ export function GitHubPanel({
                   </pre>
                 </details>
               ))}
+              {detail.data && <PrAnalysis
+                key={selected.id + ":" + selected.number}
+                path={base + "/" + selected.id + "/pulls/" + selected.number}
+                accessToken={accessToken}
+              />}
             </div>
           )}
         </article>

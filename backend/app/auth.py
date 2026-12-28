@@ -30,6 +30,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .db import Base, get_db, jwt_key, settings
+from .mail_models import MailOutbox  # noqa: F401 - register migration metadata
 
 router = APIRouter()
 hasher = PasswordHasher()
@@ -267,7 +268,7 @@ def csrf(request):
 
 def send_challenge(db, user, purpose):
     directory = settings().mail_capture_dir
-    if not directory:
+    if not directory and not settings().smtp_host:
         return
     token = secrets.token_urlsafe(32)
     db.execute(
@@ -283,6 +284,11 @@ def send_challenge(db, user, purpose):
             expires=now() + 1800,
         )
     )
+    if not directory:
+        from .mail_outbox import queue
+
+        queue(db, user.email, purpose, token, f"challenge:{purpose}:{digest(token)}")
+        return
     folder = Path(directory)
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     with os.fdopen(
@@ -612,6 +618,11 @@ def invite(
         expires=now() + 7 * 86400,
     )
     db.add(inv)
+    if settings().smtp_host:
+        db.flush()
+        from .mail_outbox import queue
+
+        queue(db, email, "invitation", inv.id, f"invitation:{inv.id}")
     record_admin_event(
         db, workspace_id, user, "invitation.created", "Created a workspace invitation"
     )

@@ -21,7 +21,7 @@ Theme changes now apply matched foreground and background colors to shared butto
 | Integration | Prerequisites and owner verification |
 |---|---|
 | Live private GitHub | Use a dedicated read-only integration credential and an explicit test-repository allowlist. Follow the [GitHub integration setup](security/GITHUB_INTEGRATION.md), connect the authorized repo, exercise sync and indexing, revoke access, then confirm the failure is visible and the prior snapshot is preserved. The Phase 3 GitHub OAuth identity-link flow has mocked coverage; live provider acceptance remains open and does not grant repository access. |
-| Identity federation and email | Identity federation and production SMTP delivery require adapters, provider configuration and isolated test identities. Synthetic mail capture verifies application flows. Before live acceptance, verify email ownership, delivery and link expiry with an approved test inbox. |
+| Identity federation and email | GitHub identity linking has mocked coverage. The transactional SMTP outbox has synthetic transport tests; live delivery requires provider configuration and isolated test identities. Synthetic mail capture verifies application flows. Before live acceptance, verify email ownership, delivery and link expiry with an approved test inbox. |
 | Live model and embedding adapters | Configure an approved provider and model in a staging environment. Verify explicit consent, model and tenant separation, timeouts and provider failure bounds using non-sensitive fixtures. The regression suite uses deterministic providers or mocks. |
 | Production operations | Supply staging DNS/TLS, alert destinations, off-host backup storage and representative traffic. Rehearse restore and rollback before production rollout. |
 
@@ -34,3 +34,7 @@ The development branch is `feature/developer-experience`, stacked on unmerged Ph
 A fresh isolated Linux Cloud browser suite has now passed 16/16 Playwright workflows in 3.0 minutes with deterministic vectors and synthetic mail. The prior shared-stack 429 did not recur. Windows smoke remains pending after fixing interpreter selection: the runner's `py.exe -3` chose Python 3.15 even though setup-python installed 3.12 on PATH.
 
 The hosted Windows native smoke passed on `5754e2623e355c78f314a4d143b73aab14c49d23` (push run `52209121857`), covering the defined PowerShell and SQLite lifecycle on a GitHub runner. The physical developer laptop remains unverified. Keep draft PR #5 open until its final exact-SHA backend, frontend and integration checks and the stacked Phase 3 dependency are reviewed.
+
+## Phase 5 transactional mail checkpoint
+
+Revision 230 adds encrypted outbox state for verification, reset and invitation mail. The API and worker share a stable signing key; Celery beat reconciles queued/stale rows, TLS is mandatory and attempts are bounded. Synthetic transport tests cover encryption, token single use, cancellation, retry/redaction and retention. Local Linux checks: 197 backend tests at 90% app coverage, Ruff/mypy, 13 frontend tests/build, SQLite migration roundtrip and Compose parse pass. Live SMTP, hosted exact-SHA integration and owner-operated production secrets remain open; no release tag or public deployment is authorized.

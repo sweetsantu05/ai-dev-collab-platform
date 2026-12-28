@@ -21,7 +21,7 @@ Evidence: backend pytest (91 after channel read-cursor acceptance), ten Vitest c
 |3 / 12|Argon2, JWT issuer/audience/expiry/live sessions, rotation/replay, hashed challenges|PARTIALLY_VERIFIED|Identity tests; true PostgreSQL concurrent replay now passes and revokes the session|
 |3 / 12,35|Custom header/CORS and production trusted Origin, secure cookie settings|PARTIALLY_VERIFIED|Positive/negative unit cases; production TLS browser deployment unverified|
 |3 / 12|Single-use reset, verification, session invalidation, generic forgot result|VERIFIED|Captured-mail reset/sign-in/replay browser and API tests|
-|3 / 12|Real email delivery|NOT_IMPLEMENTED|Private test capture only; production rejects capture|
+|3 / 12|Real email delivery|PARTIALLY_VERIFIED|Migration 230 and SMTP outbox cover verification/reset/invitation with synthetic transport tests. Live SMTP acceptance remains blocked by approved configuration and test inbox; production rejects capture.|
 |3 / 12,19|OAuth identity flow/state/PKCE/expiry/revocation|PARTIALLY_VERIFIED|Phase 3 adds mocked GitHub identity linking with one-use state, browser/session binding and PKCE. It does not replace DevCollab login or retain a credential; live link/revocation acceptance remains open.|
 |4 / 13|Workspace CRUD/archive/switch, invitations/expiry/cancel, owner/admin/developer/QA/viewer|PARTIALLY_VERIFIED|auth.py, MemberControls/Workspace and six role cases; full browser role matrix missing|
 |4 / 13|Ownership transfer/last-owner protection/member removal and escalation denial|PARTIALLY_VERIFIED|Role tests and serialized workspace lock; actual concurrent transfer now preserves exactly one owner|

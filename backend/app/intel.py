@@ -44,7 +44,7 @@ celery_app.conf.update(
     broker_connection_timeout=4,
     task_publish_retry=False,
     worker_prefetch_multiplier=1,
-    imports=("app.repository_jobs", "app.retention", "app.webhook_jobs"),
+    imports=("app.repository_jobs", "app.retention", "app.webhook_jobs", "app.mail_outbox"),
     beat_schedule={
         "cleanup-expired-records": {
             "task": "devcollab.cleanup_expired_records",
@@ -57,6 +57,10 @@ celery_app.conf.update(
         },
         "recover-github-webhooks": {
             "task": "devcollab.reconcile_github_webhooks",
+            "schedule": 30.0,
+        },
+        "deliver-transactional-mail": {
+            "task": "devcollab.reconcile_mail_outbox",
             "schedule": 30.0,
         },
     },

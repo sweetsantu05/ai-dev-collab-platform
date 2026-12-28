@@ -653,3 +653,7 @@ A fresh isolated Linux Cloud Compose stack with synthetic mail and deterministic
 ### Phase 4 hosted Windows smoke passed
 
 Push run `52209121857` passed `windows-native` on exact SHA `5754e2623e355c78f314a4d143b73aab14c49d23`. It exercised locked installs, focused DX tests, frontend build, PowerShell doctor/start/status/stop, HTTP readiness and SQLite schema preservation with spaces in the path. This verifies only the GitHub Windows runner. Local Linux Cloud full browser regression passed 16/16. Final documentation checkpoint CI remains pending.
+
+### Phase 4 release documentation correction
+
+The release checklist now points to current draft PR #5 and describes Phase 3's mocked GitHub OAuth identity-link flow accurately. The feature matrix's regression row records the executed 192/13/16 local counts while retaining broader acceptance as open. No application logic changed.

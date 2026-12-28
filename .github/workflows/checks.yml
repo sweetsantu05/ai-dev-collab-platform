@@ -74,6 +74,11 @@ jobs:
       - name: Verify native tooling and launcher on Windows PowerShell
         run: |
           $ErrorActionPreference = 'Stop'
+          $stage = 'doctor'
+          trap {
+            Write-Output "::error file=.github/workflows/checks.yml,line=75::Windows smoke stage $stage failed."
+            exit 1
+          }
           python scripts/init_env.py --mode native
           .\scripts\doctor.ps1 -Mode Native -BackendPort 18791 -FrontendPort 18792 -Json
           if ($LASTEXITCODE -ne 0) { throw 'Native doctor failed on Windows.' }
@@ -81,6 +86,7 @@ jobs:
           New-Item -ItemType Directory -Path $fixtureDir -Force | Out-Null
           $database = Join-Path $fixtureDir 'native smoke.sqlite'
           $env:DATABASE_URL = 'sqlite:///' + ($database -replace '\\', '/')
+          $stage = 'launcher readiness'
           $repo = (Get-Location).Path
           $job = Start-Job -ArgumentList $repo, $env:DATABASE_URL -ScriptBlock {
             param($checkout, $databaseUrl)
@@ -99,16 +105,20 @@ jobs:
               } catch { Start-Sleep -Seconds 1 }
             }
             if (-not $ready) { throw 'Native backend/frontend did not become ready on Windows.' }
+            $stage = 'status'
             .\scripts\status.ps1 -Mode Native
             if ($LASTEXITCODE -ne 0) { throw 'Native status failed on Windows.' }
             if (-not (Test-Path $database)) { throw 'SQLite migration did not create the fixture database.' }
+            $stage = 'stop'
             .\scripts\stop.ps1 -Mode Native
             if ($LASTEXITCODE -ne 0) { throw 'Native stop failed on Windows.' }
             $completed = Wait-Job $job -Timeout 20
             if (-not $completed) { throw 'Launcher did not stop within 20 seconds.' }
+            $stage = 'schema preservation'
             if (-not (Test-Path $database)) { throw 'SQLite data disappeared after shutdown.' }
             python -c "import sqlite3,sys; db=sqlite3.connect(sys.argv[1]); db.execute('SELECT id FROM users LIMIT 1'); assert db.execute('SELECT version_num FROM alembic_version').fetchone()" $database
             if ($LASTEXITCODE -ne 0) { throw 'SQLite schema was not retained after shutdown.' }
+            $stage = 'sanitized report'
             python scripts/report.py --mode native
           } finally {
             .\scripts\stop.ps1 -Mode Native

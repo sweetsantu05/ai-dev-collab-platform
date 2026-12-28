@@ -4,7 +4,7 @@ PR #1 was merged into `main` at `0bf099eea3d1d19109822e7adf9580ee2f7b140f`; its 
 
 | Gate | Current evidence and remaining work |
 |---|---|
-| Backend, frontend and integration CI | The baseline `fc2fbc9` passed push run 50257101169 and PR run 50257109783. Use the [draft PR checks](https://github.com/sweetsantu05/ai-dev-collab-platform/pull/1/checks) for the proposed SHA. |
+| Backend, frontend and integration CI | The baseline `fc2fbc9` passed push run 50257101169 and PR run 50257109783. Use the [current draft PR checks](https://github.com/sweetsantu05/ai-dev-collab-platform/pull/5/checks) for the proposed Phase 4 SHA. |
 | Browser and accessibility | Collaboration transfer and revocation, project repository lifecycle, and the 390 px repository panel passed Chromium. [Release acceptance](testing/RELEASE_ACCEPTANCE.md) contains the broader historical width and theme sweep. Assistive technology and additional interaction-state coverage remain open. |
 | Functional requirements | Manager recovery and direct project repository associations are implemented. Continue project-scoped assistant retrieval, broader role coverage, incremental indexing and notification push according to the [specification audit](SPEC_AUDIT.md). |
 | Data integrity and isolation | PostgreSQL verified concurrent manager recovery, revoked writers, stale and failed migrations, pool exhaustion and temporary connection refusal. Hosted integration also checks workers, vectors and isolated restore on the proposed revision. |
@@ -20,9 +20,17 @@ Theme changes now apply matched foreground and background colors to shared butto
 
 | Integration | Prerequisites and owner verification |
 |---|---|
-| Live private GitHub | Use a dedicated read-only integration credential and an explicit test-repository allowlist. Follow the [GitHub integration setup](security/GITHUB_INTEGRATION.md), connect the authorized repo, exercise sync and indexing, revoke access, then confirm the failure is visible and the prior snapshot is preserved. GitHub OAuth itself remains unimplemented. |
+| Live private GitHub | Use a dedicated read-only integration credential and an explicit test-repository allowlist. Follow the [GitHub integration setup](security/GITHUB_INTEGRATION.md), connect the authorized repo, exercise sync and indexing, revoke access, then confirm the failure is visible and the prior snapshot is preserved. The Phase 3 GitHub OAuth identity-link flow has mocked coverage; live provider acceptance remains open and does not grant repository access. |
 | Identity federation and email | Identity federation and production SMTP delivery require adapters, provider configuration and isolated test identities. Synthetic mail capture verifies application flows. Before live acceptance, verify email ownership, delivery and link expiry with an approved test inbox. |
 | Live model and embedding adapters | Configure an approved provider and model in a staging environment. Verify explicit consent, model and tenant separation, timeouts and provider failure bounds using non-sensitive fixtures. The regression suite uses deterministic providers or mocks. |
 | Production operations | Supply staging DNS/TLS, alert destinations, off-host backup storage and representative traffic. Rehearse restore and rollback before production rollout. |
 
 The portfolio and production release decisions use different evidence. Keep the PR in draft while the agreed merge gates are open. See the [feature matrix](FEATURE_MATRIX.md) and [latest checkpoint](RESUME_WORK.md).
+
+## Phase 4 developer experience gate
+
+The development branch is `feature/developer-experience`, stacked on unmerged Phase 3 `feature/external-integrations` in [draft PR #5](https://github.com/sweetsantu05/ai-dev-collab-platform/pull/5). Do not merge it into main before its base is resolved and acceptance is reviewed. Linux Cloud checks: 192 backend tests passed with 91% coverage; Ruff and mypy passed; 13 frontend tests and build passed. Native start/migration/backup and full Docker health/worker smokes passed on synthetic data. An earlier isolated browser sweep passed 15/16; the last registration hit the existing per-IP 429 after prior focused runs, and that workflow passed separately. A fresh full browser sweep and the current exact-SHA hosted runs remain to be checked. The first Windows CI attempt at `19b8200` failed before execution on a setup-node pin typo; the correction is pushed. No result on the user's physical Windows laptop is claimed. Live external provider, off-host restore and production load/security acceptance remain open.
+
+A fresh isolated Linux Cloud browser suite has now passed 16/16 Playwright workflows in 3.0 minutes with deterministic vectors and synthetic mail. The prior shared-stack 429 did not recur. Windows smoke remains pending after fixing interpreter selection: the runner's `py.exe -3` chose Python 3.15 even though setup-python installed 3.12 on PATH.
+
+The hosted Windows native smoke passed on `5754e2623e355c78f314a4d143b73aab14c49d23` (push run `52209121857`), covering the defined PowerShell and SQLite lifecycle on a GitHub runner. The physical developer laptop remains unverified. Keep draft PR #5 open until its final exact-SHA backend, frontend and integration checks and the stacked Phase 3 dependency are reviewed.

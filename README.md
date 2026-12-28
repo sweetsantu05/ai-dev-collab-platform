@@ -26,16 +26,16 @@ FastAPI/Python 3.12, SQLAlchemy/Alembic, PostgreSQL/pgvector, Redis, RabbitMQ/Ce
 
 ## Quick start
 
-Prerequisites: Git, Docker with Compose v2 and Python 3.12+. Native development also needs uv, Node.js24 and npm.
+For native development install Git, Python 3.12–3.14, uv, Node.js 24 and npm. Docker is optional. The [quick start](docs/deployment/QUICK_START.md) covers both modes and updates.
 
 ```sh
 git clone https://github.com/sweetsantu05/ai-dev-collab-platform.git
 cd ai-dev-collab-platform
-python3 scripts/init_env.py
-docker compose up -d --build --wait
+python3 scripts/doctor.py --mode native
+sh scripts/start.sh --mode native --install
 ```
 
-Open localhost:8080, register a fresh account and create a workspace. The generated private `.env` is ignored by Git. Do not publish it. `docker compose down` preserves data; `down -v` deletes volumes. [Linux](docs/deployment/LOCAL_SETUP_LINUX.md), [Windows](docs/deployment/LOCAL_SETUP_WINDOWS.md) and [troubleshooting](docs/deployment/TROUBLESHOOTING.md) guides cover native setup and managed Cloud differences. Cloud may reserve local ports8000–8002/8080; current native development uses8010/5174. A platform CA build overlay is available without disabling TLS verification.
+Open http://127.0.0.1:5173, register an account and create a workspace. Windows: `.\scripts\start.ps1 -Install` in PowerShell. For the full stack run `sh scripts/start.sh --mode docker` or `.\scripts\start.ps1 -Mode Docker`. The launcher preserves existing private configuration and data. [Linux](docs/deployment/LOCAL_SETUP_LINUX.md), [Windows](docs/deployment/LOCAL_SETUP_WINDOWS.md) and [troubleshooting](docs/deployment/TROUBLESHOOTING.md) cover the details. Cloud may reserve the default ports; pass explicit free ports.
 
 ## Configuration and demo mode
 

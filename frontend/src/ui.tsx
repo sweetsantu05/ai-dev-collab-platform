@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { AlertCircle } from "lucide-react";
+import { serviceErrorMessage } from "./serviceErrors";
 export function Mark() {
   return (
     <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
@@ -65,7 +66,7 @@ export function ErrorNotice({
   return (
     <div className="notice" role="alert">
       <AlertCircle size={16} />
-      {error instanceof Error ? error.message : "The request failed."}
+      {serviceErrorMessage(error)}
       {retry && (
         <button type="button" onClick={retry}>
           Retry

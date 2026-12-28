@@ -1,21 +1,16 @@
-# Linux local setup
+# Linux and macOS local setup
 
-Prerequisites: Git, Docker Engine with Compose v2, Python 3.12+, uv, Node.js 24 and npm. Use the checked-in lockfiles. No paid AI service is needed.
+Install Git, Python 3.12–3.14, uv, Node.js 24 and npm. Docker Engine/Desktop with Compose v2 is optional for native work. The checked-in uv and npm locks determine project dependencies.
 
 ```sh
 git clone https://github.com/sweetsantu05/ai-dev-collab-platform.git
 cd ai-dev-collab-platform
-git switch feature/devcollab-initial-platform
-python3 scripts/init_env.py
-docker compose up -d --build --wait
+python3 scripts/doctor.py --mode native
+sh scripts/start.sh --mode native --install
 ```
 
-Open localhost:8080 yourself after startup. `.env` is generated privately and preserved on repeat runs; never commit it. Compose runs migrations before API/worker startup. PostgreSQL/Redis/RabbitMQ have internal-only ports; the web listener binds loopback. To select another port, set `WEB_PORT` for every Compose invocation. Default review is deterministic demo; embeddings are disabled. A fixture repository is explicitly synthetic.
+Open `http://127.0.0.1:5173/`. Later starts omit `--install`. Pass `--backend-port 8001 --frontend-port 5174` for conflicts. Ctrl+C stops the foreground launcher; `python3 scripts/dev.py --action status|stop|restart` manages an owned instance from another terminal. Add `--seed-demo` only when synthetic fixtures are wanted.
 
-For isolated browser acceptance, add `-f infrastructure/embedding-test.yaml -f infrastructure/test-mail.yaml` to Compose startup. These enable deterministic test vectors and private capture of synthetic verification/reset mail. They are not production email delivery. `TEST_MAIL_CAPTURE_DOCKER=1 TEST_VECTORS=1` enables the corresponding browser cases. Keep an isolated project name and use `TEST_COMPOSE_PROJECT` to match it.
+For full infrastructure, run `python3 scripts/doctor.py --mode docker`, then `sh scripts/start.sh --mode docker`. Compose runs PostgreSQL/pgvector, Redis, RabbitMQ, migration, API, worker, scheduler and frontend. Open `http://127.0.0.1:8080/`; use `--frontend-port 8081` when needed. `python3 scripts/dev.py --mode docker --action stop` preserves volumes. Monitoring is optional. Default AI is deterministic demo and embeddings are disabled. Isolated browser acceptance uses explicit `infrastructure/embedding-test.yaml` and `infrastructure/test-mail.yaml` overlays, not real providers.
 
-For source development, run `uv sync --frozen`, `uv run alembic upgrade head`, and `uv run uvicorn app.main:app --port 8000` in backend; then `npm ci` and `npm run dev` in frontend. Default SQLite is useful for basic API development but cannot verify PostgreSQL row locks or vector operations. Use one persistent private JWT_SECRET across API processes if you configure multiple workers. The root `.env` is consumed by Compose; do not assume native backend settings automatically load it.
-
-In managed Cloud, host 8000–8002/8080 may be reserved: use API8010/Vite5174 with `API_PROXY_TARGET=http://127.0.0.1:8010` and `FRONTEND_ORIGIN=http://localhost:5174`. Build through `infrastructure/cloud-build.yaml` when platform CA trust is required; preserve provided proxy/trust variables. Offer a preview only after a successful build and use the platform-supported preview mechanism.
-
-Stop with `docker compose down`. Do not add `-v` unless intentionally deleting your own disposable data. See TROUBLESHOOTING.md before recreating anything.
+In managed Cloud, reserved ports or an approved build CA may require custom ports and a local Compose override; keep TLS verification enabled. The full Cloud smoke and limits are recorded in [full infrastructure mode](FULL_INFRASTRUCTURE_MODE.md). See the [quick start](QUICK_START.md) for updating, [database recovery](DATABASE_RECOVERY.md) for migration/backup, and [troubleshooting](TROUBLESHOOTING.md) for failures. Never delete database volumes as a routine fix.

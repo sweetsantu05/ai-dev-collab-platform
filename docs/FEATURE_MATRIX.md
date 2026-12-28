@@ -1,5 +1,7 @@
 # Milestone acceptance
 
+Phase 4 native versus full-infrastructure development availability is recorded in [development capabilities](deployment/DEVELOPMENT_CAPABILITIES.md). It distinguishes keyword citations, deterministic demo AI, optional vectors and durable worker processing.
+
 Current release evidence is scoped by commit in [release acceptance](testing/RELEASE_ACCEPTANCE.md) and [resume work](RESUME_WORK.md). The theme change at `f3defe5` passed 15 local and hosted Chromium workflows and all three Actions jobs. The later review notification checkpoint passed 93 backend tests, 11 frontend tests, a production build and focused native browser checks. Historical evidence below is retained for the specific features it covers. A partial status records that some requirements remain open or need more verification.
 
 | Milestone | Scope | Status | Evidence and remaining acceptance |
@@ -26,7 +28,7 @@ Current release evidence is scoped by commit in [release acceptance](testing/REL
 |20|Advanced reliability, job reconciliation and operational diagnostics.|PARTIALLY_VERIFIED|bounded beat reconciliation, attempt fencing, simulated exit and real scheduled abandoned-state recovery tested; dedicated actual SIGKILL recovery verified; broader operational failure matrix pending.|
 |21|Prometheus, Grafana and sample alerting.|PARTIALLY_VERIFIED|observability.py, Prometheus/Grafana configs exist; authenticated scrape/config/alerts and dashboard provisioning pass; datasource upstream 403 in this managed environment blocks complete acceptance.|
 |22|Performance optimization and expanded security validation.|PARTIALLY_VERIFIED|91 backend tests after channel read cursors (69 at de3a3fb); 85% coverage from the earlier security measurement; native body/error/header hardening, dependency/secret audits and real Redis outage check pass; broader performance/penetration audit pending.|
-|23|Expanded automated testing, E2E regression and defect remediation.|PARTIALLY_VERIFIED|Regression suites expanded; latest evidence in DEVELOPMENT_PROGRESS.md; 10 frontend tests; historical all14 Docker browser workflows passed; broader regression coverage pending.|
+|23|Expanded automated testing, E2E regression and defect remediation.|PARTIALLY_VERIFIED|Linux Cloud regression passed 192 backend tests at 91% app coverage, 13 frontend tests/build and all 16 isolated Docker browser workflows with synthetic mail/deterministic vectors. Hosted exact-SHA CI and broader production acceptance remain separate; see DEVELOPMENT_PROGRESS.md.|
 |24|Production deployment preparation and detailed learning documentation.|PARTIALLY_VERIFIED|Architecture/API/security/test/platform deployment guides and structured learning chapters added; guarded logical restore rehearsal passes. No production deployment/off-host recovery claim.|
 |25|Interview handbook, code walkthroughs, exercises, resume guidance and final demonstration.|PARTIALLY_VERIFIED|Project-specific pitches, ~44 detailed interview prompts, scenario/live-coding practice, exercises, code walkthrough and actual demo guide added. Not the complete suggested 150-question curriculum; no final release claim.|
 
@@ -35,3 +37,7 @@ Detailed requirement-group dispositions and explicit gaps: [SPEC_AUDIT.md](SPEC_
 The assigned-work portion of milestones 5 and 6 now has a dedicated My Work route. Its server-scoped listing and pagination pass backend tests, and its navigation, refresh, status states and sampled light/dark accessibility pass Chromium against the native test stack. These milestones remain partially verified. The remaining status classifications are tracked in SPEC_AUDIT.md and RESUME_WORK.md.
 
 Milestone 12 now includes review completion/failure deep links, deduplication, and revoked/deleted destination handling through the current inbox authorization and review lookup. The broader invitation, issue, sprint and repository event matrix remains partially implemented.
+
+## Developer modes (Phase 4)
+
+The [development capability matrix](deployment/DEVELOPMENT_CAPABILITIES.md) distinguishes native SQLite and full PostgreSQL/worker operation. Native covers accounts, workspace/project/issue/sprint management, authorized collaboration, knowledge, analytics, repository fixtures and deterministic demo AI. It has no pgvector search or crash-durable Celery worker. Full mode provides the infrastructure, but real providers still require explicit configuration and acceptance. `scripts/doctor.py` reports local prerequisites; `scripts/dev.py` manages owned startup and stop. Neither mode establishes a production release or live provider acceptance.

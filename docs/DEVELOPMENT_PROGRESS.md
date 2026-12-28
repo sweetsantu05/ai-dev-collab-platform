@@ -565,3 +565,95 @@ Repository connection `81d5d80` passed both hosted runs, including the Docker in
 ### Phase 3 durable webhooks
 
 Incremental indexing `d2453da` passed both hosted runs, including Docker integration. The signed receiver now commits bounded event metadata before background dispatch. A fenced worker and beat reconciler process push, pull request and repository change signals without using payload content as source data. Current connection authorization is rechecked; delayed events after a successful sync are ignored. Owners/admins can inspect sanitized delivery diagnostics. Migration 220 marks old delivery rows succeeded. The exact-body HMAC and duplicate constraints remain in force. Full local backend passed 167 tests at 91% coverage; focused signing/worker tests, Ruff, mypy and disposable SQLite migration round trip pass. [Processing contract](integrations/WEBHOOK_PROCESSING.md). Live GitHub delivery and the exact-SHA hosted webhook checks remain pending.
+
+### Phase 4 developer experience audit
+
+Branch `feature/developer-experience` starts at verified Phase 3 webhook head `f99e0f6`; push and PR runs 52138716513/52138720859 passed. Phase 3 PR #4 remains draft and unmerged, with later integration and live acceptance work open. Source audit found no non-mutating preflight or launcher-owned process lifecycle, a native relative SQLite URL and ephemeral default JWT key, manual migrations, stale Docker-first Windows branch instructions and no Windows runner evidence. The [DX audit](deployment/DEVELOPER_EXPERIENCE_AUDIT.md) lists the mode contracts and ordered work. No runtime behavior changed in this documentation checkpoint.
+
+### Phase 4 environment doctor
+
+Added a standard-library native/Compose preflight with human and JSON reports and a thin PowerShell 5.1 wrapper. It checks executable and runtime availability, lockfiles and installed dependencies, disk, native JWT presence, SQLite/PostgreSQL migration state, ports, Docker engine/Compose/WSL and optional AI capabilities. Read-only SQLite and sanitized subprocess probes do not emit credentials. Five isolated tests cover revision checks without database writes, occupied/invalid ports, secret redaction, source-head parsing and missing tools. Both modes were executed on Linux Cloud; no Windows execution claim. The audit checkpoint `c38aaa4` passed hosted push and PR runs. Doctor checkpoint `b7b2dd9` is pushed.
+
+### Phase 4 configuration profiles
+
+Added a separate native development example with SQLite, demo AI, disabled embeddings and local jobs. The existing exclusive-create initializer now accepts `--mode native` for an ignored `.env.native` and preserves the default Compose `.env` behavior. Compose explicitly passes `APP_ENV`, and [profile documentation](deployment/CONFIGURATION_PROFILES.md) explains process precedence, optional integration credentials, background limits and secret handling. An isolated initializer test verifies fresh keys, private file permissions on POSIX and non-overwrite behavior. The shared launcher loads the native profile in the next checkpoint.
+
+### Phase 4 native launcher
+
+Added a Python orchestration entry point and thin PowerShell wrapper. Native startup checks dependencies and ports, generates a private profile once, takes a consistent online SQLite backup before Alembic under an exclusive migration lock, starts module-based Uvicorn and Vite, waits for both HTTP readiness checks, and stops only processes it created on Ctrl+C. Installs require `--install`/`-Install`. Service logs stay in an ignored, rotated directory, with API access logging disabled to avoid sensitive URL capture. Nine focused DX tests passed with Ruff and mypy. A real Linux Cloud smoke against a disposable SQLite database and alternate ports reached both HTTP endpoints and exited cleanly. Windows PowerShell execution remains unverified.
+
+### Phase 4 cross-platform startup
+
+The same Python launcher now handles native and full Compose modes, with a thin POSIX shell wrapper. Docker startup validates the engine, Compose v2 and private settings, starts the existing stack with bounded health waiting, then checks container API readiness and the published frontend. It keeps monitoring optional and leaves named volumes untouched. Mode-specific default ports are unit tested. The native frontend origin was corrected to match the browser's `127.0.0.1` host, preserving auth and CORS behavior. A full Docker launcher smoke passed on Linux Cloud with a temporary CA BuildKit secret overlay: container API readiness, web root and proxied health returned 200. Normal Cloud image build failed TLS validation without the session CA; no application settings or TLS controls were weakened. Services were stopped, retaining volumes.
+
+### Phase 4 process lifecycle
+
+Native status and stop now authenticate to a loopback control socket owned by the running launcher. Only the launcher sends signals to processes it created; stale records are removed only when the recorded process is absent. A live unresponsive record produces a safe error. Docker status and stop address only the repository's Compose project and preserve volumes. Linux Cloud smokes started a temporary database stack, confirmed status, rejected repeated startup, requested stop, and verified restart handoff to a new launcher. Both launchers exited 0 and removed state. PowerShell wrappers were added but remain untested on Windows.
+
+### Phase 4 database migration reliability
+
+Native startup inspects an existing SQLite file read-only for Alembic revision and required users table. A current schema skips backup and migration; fresh, unversioned and pending schemas use the existing exclusive migration lock and recheck readiness afterward. Existing files receive a consistent online backup first, including WAL commits. The launcher classifies migration locks, file access, disk exhaustion and unknown revisions without emitting raw tool output. Backup files are Git ignored. [Recovery guidance](deployment/DATABASE_RECOVERY.md) explains safe next steps. Linux Cloud smokes confirmed zero backups for a current schema and one backup plus retained synthetic data for a pending migration. Fourteen focused DX tests pass, including synthetic revision mismatch and secret redaction.
+
+### Phase 4 lightweight native mode
+
+The [development capability matrix](deployment/DEVELOPMENT_CAPABILITIES.md) identifies working SQLite flows, local in-process jobs, optional provider integrations and features requiring the full PostgreSQL/pgvector/Redis/RabbitMQ/Celery stack. Native startup now rejects a Celery job configuration without a worker and checks explicit OpenAI and embedding settings before launching. A representative native backend suite passed 69 tests across identity, work, collaboration, knowledge, AI, repository jobs and analytics; Ruff and mypy passed. This does not enable a production fallback or equate deterministic demo embeddings with semantic embeddings.
+
+### Phase 4 service error recovery
+
+The shared frontend error notice now maps database, background worker, AI provider, repository, semantic search and generic 5xx failures to bounded user messages. Network loss has a connection hint; development builds may show the local doctor command, while production hides internal setup guidance. Existing validation errors remain specific. Three new unit cases cover redaction and classification; 13 frontend tests and the TypeScript/Vite production build passed.
+
+### Phase 4 dependency installation reliability
+
+The native launcher validates a Node release compatible with the frontend lockfile, verifies backend imports and the complete npm package tree, and never installs unless `--install`/`-Install` is given. Fixed error categories cover Windows file locks, disk exhaustion, TLS trust and engine mismatches without printing raw package tool output. [Recovery guidance](deployment/DEPENDENCY_RECOVERY.md) retains security controls and uses module-based Python entry points. Sixteen focused DX tests, Ruff and mypy pass on Linux Cloud. Windows remains unexecuted.
+
+### Phase 4 synthetic demo initialization
+
+Native `--seed-demo`/`-SeedDemo` explicitly prepares an ignored local mail capture and private random credentials, then invokes the existing API seed after readiness. It rejects production or live AI and uses no real external repository or paid provider. Two Linux Cloud runs against one disposable SQLite database both completed and preserved one synthetic workspace, project and review, four issues and two sprints. The [five-minute walkthrough](DEMO_WALKTHROUGH.md) uses the real seeded UI. Seventeen focused DX tests and Ruff pass.
+
+### Phase 4 startup logging and diagnostics
+
+The launcher records timestamped mode, dependency, migration, backend/frontend readiness, PID and safe failure events in an ignored startup log with 2 MiB rotation. The existing API/Vite logs rotate too. `scripts/report.py` writes a reviewable JSON report using read-only doctor findings and the checkout SHA, without configuration values or raw logs. A Linux Cloud startup produced the expected event sequence; a report with a sentinel secret produced 21 findings and omitted the secret. Nineteen focused DX tests, Ruff and mypy pass. The [diagnostics guide](deployment/LOCAL_DIAGNOSTICS.md) explains privacy limits.
+
+### Phase 4 low-resource development
+
+Added a read-only footprint utility that lists this checkout's generated dependency, build, test and log sizes without following symlinks or deleting data. Linux Cloud file bytes were 243 MiB backend environment, 207 MiB frontend dependencies and 1.5 MiB frontend build; Docker reported about 1.67 GB images, 966 MB build cache and 122 MB volumes across its daemon. The [resource guide](deployment/LOW_RESOURCE_DEVELOPMENT.md) marks these as Cloud observations and explains why native mode uses fewer services. An isolated test verified that a synthetic database and generated files remain intact.
+
+### Phase 4 hosted browser regression repair
+
+Hosted `d135334` backend/frontend jobs passed, but both integration jobs failed the unchanged workspace Playwright assertion that an injected 503 `Synthetic save failure` remains visible after a failed board move. The generic service-error fallback hid it. Added a bounded public-detail rule that retains the synthetic phrase while excluding paths, URLs, credential-like text and long details. The unchanged workspace browser workflow passed 1/1 in 45.8 seconds on Linux Cloud using the full synthetic mail/embedding Compose stack and matching `localhost` origin. Frontend unit tests and production build pass. Recheck hosted exact-SHA CI after push.
+
+### Phase 4 Compose readiness
+
+The frontend now waits for backend health and has its own in-container HTTP health check, bypassing the Cloud proxy for loopback. The shared Docker launcher also requires a Celery worker ping before reporting success. Compose config parsed, and a full Linux Cloud launcher startup on port 18789 passed with a temporary BuildKit CA secret overlay. Frontend health was `healthy`, worker ping returned `pong`, and launcher stop preserved volumes. The full local browser sweep passed 15/16; the one account registration was rate-limited after prior focused runs on the same stack. The focused workspace workflow passed separately; security limits and assertions are unchanged.
+
+### Phase 4 automated startup failures
+
+Added focused cases for unsupported Python, low disk, missing tools/locked dependencies, migration failure redaction, backend timeout and frontend early exit. The [startup failure matrix](testing/STARTUP_FAILURE_MATRIX.md) maps these to prior SQLite, port, lifecycle, space-path and secret tests. Twenty-five focused DX tests, Ruff and mypy pass on Linux Cloud. Real Windows execution remains pending the new hosted runner job.
+
+### Phase 4 Windows CI smoke definition
+
+Added a focused hosted Windows native job with PowerShell 5.1, Python 3.12, Node 24, locked dependency installs, the DX test suite, production frontend build, doctor, temporary SQLite migration and backend/frontend HTTP checks, plus status, stop and post-stop schema preservation. The [CI contract](testing/WINDOWS_NATIVE_CI.md) separates runner verification from the user's physical laptop. YAML parsing passed locally; the hosted job has not executed yet.
+
+### Phase 4 hosted Windows setup correction
+
+At `19b8200`, the hosted Windows job failed before running commands because its pinned `actions/setup-node` SHA was unresolvable. Corrected it to the SHA already used by the passing frontend job. Linux backend and frontend regression remains in progress; no Windows runtime claim yet.
+
+### Phase 4 comprehensive local regression
+
+On Linux Cloud, `uv sync --frozen` and `uv run pytest -q --cov=app` passed 192 tests at 91% application coverage. `uv run ruff check app tests migrations` and `uv run mypy app --ignore-missing-imports` passed. `npm ci` passed using a writable Cloud cache after the default `/home/agent/.npm` path was unavailable; `npm test -- --run` passed 13 tests and `npm run build` passed. The default-cache failure is environment specific. Browser and hosted exact-SHA outcomes are tracked separately.
+
+### Windows doctor diagnostic follow-up
+
+At `aabe155`, the hosted Windows job reached its PowerShell smoke step after successful dependency installation, focused tests and build. At `649148d`, stage annotations identified the doctor as the failure. Added annotations for the doctor's sanitized FAIL finding names/details so the next run can distinguish a runtime, dependency, configuration, database or port issue without printing private values.
+
+### Phase 4 browser and Windows interpreter follow-up
+
+A fresh isolated Linux Cloud Compose stack with synthetic mail and deterministic vectors passed all 16 Chromium Playwright workflows in 3.0 minutes. This includes the workspace test that earlier encountered a shared-stack registration rate limit. No rate limit or assertion changed. Hosted Windows `dd4f3f1` failed only its PowerShell smoke after setup, locked installs, focused tests and build passed; the sanitized doctor finding was Python 3.15.3. Shared PowerShell interpreter selection now prefers a supported PATH Python and falls back to explicit supported launcher versions. Await an exact-SHA hosted run before claiming Windows runtime compatibility.
+
+### Phase 4 hosted Windows smoke passed
+
+Push run `52209121857` passed `windows-native` on exact SHA `5754e2623e355c78f314a4d143b73aab14c49d23`. It exercised locked installs, focused DX tests, frontend build, PowerShell doctor/start/status/stop, HTTP readiness and SQLite schema preservation with spaces in the path. This verifies only the GitHub Windows runner. Local Linux Cloud full browser regression passed 16/16. Final documentation checkpoint CI remains pending.
+
+### Phase 4 release documentation correction
+
+The release checklist now points to current draft PR #5 and describes Phase 3's mocked GitHub OAuth identity-link flow accurately. The feature matrix's regression row records the executed 192/13/16 local counts while retaining broader acceptance as open. No application logic changed.

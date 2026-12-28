@@ -649,3 +649,7 @@ At `aabe155`, the hosted Windows job reached its PowerShell smoke step after suc
 ### Phase 4 browser and Windows interpreter follow-up
 
 A fresh isolated Linux Cloud Compose stack with synthetic mail and deterministic vectors passed all 16 Chromium Playwright workflows in 3.0 minutes. This includes the workspace test that earlier encountered a shared-stack registration rate limit. No rate limit or assertion changed. Hosted Windows `dd4f3f1` failed only its PowerShell smoke after setup, locked installs, focused tests and build passed; the sanitized doctor finding was Python 3.15.3. Shared PowerShell interpreter selection now prefers a supported PATH Python and falls back to explicit supported launcher versions. Await an exact-SHA hosted run before claiming Windows runtime compatibility.
+
+### Phase 4 hosted Windows smoke passed
+
+Push run `52209121857` passed `windows-native` on exact SHA `5754e2623e355c78f314a4d143b73aab14c49d23`. It exercised locked installs, focused DX tests, frontend build, PowerShell doctor/start/status/stop, HTTP readiness and SQLite schema preservation with spaces in the path. This verifies only the GitHub Windows runner. Local Linux Cloud full browser regression passed 16/16. Final documentation checkpoint CI remains pending.

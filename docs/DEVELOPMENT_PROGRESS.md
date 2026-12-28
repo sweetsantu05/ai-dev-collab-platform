@@ -609,3 +609,7 @@ The native launcher validates a Node release compatible with the frontend lockfi
 ### Phase 4 synthetic demo initialization
 
 Native `--seed-demo`/`-SeedDemo` explicitly prepares an ignored local mail capture and private random credentials, then invokes the existing API seed after readiness. It rejects production or live AI and uses no real external repository or paid provider. Two Linux Cloud runs against one disposable SQLite database both completed and preserved one synthetic workspace, project and review, four issues and two sprints. The [five-minute walkthrough](DEMO_WALKTHROUGH.md) uses the real seeded UI. Seventeen focused DX tests and Ruff pass.
+
+### Phase 4 startup logging and diagnostics
+
+The launcher records timestamped mode, dependency, migration, backend/frontend readiness, PID and safe failure events in an ignored startup log with 2 MiB rotation. The existing API/Vite logs rotate too. `scripts/report.py` writes a reviewable JSON report using read-only doctor findings and the checkout SHA, without configuration values or raw logs. A Linux Cloud startup produced the expected event sequence; a report with a sentinel secret produced 21 findings and omitted the secret. Nineteen focused DX tests, Ruff and mypy pass. The [diagnostics guide](deployment/LOCAL_DIAGNOSTICS.md) explains privacy limits.

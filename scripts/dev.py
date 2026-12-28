@@ -399,6 +399,18 @@ def rotate_log(path: Path) -> None:
         path.replace(path.with_name(path.name + ".1"))
 
 
+def log_event(message: str) -> None:
+    """Record only launcher-authored status text; never raw tool output or configuration."""
+    try:
+        LOGS.mkdir(parents=True, mode=0o700, exist_ok=True)
+        path = LOGS / "startup.log"
+        rotate_log(path)
+        with path.open("a", encoding="utf-8") as stream:
+            stream.write(f"{datetime.now(UTC).isoformat()} {message}\n")
+    except OSError:
+        print("Warning: startup log is unavailable; check disk space and checkout permissions.", file=sys.stderr)
+
+
 def write_state(record: dict) -> None:
     STATE.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
     temporary = STATE.with_name(STATE.name + "." + secrets.token_hex(6) + ".tmp")
@@ -444,6 +456,7 @@ def native_start(frontend_port: int, backend_port: int, install: bool, seed_demo
     check_port(backend_port)
     check_port(frontend_port)
     backend_python, npm = ensure_dependencies(env, install)
+    log_event("Native dependencies validated; locked install " + ("requested" if install else "not requested") + ".")
     env["FRONTEND_ORIGIN"] = f"http://127.0.0.1:{frontend_port}"
     env["API_PROXY_TARGET"] = f"http://127.0.0.1:{backend_port}"
     LOGS.mkdir(parents=True, mode=0o700, exist_ok=True)
@@ -461,8 +474,10 @@ def native_start(frontend_port: int, backend_port: int, install: bool, seed_demo
             if database_state(database) != "ready":
                 raise StartError("Migration returned success but schema readiness still fails. Preserve the database and inspect Alembic history.")
             print("Alembic migration completed and schema verified.")
+            log_event("Native migration completed and schema verified.")
         else:
             print("SQLite schema already matches the checked-out Alembic head.")
+            log_event("Native SQLite schema matches the checked-out migration head.")
     backend: subprocess.Popen[bytes] | None = None
     frontend: subprocess.Popen[bytes] | None = None
     server: socket.socket | None = None
@@ -476,17 +491,20 @@ def native_start(frontend_port: int, backend_port: int, install: bool, seed_demo
                                        stdout=backend_log, stderr=subprocess.STDOUT,
                                        **process_group_options())
             wait_http(f"http://127.0.0.1:{backend_port}/health/ready", backend, "Backend")
+            log_event(f"Native backend ready; PID {backend.pid}; port {backend_port}.")
             frontend = subprocess.Popen([npm, "run", "dev", "--", "--host", "127.0.0.1", "--port",
                                          str(frontend_port), "--strictPort"], cwd=FRONTEND, env=env,
                                         stdout=frontend_log, stderr=subprocess.STDOUT,
                                         **process_group_options())
             wait_http(f"http://127.0.0.1:{frontend_port}/", frontend, "Frontend")
+            log_event(f"Native frontend ready; PID {frontend.pid}; port {frontend_port}.")
             if seed_demo:
                 env["DEVCOLLAB_DEMO_API"] = f"http://127.0.0.1:{backend_port}/api/v1"
                 run_checked([str(backend_python), str(ROOT / "scripts" / "seed_demo.py"),
                              "--api-url", env["DEVCOLLAB_DEMO_API"]], cwd=BACKEND, env=env,
                             label="Demo seed", timeout=120)
                 print("Synthetic demo data is ready. No live provider or external repository was contacted.")
+                log_event("Synthetic local demo seed completed.")
             server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             server.bind(("127.0.0.1", 0))
             server.listen(2)
@@ -506,6 +524,7 @@ def native_start(frontend_port: int, backend_port: int, install: bool, seed_demo
                 stop_process(frontend)
             if backend:
                 stop_process(backend)
+            log_event("Native launcher-owned services stopped.")
 
 
 def docker_start(web_port: int, override: Path | None = None) -> None:
@@ -529,6 +548,7 @@ def docker_start(web_port: int, override: Path | None = None) -> None:
     run_checked([*compose, "config", "--quiet"], cwd=ROOT, env=env,
                 label="Compose configuration", timeout=15)
     print("Starting application-owned Compose services and waiting for health checks...")
+    log_event("Full infrastructure Compose startup requested; monitoring remains optional.")
     run_checked([*compose, "up", "--detach", "--build", "--wait", "--wait-timeout", "180"],
                 cwd=ROOT, env=env, label="Compose startup", timeout=900)
     run_checked([*compose, "exec", "-T", "backend", "python", "-c",
@@ -541,6 +561,7 @@ def docker_start(web_port: int, override: Path | None = None) -> None:
     except (OSError, urllib.error.URLError) as exc:
         raise StartError("Compose frontend is unavailable. Inspect docker compose ps and logs.") from exc
     print(f"Full infrastructure ready: http://127.0.0.1:{web_port}/")
+    log_event(f"Full infrastructure backend and frontend ready; web port {web_port}.")
     print("Use docker compose stop to stop only this project's services; named volumes are preserved.")
 
 
@@ -583,6 +604,7 @@ def main() -> int:
     parser.add_argument("--seed-demo", action="store_true", help="Seed synthetic data in native development mode")
     parser.add_argument("--compose-override", type=Path, help="Optional local Compose overlay for build trust or ports")
     args = parser.parse_args()
+    log_event(f"Launcher {args.action} requested in {args.mode} mode; PID {os.getpid()}.")
     try:
         if args.mode == "docker":
             if args.seed_demo:
@@ -611,9 +633,11 @@ def main() -> int:
                 native_start(args.frontend_port or 5173, args.backend_port, args.install, args.seed_demo)
     except KeyboardInterrupt:
         print("Stopping launcher-owned services.")
+        log_event("Launcher interrupted; owned services stopped.")
         return 0
     except StartError as exc:
         print(f"Startup failed: {exc}", file=sys.stderr)
+        log_event(f"Launcher failed: {exc}")
         return 2
     return 0
 

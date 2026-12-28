@@ -146,3 +146,12 @@ def test_demo_credentials_are_private_and_reused(tmp_path: Path, monkeypatch):
         assert credentials.stat().st_mode & 0o077 == 0
     with pytest.raises(launcher.StartError, match="development"):
         launcher.prepare_demo({"APP_ENV": "production", "AI_PROVIDER": "demo"})
+
+
+def test_startup_log_is_rotated(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(launcher, "LOGS", tmp_path)
+    log = tmp_path / "startup.log"
+    log.write_bytes(b"x" * (2 * 1024 * 1024 + 1))
+    launcher.log_event("Synthetic readiness reached")
+    assert (tmp_path / "startup.log.1").is_file()
+    assert "Synthetic readiness reached" in log.read_text()

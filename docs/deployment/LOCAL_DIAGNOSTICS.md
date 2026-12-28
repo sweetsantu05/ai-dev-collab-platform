@@ -1,0 +1,7 @@
+# Local startup logs and shareable diagnostics
+
+The launcher writes bounded, timestamped events to ignored `.devcollab/logs/startup.log`. Native API and Vite output go to `backend.log` and `frontend.log` in the same directory. Each log rotates after 2 MiB to one `.1` predecessor, limiting ordinary local growth. The event log records mode, dependency validation, migration outcome, readiness, application-owned PIDs and safe failure categories. The backend runs without request access logging so URLs containing one-time tokens are not captured there. Keep the log directory private; application exception traces may still need review before sharing.
+
+Run `python scripts/report.py --mode native` or `python scripts/report.py --mode docker`. It writes ignored `.devcollab/diagnostics.json` with the checkout commit and the doctor's sanitized preflight findings. It excludes raw tool output, configuration values, credentials, prompts, repository content and application logs. Review the file before sending it to another person. `python scripts/doctor.py --mode native --json` prints the same class of read-only findings to a terminal for automation.
+
+When startup fails, first read the fixed launcher error and run the doctor. If a service exited after launch, inspect only the corresponding local log, remove any private details before sharing, and retry after correcting the cause. The report does not alter configuration or databases.

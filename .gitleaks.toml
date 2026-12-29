@@ -10,3 +10,10 @@ regexTarget = "line"
 regexes = [
   '''Add scoped identity/installation and credential records with an externally supplied encryption key, key version, expiry/revocation metadata and no plaintext API fields''',
 ]
+
+[[rules.allowlists]]
+description = "An already-pushed portfolio settings test used this nonoperational synthetic signing string"
+regexTarget = "line"
+regexes = [
+  '''"jwt_secret": "a-long-private-signing-secret-with-40-characters"''',
+]

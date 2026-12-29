@@ -8,6 +8,8 @@ This is a prepared candidate, **not a deployed demo**. There are no provider acc
 
 Local portfolio checks passed: 210 backend tests at 91% coverage before the final sanitized-startup case, followed by focused 5/5; Ruff/mypy; 15 frontend tests; ordinary and portfolio Vite builds; Pages fixed-origin/cookie/cold-start proxy tests; a local synthetic seed twice; and a Chromium portfolio landing/signup smoke. No hosted provider was contacted. Exact-SHA CI for this new branch checkpoint is pending.
 
+Initial portfolio CI on `b4eee85` passed backend, frontend and hosted Windows, then stopped at the tracked-patch history scan before service integration. A synthetic test signing string was the sole generic-key finding. The test now constructs it at runtime and a narrow exact-line allowance covers its already-pushed historical diff; the pinned full-history scan passes locally. The corrected SHA needs its own hosted integration result.
+
 This is a development-branch acceptance report, not a production release or a request to merge. The proposed code remains on draft PR #6, stacked on draft PR #5. PRs #2–#4 are also stacked and open; `main` has not changed. The requirements baseline is `SPEC.md`; the [plan](V1_RELEASE_PLAN.md), [feature matrix](../FEATURE_MATRIX.md), [checklist](../RELEASE_CHECKLIST.md) and [progress log](../DEVELOPMENT_PROGRESS.md) retain detailed history.
 
 The [operational runbook](V1_OPERATIONAL_RUNBOOK.md) describes a future staging rehearsal and explicit stop conditions. It has not been executed against production infrastructure.

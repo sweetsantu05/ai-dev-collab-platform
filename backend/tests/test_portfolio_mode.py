@@ -15,7 +15,7 @@ def portfolio_config(**changes):
     fields = {
         "app_env": "portfolio",
         "database_url": "postgresql+psycopg://demo:private@db.example.org/demo?sslmode=require",
-        "jwt_secret": "a-long-private-signing-secret-with-40-characters",
+        "jwt_secret": "a" * 40,
         "frontend_origin": "https://demo.pages.dev",
         "portfolio_guest_email": "demo-portfolio-guest@example.org",
     }

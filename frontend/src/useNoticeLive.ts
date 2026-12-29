@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { liveUrl } from './deployment';
 
 type NoticeState = { type: 'notices'; revision: number; total: number; unread: number };
 
@@ -21,8 +22,7 @@ export function useNoticeLive(workspace: string | undefined, token: string) {
     let revision = -1, total = -1, unread = -1;
     let socket: WebSocket | undefined;
     const connect = () => {
-      const url = new URL(`/api/v1/workspaces/${workspace}/notifications/live`, location.href);
-      url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const url = liveUrl(`/api/v1/workspaces/${workspace}/notifications/live`);
       const ws = new WebSocket(url);
       socket = ws;
       ws.onopen = () => {

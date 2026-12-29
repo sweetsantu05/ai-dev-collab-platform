@@ -69,6 +69,8 @@ The [engineering analytics guide](docs/ENGINEERING_ANALYTICS.md) explains the me
 
 No production deployment is claimed. Read [production preparation](docs/deployment/PRODUCTION_DEPLOYMENT.md), [backup/recovery](docs/deployment/BACKUP_AND_RECOVERY.md), [threat model](docs/security/THREAT_MODEL.md), [permission matrix](docs/security/PERMISSION_MATRIX.md) and [security review](docs/security/SECURITY_REVIEW.md). Report vulnerabilities privately to the repository owner through GitHub private reporting if available; do not post credentials or exploit details publicly.
 
+The [₹0 portfolio guide](docs/deployment/ZERO_BUDGET_PORTFOLIO.md) describes a conditional Cloudflare Pages, Render Free and Neon Free read-only synthetic demo. It is prepared locally and has no verified public URL; the full application remains available through the local workflows above.
+
 Known gaps include live GitHub OAuth and private credential acceptance, authorized repository discovery, real mail, large incremental indexing, autonomous model tool selection, historical analytics and complete load/accessibility/security acceptance. Managed Cloud Grafana datasource queries currently receive upstream403; scrape/config/provisioning checks pass separately. A local logical backup restore rehearsal does not certify production off-host/PITR recovery.
 
 Start the [learning handbook](docs/learning/00_START_HERE.md), [interview practice](docs/interview/00_PROJECT_PITCH.md) and [demo walkthrough](docs/DEMO_WALKTHROUGH.md). Contributions should use a development branch, preserve tenant checks/transaction boundaries, include behavioral negative tests, update the matrix/progress and use synthetic providers. Explain AI assistance honestly and never claim unverified production outcomes.

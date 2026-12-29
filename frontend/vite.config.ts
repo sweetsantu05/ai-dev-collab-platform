@@ -11,5 +11,5 @@ export default defineConfig({
       },
     },
   },
-  test: { environment: "jsdom", include: ["tests/**/*.test.tsx"] },
+  test: { environment: "jsdom", include: ["tests/**/*.test.tsx", "tests/pagesProxy.test.js"] },
 });

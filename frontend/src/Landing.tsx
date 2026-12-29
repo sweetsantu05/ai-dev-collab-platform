@@ -19,6 +19,7 @@ import {
 import { Brand } from "./ui";
 import { PublicHeader } from "./PublicLayout";
 import { useAppearance } from "./Appearance";
+import { portfolioDemo } from "./deployment";
 import "./styles/marketing.css";
 const previews = [
   {
@@ -96,13 +97,13 @@ export default function Landing() {
               <br />
               with shared <em>context.</em>
             </h1>
-            <p>
-              Plan the work, understand the code, and keep the conversation
-              connected. One considered workspace for your engineering team.
+            <p>{portfolioDemo
+              ? "Explore a read-only workspace with synthetic data. The complete application is available in the local Docker setup."
+              : "Plan the work, understand the code, and keep the conversation connected. One considered workspace for your engineering team."}
             </p>
             <div className="actions">
-              <Link className="primary" to="/register">
-                Create your workspace
+              <Link className="primary" to={portfolioDemo ? "/login" : "/register"}>
+                {portfolioDemo ? "Explore read-only demo" : "Create your workspace"}
                 <ArrowUpRight size={17} />
               </Link>
               <a className="hero-secondary" href="#product">
@@ -262,8 +263,8 @@ export default function Landing() {
             Start with the next thing worth building
           </span>
           <h2>Your team. In the same flow.</h2>
-          <Link className="primary" to="/register">
-            Get started
+          <Link className="primary" to={portfolioDemo ? "/login" : "/register"}>
+            {portfolioDemo ? "Explore read-only demo" : "Get started"}
             <ArrowUpRight size={17} />
           </Link>
         </section>

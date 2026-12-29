@@ -1,5 +1,13 @@
 # V1 release readiness report
 
+## Zero-budget portfolio preparation
+
+The [₹0 deployment guide](../deployment/ZERO_BUDGET_PORTFOLIO.md) proposes Cloudflare Pages static frontend plus same-origin REST Function proxy, a conditional Render Free FastAPI web process, and Neon Free PostgreSQL/pgvector. A synthetic verified guest gets a one-hour read-only session; public registration, password login, recovery, invitations, writes, paid AI, SMTP and external GitHub are disabled in the portfolio profile. The full Docker topology stays in source for local work. This profile has no dedicated RabbitMQ/Celery worker or scheduler; public guests cannot start jobs, and private-owner maintenance is local only.
+
+This is a prepared candidate, **not a deployed demo**. There are no provider accounts or public URLs in this task. Published Cloudflare/Neon source limits were checked on 2026-12-29; Render's official Free page returned HTTP 403 from the Cloud environment, so its current Free terms and card requirement remain unverified. A card or billing prompt stops the plan. A real Pages→Render→Neon browser journey and persistent Free-tier operation remain acceptance gates.
+
+Local portfolio checks passed: 210 backend tests at 91% coverage before the final sanitized-startup case, followed by focused 5/5; Ruff/mypy; 15 frontend tests; ordinary and portfolio Vite builds; Pages fixed-origin/cookie/cold-start proxy tests; a local synthetic seed twice; and a Chromium portfolio landing/signup smoke. No hosted provider was contacted. Exact-SHA CI for this new branch checkpoint is pending.
+
 This is a development-branch acceptance report, not a production release or a request to merge. The proposed code remains on draft PR #6, stacked on draft PR #5. PRs #2–#4 are also stacked and open; `main` has not changed. The requirements baseline is `SPEC.md`; the [plan](V1_RELEASE_PLAN.md), [feature matrix](../FEATURE_MATRIX.md), [checklist](../RELEASE_CHECKLIST.md) and [progress log](../DEVELOPMENT_PROGRESS.md) retain detailed history.
 
 The [operational runbook](V1_OPERATIONAL_RUNBOOK.md) describes a future staging rehearsal and explicit stop conditions. It has not been executed against production infrastructure.

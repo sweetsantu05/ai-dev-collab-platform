@@ -4,19 +4,22 @@ import secrets
 from collections.abc import Iterator
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlsplit
 
 from email_validator import EmailNotValidError, validate_email
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings
 from sqlalchemy import create_engine, event
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 
 class Settings(BaseSettings):
     database_url: str = "sqlite:///./devcollab.db"
     jwt_secret: SecretStr | None = None
-    app_env: Literal["development", "test", "production"] = "development"
+    app_env: Literal["development", "test", "production", "portfolio"] = "development"
     frontend_origin: str = "http://localhost:5173"
+    portfolio_guest_email: str | None = None
     mail_capture_dir: str | None = None
     smtp_host: str | None = None
     smtp_port: int = Field(default=587, ge=1, le=65535)
@@ -39,6 +42,26 @@ class Settings(BaseSettings):
                 )
             if not self.smtp_host or not self.smtp_from:
                 raise ValueError("Production requires SMTP_HOST and SMTP_FROM")
+        if self.app_env == "portfolio":
+            origin = urlsplit(self.frontend_origin)
+            if (not self.jwt_secret or not self.database_url.startswith("postgresql+psycopg://")
+                    or origin.scheme != "https" or not origin.hostname
+                    or origin.username or origin.password
+                    or origin.path not in {"", "/"} or origin.query or origin.fragment):
+                raise ValueError("Portfolio requires PostgreSQL, JWT_SECRET and an exact HTTPS FRONTEND_ORIGIN")
+            if (self.mail_capture_dir or self.smtp_host or self.smtp_from
+                    or self.smtp_username or self.smtp_password):
+                raise ValueError("Portfolio disables mail capture and SMTP")
+            if not self.portfolio_guest_email:
+                raise ValueError("Portfolio requires PORTFOLIO_GUEST_EMAIL")
+            try:
+                if (validate_email(self.portfolio_guest_email, check_deliverability=False).normalized != self.portfolio_guest_email
+                        or not self.portfolio_guest_email.endswith("@example.org")):
+                    raise ValueError("PORTFOLIO_GUEST_EMAIL must be canonical")
+            except EmailNotValidError as exc:
+                raise ValueError("PORTFOLIO_GUEST_EMAIL must be canonical") from exc
+            if make_url(self.database_url).query.get("sslmode") not in {"require", "verify-full"}:
+                raise ValueError("Portfolio PostgreSQL requires sslmode=require or verify-full")
         if bool(self.smtp_username) != bool(self.smtp_password):
             raise ValueError("SMTP_USERNAME and SMTP_PASSWORD must be configured together")
         if bool(self.smtp_host) != bool(self.smtp_from):
@@ -67,8 +90,12 @@ class Base(DeclarativeBase):
     pass
 
 
+portfolio_pool = (
+    {"pool_size": 2, "max_overflow": 0, "pool_timeout": 10, "pool_recycle": 300}
+    if settings().app_env == "portfolio" else {}
+)
 engine = create_engine(
-    settings().database_url, pool_pre_ping=True, hide_parameters=True
+    settings().database_url, pool_pre_ping=True, hide_parameters=True, **portfolio_pool
 )
 if engine.dialect.name == "sqlite":
 

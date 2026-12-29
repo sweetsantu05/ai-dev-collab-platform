@@ -11,9 +11,12 @@ import {
 import { Brand, Mark } from "./ui";
 import { AppearanceMenu } from "./Appearance";
 import "./styles/public.css";
+import { portfolioDemo } from "./deployment";
 export function PublicHeader({
   marketing = false,
-  action = { to: "/register", label: "Create account" },
+  action = portfolioDemo
+    ? { to: "/login", label: "Explore demo" }
+    : { to: "/register", label: "Create account" },
 }: {
   marketing?: boolean;
   action?: { to: string; label: string };
@@ -32,7 +35,7 @@ export function PublicHeader({
       )}
       <div className="public-nav-actions">
         <AppearanceMenu />
-        {marketing && (
+        {marketing && !portfolioDemo && (
           <Link className="public-signin" to="/login">
             Sign in
           </Link>
@@ -62,8 +65,8 @@ export function AuthLayout({
       </a>
       <PublicHeader
         action={
-          signup
-            ? { to: "/login", label: "Sign in" }
+          portfolioDemo ? { to: "/", label: "Home" }
+            : signup ? { to: "/login", label: "Sign in" }
             : { to: "/register", label: "Create account" }
         }
       />

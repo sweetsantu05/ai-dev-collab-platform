@@ -55,7 +55,7 @@ def key(namespace, purpose):
     return str(uuid5(NAMESPACE_URL, "devcollab:synthetic:" + namespace + ":" + purpose))
 
 
-def seed(owner, teammate, namespace, password, mail_dir):
+def seed(owner, teammate, guest, namespace, password, mail_dir):
     owner_user = identity(
         owner,
         f"demo-{namespace}-lead@example.org",
@@ -70,6 +70,13 @@ def seed(owner, teammate, namespace, password, mail_dir):
         "Avery Lin (demo)",
         mail_dir,
     )
+    guest_user = identity(
+        guest,
+        f"demo-{namespace}-guest@example.org",
+        password,
+        "Taylor Reed (public viewer demo)",
+        mail_dir,
+    ) if guest is not None else None
     title = f"Compass Engineering (synthetic {namespace})"
     workspace = ensure(owner, "/workspaces", {"name": title}, {"name": title})
     if workspace["role"] != "owner":
@@ -86,6 +93,14 @@ def seed(owner, teammate, namespace, password, mail_dir):
             )
         )
         checked(teammate.post("/invitations/" + invite["id"] + "/accept"))
+    if guest_user and not any(
+        member["id"] == guest_user["id"]
+        for member in checked(owner.get(root + "/members"))
+    ):
+        invite = checked(owner.post(root + "/invitations", json={
+            "email": guest_user["email"], "role": "viewer",
+        }))
+        checked(guest.post("/invitations/" + invite["id"] + "/accept"))
 
     projects = root + "/projects"
     project = ensure(
@@ -253,6 +268,8 @@ def main():
         "--api-url",
         default=os.getenv("DEVCOLLAB_DEMO_API", "http://127.0.0.1:8000/api/v1"),
     )
+    parser.add_argument("--portfolio-guest", action="store_true",
+                        help="Add a verified synthetic read-only viewer for portfolio mode")
     args = parser.parse_args()
     url = urlsplit(args.api_url)
     if (
@@ -283,7 +300,11 @@ def main():
         )
     options = {"base_url": args.api_url, "timeout": 12, "trust_env": False}
     with httpx.Client(**options) as owner, httpx.Client(**options) as teammate:
-        seed(owner, teammate, args.namespace, password, Path(capture))
+        if args.portfolio_guest:
+            with httpx.Client(**options) as guest:
+                seed(owner, teammate, guest, args.namespace, password, Path(capture))
+        else:
+            seed(owner, teammate, None, args.namespace, password, Path(capture))
 
 
 if __name__ == "__main__":

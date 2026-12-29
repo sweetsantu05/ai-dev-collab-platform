@@ -28,6 +28,7 @@ import { AppearanceMenu } from "./Appearance";
 import { Brand, ErrorNotice, Loading } from "./ui";
 import { CommandPalette } from "./CommandPalette";
 import { request, json, type Session, type Workspace } from "./api";
+import { useNoticeLive } from "./useNoticeLive";
 const groups = [
   {
     label: "Workspace",
@@ -376,6 +377,7 @@ function NotificationCenter({
   session: Session;
 }) {
   const cache = useQueryClient();
+  useNoticeLive(workspace?.id, session.access_token);
   const [filter, setFilter] = useState("all");
   const [cursors, setCursors] = useState<number[]>([]);
   const before = cursors.at(-1);

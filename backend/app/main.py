@@ -20,6 +20,7 @@ from . import (
     github_oauth,
     github_routes,
     intel,
+    pr_intelligence,
     repository_jobs,
     tools,
     work,
@@ -28,8 +29,10 @@ from . import (
 from .db import get_db, settings
 from .http_security import BodyLimitMiddleware, install_errors
 from .observability import install_observability
+from .portfolio_security import guest_write_guard
 
 app = FastAPI(title="DevCollab AI", version="0.1.0")
+app.middleware("http")(guest_write_guard)
 app.add_middleware(BodyLimitMiddleware)
 install_errors(app)
 app.add_middleware(
@@ -50,6 +53,7 @@ for api in (
     collab.router,
     github_oauth.router,
     github_routes.router,
+    pr_intelligence.router,
     repository_jobs.router,
     intel.router,
     tools.router,

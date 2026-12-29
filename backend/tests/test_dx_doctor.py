@@ -6,6 +6,8 @@ import socket
 import sqlite3
 from pathlib import Path
 
+from alembic.script import ScriptDirectory
+
 
 def load_doctor():
     path = Path(__file__).resolve().parents[2] / "scripts" / "doctor.py"
@@ -74,7 +76,8 @@ def test_json_does_not_disclose_environment_secrets(tmp_path, monkeypatch, capsy
 
 def test_migration_head_reader_matches_checked_out_source():
     doctor = load_doctor()
-    assert "220_webhook_processing" in doctor.migration_heads()
+    expected = set(ScriptDirectory(str(doctor.BACKEND / "migrations")).get_heads())
+    assert expected == doctor.migration_heads() == {"230_mail_outbox"}
 
 
 def test_runtime_and_disk_boundaries_are_actionable():

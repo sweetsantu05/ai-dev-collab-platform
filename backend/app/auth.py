@@ -30,6 +30,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .db import Base, get_db, jwt_key, settings
+from .mail_models import MailOutbox  # noqa: F401 - register migration metadata
 
 router = APIRouter()
 hasher = PasswordHasher()
@@ -184,7 +185,7 @@ def issue(db, user, session, response):
         raw,
         max_age=session.expires - now(),
         httponly=True,
-        secure=settings().app_env == "production",
+        secure=settings().app_env in {"production", "portfolio"},
         samesite="strict",
         path="/api/v1/auth",
     )
@@ -192,8 +193,8 @@ def issue(db, user, session, response):
     return {"access_token": access, "token_type": "bearer", "user": profile(user)}
 
 
-def new_session(db, user, response):
-    session = LoginSession(user_id=user.id, expires=now() + 30 * 86400)
+def new_session(db, user, response, lifetime=30 * 86400):
+    session = LoginSession(user_id=user.id, expires=now() + lifetime)
     db.add(session)
     db.flush()
     return issue(db, user, session, response)
@@ -261,13 +262,13 @@ def csrf(request):
         raise HTTPException(403, "Untrusted request origin")
     # Browser cookie mutations require an explicit trusted Origin in production.
     # Development HTTP clients remain usable without weakening cross-origin checks.
-    if settings().app_env == "production" and origin is None:
+    if settings().app_env in {"production", "portfolio"} and origin is None:
         raise HTTPException(403, "Request origin required")
 
 
 def send_challenge(db, user, purpose):
     directory = settings().mail_capture_dir
-    if not directory:
+    if not directory and not settings().smtp_host:
         return
     token = secrets.token_urlsafe(32)
     db.execute(
@@ -283,6 +284,11 @@ def send_challenge(db, user, purpose):
             expires=now() + 1800,
         )
     )
+    if not directory:
+        from .mail_outbox import queue
+
+        queue(db, user.email, purpose, token, f"challenge:{purpose}:{digest(token)}")
+        return
     folder = Path(directory)
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     with os.fdopen(
@@ -298,6 +304,8 @@ def send_challenge(db, user, purpose):
 def register(
     request: Request, data: Register, response: Response, db: Session = Depends(get_db)
 ):
+    if settings().app_env == "portfolio":
+        raise HTTPException(403, "Public registration is disabled for this portfolio demo")
     throttle(request, db, "register", 15)
     user = User(
         email=str(data.email).casefold(),
@@ -318,6 +326,8 @@ def register(
 def login(
     request: Request, data: Login, response: Response, db: Session = Depends(get_db)
 ):
+    if settings().app_env == "portfolio":
+        raise HTTPException(403, "Use the read-only portfolio demo")
     throttle(request, db, "login", 20)
     user = db.scalar(select(User).where(User.email == str(data.email).casefold()))
     try:
@@ -327,6 +337,18 @@ def login(
     if not user:
         raise HTTPException(401, "Invalid email or password")
     return new_session(db, user, response)
+
+
+@router.post("/auth/portfolio-demo")
+def portfolio_demo(request: Request, response: Response, db: Session = Depends(get_db)):
+    if settings().app_env != "portfolio":
+        raise HTTPException(404, "Not found")
+    csrf(request)
+    throttle(request, db, "portfolio-demo", 20)
+    user = db.scalar(select(User).where(User.email == settings().portfolio_guest_email))
+    if user is None or not user.verified:
+        raise HTTPException(503, "Portfolio demo is not initialized")
+    return new_session(db, user, response, lifetime=3600)
 
 
 @router.post("/auth/refresh")
@@ -428,6 +450,8 @@ class Reset(Token):
 
 @router.post("/auth/password/forgot", status_code=202)
 def forgot(request: Request, data: Email, db: Session = Depends(get_db)):
+    if settings().app_env == "portfolio":
+        return {"message": "Email delivery is unavailable in this portfolio demo."}
     throttle(request, db, "forgot", 10)
     user = db.scalar(select(User).where(User.email == str(data.email).casefold()))
     if user:
@@ -453,12 +477,16 @@ def consume(db, token, purpose):
 
 @router.post("/auth/password/reset", status_code=204)
 def reset_password(data: Reset, db: Session = Depends(get_db)):
+    if settings().app_env == "portfolio":
+        raise HTTPException(403, "Email recovery is unavailable in this portfolio demo")
     replace_password(db, consume(db, data.token, "reset"), data.password)
     db.commit()
 
 
 @router.post("/auth/verify", status_code=204)
 def verify(data: Token, db: Session = Depends(get_db)):
+    if settings().app_env == "portfolio":
+        raise HTTPException(403, "Email verification is unavailable in this portfolio demo")
     consume(db, data.token, "verify").verified = True
     db.commit()
 
@@ -583,6 +611,8 @@ def invite(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
+    if settings().app_env == "portfolio":
+        raise HTTPException(503, "Invitations are unavailable in this portfolio demo")
     db.scalar(
         select(Workspace.id).where(Workspace.id == workspace_id).with_for_update()
     )
@@ -612,6 +642,11 @@ def invite(
         expires=now() + 7 * 86400,
     )
     db.add(inv)
+    if settings().smtp_host:
+        db.flush()
+        from .mail_outbox import queue
+
+        queue(db, email, "invitation", inv.id, f"invitation:{inv.id}")
     record_admin_event(
         db, workspace_id, user, "invitation.created", "Created a workspace invitation"
     )

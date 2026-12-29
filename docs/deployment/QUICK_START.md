@@ -1,5 +1,7 @@
 # Quick start and update
 
+For a conditional ₹0 public **read-only synthetic portfolio** deployment, use the [zero-budget guide](ZERO_BUDGET_PORTFOLIO.md). It keeps this local/full setup intact. No Cloudflare, Render or Neon account was available during preparation, and Render Free's card requirement could not be verified from this Cloud environment; stop if signup requires billing.
+
 Use a normal user-owned checkout. Install Git, Python 3.12–3.14, uv, Node.js 24 and npm for native mode. Docker is optional; the full mode needs Docker Engine/Desktop and Compose v2. From a new checkout:
 
 ```sh

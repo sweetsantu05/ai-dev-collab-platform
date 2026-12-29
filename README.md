@@ -16,7 +16,7 @@ The interface uses floating navigation, solid reading surfaces, responsive contr
 
 - Accounts, Argon2 passwords, rotating refresh cookies, revocable sessions, profile/password controls and development recovery capture.
 - Tenant-scoped workspaces, roles, invitations and ownership. Projects include versioned issues, comments, dependencies, sprints, filtered pagination and persistent board ordering with optimistic rollback. My Work lists the current user's assignments across projects in the active workspace.
-- Authorized WebSockets, persisted messages, presence, unread state and notifications. Explicit grants protect private channels. Existing grantees can transfer or recover channel management when eligible.
+- Authorized WebSockets, persisted messages, presence, unread state and notifications. The workspace notice socket refreshes the bell on new/read events; REST polling covers disconnects. Explicit grants protect private channels. Existing grantees can transfer or recover channel management when eligible.
 - Durable streaming assistant requests with idempotent keys, cancellation/recovery, explicit request-data cleanup and source references.
 - Durable demo AI review with findings, cancellation/retry and bounded Celery reconciliation; knowledge CRUD/project links/revision history and private conversations with source citations.
 - Synthetic and approved GitHub snapshots, project repository associations, issue references to commits and pull requests, keyword search, configurable pgvector retrieval, and configured-token/webhook integration.
@@ -43,7 +43,7 @@ Open http://127.0.0.1:5173, register an account and create a workspace. Windows:
 
 AI_PROVIDER defaults to `demo`: a deliberately narrow deterministic review rule and passage-quoting assistant, visibly labeled in the UI. EMBEDDING_PROVIDER defaults to `disabled`; the explicit embedding-test overlay supplies deterministic hash vectors for infrastructure tests, not semantic intelligence. No paid AI calls are needed or have been made for recorded acceptance. Real provider adapters require configured secrets and per-request consent; live quality remains unverified.
 
-Optional repository variables are GITHUB_INTEGRATION_TOKEN, GITHUB_ALLOWED_REPOSITORIES and GITHUB_WEBHOOK_SECRET. This dedicated server credential is constrained to approved repositories. Optional GitHub identity linking separately uses GITHUB_OAUTH_CLIENT_ID, GITHUB_OAUTH_CLIENT_SECRET and GITHUB_OAUTH_REDIRECT_URI; it discards the exchanged token and does not grant repository access. Never reuse an unrelated credential. See [integration security](docs/security/GITHUB_INTEGRATION.md) and [identity authorization](docs/integrations/GITHUB_AUTHORIZATION.md). External mail delivery is absent; `infrastructure/test-mail.yaml` enables private synthetic capture only in an isolated test stack.
+Optional repository variables are GITHUB_INTEGRATION_TOKEN, GITHUB_ALLOWED_REPOSITORIES and GITHUB_WEBHOOK_SECRET. This dedicated server credential is constrained to approved repositories. Optional GitHub identity linking separately uses GITHUB_OAUTH_CLIENT_ID, GITHUB_OAUTH_CLIENT_SECRET and GITHUB_OAUTH_REDIRECT_URI; it discards the exchanged token and does not grant repository access. Never reuse an unrelated credential. See [integration security](docs/security/GITHUB_INTEGRATION.md) and [identity authorization](docs/integrations/GITHUB_AUTHORIZATION.md). Transactional SMTP delivery now uses an encrypted durable outbox when explicitly configured; `infrastructure/test-mail.yaml` enables private synthetic capture in an isolated test stack. Live SMTP acceptance remains pending.
 
 An optional manager-supplied, repository-specific read credential is encrypted with `GITHUB_CREDENTIAL_KEYS` and expires explicitly. See [credential setup and rotation](docs/integrations/GITHUB_CREDENTIALS.md). It is separate from the OAuth identity link and existing configured-token mode.
 
@@ -65,9 +65,11 @@ Captured from the running application with synthetic data:
 
 ## Deployment, security and learning
 
-The [engineering analytics guide](docs/ENGINEERING_ANALYTICS.md) explains the metrics, workspace scope, and report limits. The [synthetic demo](docs/DEMO_WALKTHROUGH.md) shows how to seed and present the working application. The [release checklist](docs/RELEASE_CHECKLIST.md) records what has been verified and what is still needed before a merge.
+The [engineering analytics guide](docs/ENGINEERING_ANALYTICS.md) explains the metrics, workspace scope, and report limits. The [synthetic demo](docs/DEMO_WALKTHROUGH.md) shows how to seed and present the working application. The [v1 release report](docs/release/V1_RELEASE_REPORT.md) and [release checklist](docs/RELEASE_CHECKLIST.md) separate verified work from remaining acceptance before any merge.
 
 No production deployment is claimed. Read [production preparation](docs/deployment/PRODUCTION_DEPLOYMENT.md), [backup/recovery](docs/deployment/BACKUP_AND_RECOVERY.md), [threat model](docs/security/THREAT_MODEL.md), [permission matrix](docs/security/PERMISSION_MATRIX.md) and [security review](docs/security/SECURITY_REVIEW.md). Report vulnerabilities privately to the repository owner through GitHub private reporting if available; do not post credentials or exploit details publicly.
+
+The [₹0 portfolio guide](docs/deployment/ZERO_BUDGET_PORTFOLIO.md) describes a conditional Cloudflare Pages, Render Free and Neon Free read-only synthetic demo. It is prepared locally and has no verified public URL; the full application remains available through the local workflows above.
 
 Known gaps include live GitHub OAuth and private credential acceptance, authorized repository discovery, real mail, large incremental indexing, autonomous model tool selection, historical analytics and complete load/accessibility/security acceptance. Managed Cloud Grafana datasource queries currently receive upstream403; scrape/config/provisioning checks pass separately. A local logical backup restore rehearsal does not certify production off-host/PITR recovery.
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { liveUrl } from './deployment'
 
 type Live = {online: string[]; typing: string[]; revision: number}
 function liveState(raw: unknown): Live {
@@ -23,8 +24,7 @@ export function useChannelLive(workspace: string, channel: string, token: string
     let stopped = false, retry = 0, timer = 0, heartbeat = 0, revision = -1
     const connect = () => {
       setStatus('Connecting')
-      const url = new URL('/api/v1/workspaces/'+workspace+'/channels/'+channel+'/live',location.href)
-      url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+      const url = liveUrl('/api/v1/workspaces/'+workspace+'/channels/'+channel+'/live')
       const ws = new WebSocket(url)
       socket.current = ws
       ws.onopen = () => {

@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { CheckCircle2, KeyRound } from "lucide-react";
 import { AuthLayout, PasswordField } from "./PublicLayout";
 import { Form, field } from "./ui";
 import { json, request } from "./api";
+import { portfolioDemo } from "./deployment";
 export function Recovery() {
   const path = useLocation().pathname,
     forgot = path === "/forgot-password",
@@ -14,6 +15,7 @@ export function Recovery() {
     : verify
       ? "Verify your email"
       : "Set a new password";
+  if (portfolioDemo) return <Navigate to="/login" replace />;
   return (
     <AuthLayout>
       <div className="auth-symbol">

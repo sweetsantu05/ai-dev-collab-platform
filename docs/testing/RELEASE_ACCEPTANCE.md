@@ -1,5 +1,18 @@
 # Release acceptance evidence
 
+## PostgreSQL v1 API timing sample
+
+On 2026-12-28, `scripts/measure_v1_baseline.py` ran inside the isolated `devcollab-v1-check` backend container on the `75f7a7f` code. It created a new synthetic workspace/project with 120 issues, warmed each route once, then made 24 checked HTTP requests with four client threads per workload. Every request returned the expected 50-issue page or 120-issue analytics count. Timing includes local HTTP, FastAPI and PostgreSQL on a shared Cloud host. Other development containers were present. The observed rate is the short burst's completed requests divided by wall time; it is not sustained throughput.
+
+| Workload | Median | p95 (nearest rank) | Observed short-burst rate |
+|---|---:|---:|---:|
+| Second issue page, 50 of 120 records | 31.85 ms | 42.95 ms | 115.5 requests/s |
+| Project analytics, 120 issues | 55.70 ms | 81.12 ms | 65.1 requests/s |
+
+Reproduce only against a local development/test API with `docker compose exec -T backend python - < scripts/measure_v1_baseline.py`. The script creates new synthetic records and does not delete existing data. This fixture does not measure a loaded WebSocket population, large repository indexing, provider latency, memory pressure or production capacity.
+
+After the notice-socket change, the same script ran once on a separate fresh `devcollab-v1-live` PostgreSQL project: page median/p95 42.12/57.54 ms at 86.7 requests/s observed, and analytics median/p95 70.11/116.36 ms at 49.8 requests/s observed. The host and fixture databases were not controlled to isolate the code change, so these two short samples are not a causal performance comparison. Notification-socket population load remains unmeasured.
+
 ## Premium frontend v2 state sample
 
 The merged `main` baseline is `0bf099e`; the [new audit](PREMIUM_FRONTEND_V2_AUDIT.md) sampled 162 normal route/theme/width states and four additional loading/empty/error states. The first correction checkpoint addresses three state-specific structural axe findings. Five 390 px after-state captures had zero axe violations and no page overflow. Existing account and workspace Chromium journeys, 11 frontend unit tests and the production build passed locally. This is a bounded sample, not complete WCAG or physical-device acceptance.
